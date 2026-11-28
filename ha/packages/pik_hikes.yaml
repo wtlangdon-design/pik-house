@@ -53,6 +53,8 @@ script:
       why is one short sentence in plain words (what's there and why it suits this weekend's weather).
       url is the trail's AllTrails page (https://www.alltrails.com/trail/..., no tracking parameters).
       forecast is one short line for the weekend at the trailheads, e.g. "Sat 58°, Sun 50°, dry".
+      Give each trail's trailhead (moderate_trailhead / easy_trailhead) as a street address or "lat,lng" of its
+      parking area; the drive time and distance from the house are looked up from it (Google travel time).
       Call script.hikes_history first: skip trails they rated 1 or 2 stars, don't repeat one hiked in the
       last two months, and lean toward trails like the ones they rated 4 or 5.
     mode: single
@@ -83,6 +85,10 @@ script:
         description: "One short sentence: what's there and why it suits this weekend"
         selector:
           text:
+      moderate_trailhead:
+        description: "Its trailhead parking, as an address or lat,lng, e.g. Hunter Creek Trailhead, Woodchuck Circle, Reno, NV"
+        selector:
+          text:
       moderate_url:
         description: "Its AllTrails page, https://www.alltrails.com/trail/..."
         selector:
@@ -109,11 +115,37 @@ script:
         description: "One short sentence: what's there and why it suits this weekend"
         selector:
           text:
+      easy_trailhead:
+        description: "Its trailhead parking, as an address or lat,lng, e.g. Tom Cooke Trailhead, Reno, NV"
+        selector:
+          text:
       easy_url:
         description: "Its AllTrails page, https://www.alltrails.com/trail/..."
         selector:
           text:
     sequence:
+      # the drive from the house to each trailhead (minutes and miles), from Google travel time
+      - variables:
+          gtt: "{{ config_entry_id('sensor.google_travel_time') }}"
+          dest_mod: "{{ moderate_trailhead | default((moderate_name | default('')) ~ ' trailhead, near Reno, Nevada', true) }}"
+          dest_easy: "{{ easy_trailhead | default((easy_name | default('')) ~ ' trailhead, near Reno, Nevada', true) }}"
+      - if: "{{ gtt not in [none, ''] }}"
+        then:
+          - action: google_travel_time.get_travel_times
+            continue_on_error: true
+            data: { config_entry_id: "{{ gtt }}", origin: zone.home, destination: "{{ dest_mod }}", mode: driving, units: imperial }
+            response_variable: dmod
+          - action: google_travel_time.get_travel_times
+            continue_on_error: true
+            data: { config_entry_id: "{{ gtt }}", origin: zone.home, destination: "{{ dest_easy }}", mode: driving, units: imperial }
+            response_variable: deasy
+      - variables:
+          drive: >-
+            {% set out = {} %}
+            {% set m = dmod.routes[0] if dmod is defined and dmod.routes is defined and dmod.routes | count else none %}
+            {% set e = deasy.routes[0] if deasy is defined and deasy.routes is defined and deasy.routes | count else none %}
+            {{ {'moderate': [((m.duration / 60) | round(0) | int) if m else (moderate_drive_min | default(0) | float(0) | round(0) | int), ((m.distance_meters / 1609.34) | round(1)) if m else 0],
+                'easy': [((e.duration / 60) | round(0) | int) if e else (easy_drive_min | default(0) | float(0) | round(0) | int), ((e.distance_meters / 1609.34) | round(1)) if e else 0]} }}
       - variables:
           # Sunday 8 PM of this weekend (on a Sunday, today 8 PM; Monday to Thursday, the coming Sunday).
           until: >-
@@ -135,7 +167,8 @@ script:
                     'kind': k,
                     'miles': f[1] | float(0) | round(1),
                     'gain_ft': f[2] | float(0) | round(0) | int,
-                    'drive_min': f[3] | float(0) | round(0) | int,
+                    'drive_min': drive[k][0],
+                    'drive_mi': drive[k][1],
                     'why': (f[4] | string | trim)[:220],
                     'url': url,
                     'forecast': (forecast | default('', true) | string | trim)[:80],
