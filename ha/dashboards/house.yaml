@@ -50,7 +50,7 @@ views:
           - { name: Bedroom & office, indicator: spider plant, sensor: sensor.gw1200b_soil_moisture_3, dry: 25, dry_entity: input_number.pik_dry_bedroom_office }
           - { name: Trees & palms, indicator: bedroom fiddle leaf fig, sensor: sensor.gw1200b_soil_moisture_4, dry: 22, dry_entity: input_number.pik_dry_trees_palms }
           - { name: Tough guys, indicator: big ZZ in the yellow pot, sensor: sensor.gw1200b_soil_moisture_5, dry: 10, dry_entity: input_number.pik_dry_tough_guys }
-          - { name: Jungle cacti, indicator: blooming Christmas cactus, sensor: sensor.gw1200b_soil_moisture_6, dry: 18, dry_entity: input_number.pik_dry_jungle_cacti }
+          - { name: Jungle cacti, indicator: blooming Christmas cactus, sensor: sensor.gw1200b_soil_moisture_6, dry: 10, dry_entity: input_number.pik_dry_jungle_cacti }
           - { name: Desert cacti, indicator: tall euphorbia, sensor: sensor.gw1200b_soil_moisture_7, dry: 5, dry_entity: input_number.pik_dry_desert_cacti }
         lights:   # every Leviton light plus the Wemo nightstand lamps, by room (the tile counts single lights)
           - { name: Kitchen, entities: [light.kitchen_cans, light.kitchen_chandelier, light.bar] }
