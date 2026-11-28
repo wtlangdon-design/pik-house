@@ -1068,11 +1068,11 @@ ${!evs.length ? html`<div class="empty" style="padding-bottom: 0">Nothing on the
 <div class="ehero"><div class="enow"><b>${e.house.toFixed(1)}<small> kW</small></b><span>the house is using${t ? html`<br>${t.solar.toFixed(1)} kWh of sun today` : nothing}</span></div>
 <div class="ebat">${batteryGauge(e.pct, e.bat > 0.05, 15, 38)}<span>${e.pct}%</span></div></div>
 <div class="mflow">
-<span class=${"mf sun" + (solarOn ? " on" : "")}>${I("sun")}${e.solar.toFixed(1)}</span>
-<i class=${"ml sun" + (solarOn ? " on" : "")}></i>
-<span class="mf home on">${I("home")}</span>
-<i class=${"ml grid" + (buying ? " on in" : selling ? " on" : "")}></i>
-<span class=${"mf grid" + (buying || selling ? " on" : "")}>${I("grid")}${g === null ? "down" : Math.abs(g).toFixed(1)}</span>
+<span class=${"mf k-sun" + (solarOn ? " on" : "")}>${I("sun")}${e.solar.toFixed(1)}</span>
+<i class=${"ml k-sun" + (solarOn ? " on" : "")}></i>
+<span class="mf k-home on">${I("home")}</span>
+<i class=${"ml k-grid" + (buying ? " on in" : selling ? " on" : "")}></i>
+<span class=${"mf k-grid" + (buying || selling ? " on" : "")}>${I("grid")}${g === null ? "down" : Math.abs(g).toFixed(1)}</span>
 </div>
 <div class="echart mini">${energyChart(this.hist, this.now, 300, 64, { noLoad: true, pctLine: true })}</div>
 <div class="eaxis"><span style=${"left: " + at(6) + "%"}>6a</span><span style=${"left: " + at(12) + "%"}>noon</span><span style=${"left: " + at(18) + "%"}>6p</span></div></button>`;
@@ -1185,7 +1185,7 @@ ${heat ? svg`<path d="M44 64 c-5 0 -8 -3 -8 -7 c0 -4 4 -6 5 -10 c3 3 2 5 2 6 c1 
       : html`<svg width="18" height="18" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1 L12 7 L3 13 Z" fill="currentColor"></path></svg>`;
     if (!on) {
       const la = last ? this.artFor(last.title, last.artist) : "";
-      const sleeve = html`<span class="msleeve" aria-hidden="true"><svg viewBox="0 0 80 64">${svg`<circle cx="50" cy="32" r="27" fill="#14111C"></circle>${[23, 19, 15].map((r) => svg`<circle cx="50" cy="32" r=${r} fill="none" stroke="#fff" stroke-opacity=".08"></circle>`)}<circle cx="50" cy="32" r="8" fill="#C4703E"></circle><circle cx="50" cy="32" r="1.6" fill="#14111C"></circle><rect x="2" y="2" width="56" height="60" rx="7" fill="url(#msl)"></rect><defs><linearGradient id="msl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7A4F9E"></stop><stop offset="1" stop-color="#3B2A55"></stop></linearGradient></defs><path d="M12 46 C20 34 30 52 40 38 S52 28 52 28" fill="none" stroke="#F3D9FF" stroke-opacity=".35" stroke-width="2"></path>`}</svg></span>`;
+      const sleeve = html`<span class="msleeve" aria-hidden="true"><svg viewBox="0 0 80 64">${svg`<circle cx="50" cy="32" r="27" fill="#1B1626" stroke="#fff" stroke-opacity=".22" stroke-width="1.2"></circle>${[23, 19, 15].map((r) => svg`<circle cx="50" cy="32" r=${r} fill="none" stroke="#fff" stroke-opacity=".08"></circle>`)}<circle cx="50" cy="32" r="8" fill="#C4703E"></circle><circle cx="50" cy="32" r="1.6" fill="#14111C"></circle><rect x="2" y="2" width="56" height="60" rx="7" fill="url(#msl)"></rect><defs><linearGradient id="msl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7A4F9E"></stop><stop offset="1" stop-color="#3B2A55"></stop></linearGradient></defs><path d="M12 46 C20 34 30 52 40 38 S52 28 52 28" fill="none" stroke="#F3D9FF" stroke-opacity=".35" stroke-width="2"></path>`}</svg></span>`;
       return html`<div class=${"tile mtile idle" + (la ? " hasart" : " noart")}>
 ${la ? html`<img class="mfull" src=${la} alt="" referrerpolicy="no-referrer"><span class="mshade" aria-hidden="true"></span>` : nothing}
 <div class="mhead"><span class="eb">${last ? "Last played" : "Music"}</span></div>
