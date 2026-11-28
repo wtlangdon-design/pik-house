@@ -12,6 +12,7 @@
 //   mock: false                   # true = sample bottles, nothing saved
 import { LitElement, html, nothing, type TemplateResult } from "lit";
 import { cellarStyles } from "./cellar-styles";
+import { bottleArt } from "../home/art";
 
 export interface CellarConfig { type: string; entity?: string; mock?: boolean; title?: string }
 interface HState { state: string; attributes: Record<string, unknown> }
@@ -163,7 +164,7 @@ export class PikCellarCard extends LitElement {
 
   private pic(b: Bottle, big = false): TemplateResult {
     const ok = b.image && !this.broken.has(b.image);
-    return html`<div class=${big ? "bigbt" : "bt"}>${ok ? html`<img src=${b.image} data-src=${b.image} alt=${b.name} referrerpolicy="no-referrer" loading="lazy" @error=${this.onImgError}>` : html`<span .innerHTML=${BOTTLE}></span>`}</div>`;
+    return html`<div class=${big ? "bigbt" : "bt"}>${ok ? html`<img src=${b.image} data-src=${b.image} alt=${b.name} referrerpolicy="no-referrer" loading="lazy" @error=${this.onImgError}>` : html`<span class="bart">${bottleArt({ name: b.name, vintage: b.vintage, kind: /(ros[ée]|blush)/i.test(b.name + " " + b.grape) ? "rose" : /(chardonnay|riesling|sauvignon blanc|pinot gris|pinot grigio|albari|blanc|white|champagne|prosecco|cava|sparkling|viognier|chenin|gr[üu]ner|vermentino|moscato)/i.test(b.name + " " + b.grape) ? "white" : "red" }, big ? 360 : 200)}</span>`}</div>`;
   }
   private stars(n: number): TemplateResult { return html`<span class="stars" aria-label=${n + " stars"}>${[1, 2, 3, 4, 5].map((i) => html`<span class=${i <= n ? "" : "off"}>★</span>`)}</span>`; }
 

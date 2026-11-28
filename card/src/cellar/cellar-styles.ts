@@ -13,6 +13,8 @@ export const cellarStyles = [plantsStyles, css`
 .tile .bt img{width:auto;height:92%;max-width:90%;object-fit:contain;aspect-ratio:auto;background:none;mix-blend-mode:multiply}
 .bt>span,.bigbt>span{height:100%;width:100%;display:flex;align-items:center;justify-content:center;color:#B7A68F}
 .tile .bt svg{height:62%;width:auto}
+.bt>span.bart svg,.bigbt>span.bart svg{height:84%;width:auto;filter:drop-shadow(0 6px 6px rgba(0,0,0,.18))}
+.bigbt>span.bart svg{height:80%}
 .val{font-weight:800;font-size:14px;padding:2px 10px 0;color:var(--wine)}
 .dw{display:inline-block;margin:4px 10px 0;font-size:11.5px;font-weight:700;border-radius:99px;padding:2px 8px;background:#EFE6D6;color:#6B5A44;align-self:flex-start}
 .row .dw{margin:0 0 0 6px}

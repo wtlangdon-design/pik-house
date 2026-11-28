@@ -115,6 +115,7 @@ export class PikHomeCard extends LitElement {
   private rateHike: string | null = null;
   private lastPlayed: { title: string; artist: string } | null = null;
   private _lastAt = 0;
+  private _artFor = "";
   private ruleItems: TodoItem[] = [];
   private hikeItems: TodoItem[] = [];
   private dinnerItems: TodoItem[] = [];
@@ -1056,16 +1057,13 @@ ${!evs.length ? html`<div class="empty" style="padding-bottom: 0">Nothing on the
     if (this.tsize === "S") {
       const g = e.grid;
       const src = e.out ? "bat" : e.solar > 0.1 && e.solar >= e.house ? "sun" : e.bat < -0.05 ? "bat" : "grid";
-      const I = (k: string) => html`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${k === "sun" ? svg`<circle cx="12" cy="12" r="4.5"></circle><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"></path>` : k === "home" ? svg`<path d="M3 11 12 4l9 7v9H3z"></path><path d="M10 20v-5h4v5"></path>` : k === "bat" ? svg`<rect x="7" y="4" width="10" height="17" rx="2.5"></rect><path d="M10 2h4"></path>` : svg`<path d="M12 3 7 21M12 3l5 18M8.5 15h7M9.8 10h4.4M5 7h14"></path>`}</svg>`;
-      const row = (k: string, color: string, label: string, v: string, sub: string, live: boolean) => html`<div class=${"erow" + (src === k ? " src" : "") + (live ? " live" : "")} style=${"--ec: " + color}><span class="ei">${I(k)}</span><span class="el">${label}${sub ? html`<small>${sub}</small>` : nothing}</span><b>${v}</b></div>`;
+      const I = (k: string) => html`<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${k === "sun" ? svg`<circle cx="12" cy="12" r="4.5"></circle><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"></path>` : k === "bat" ? svg`<rect x="7" y="4" width="10" height="17" rx="2.5"></rect><path d="M10 2h4"></path>` : svg`<path d="M12 3 7 21M12 3l5 18M8.5 15h7M9.8 10h4.4M5 7h14"></path>`}</svg>`;
+      const chip = (k: string, v: string, on: boolean) => html`<span class=${"ech " + k + (on ? " on" : "")}>${I(k)}${v}</span>`;
       return html`<button type="button" class="tile etile mini" @click=${() => this.open("energy", () => { this.sheet = "energy"; })}>
-<div class="ehead"><span class="eb">Energy</span><span class=${"epill " + src}>${src === "sun" ? "On solar" : src === "bat" ? "On Powerwall" : "On grid"}</span></div>
-<div class="erows">
-${row("sun", "#FFC861", "Solar", e.solar.toFixed(1) + " kW", t ? t.solar.toFixed(1) + " kWh today" : e.solar > 0.1 ? "producing" : "resting", e.solar > 0.1)}
-${row("home", "#F3EDE3", "Home", e.house.toFixed(1) + " kW", "using now", true)}
-${row("bat", "#8EDB9A", "Powerwall", e.pct + "%", e.bat > 0.05 ? "charging " + e.bat.toFixed(1) + " kW" : e.bat < -0.05 ? "powering home" : "holding", Math.abs(e.bat) > 0.05)}
-${row("grid", "#8FC2F0", "Grid", g === null ? "Down" : Math.abs(g) < 0.05 ? "Idle" : Math.abs(g).toFixed(1) + " kW", g === null ? "outage" : g > 0.05 ? "selling" : g < -0.05 ? "buying" : "", g !== null && Math.abs(g) > 0.05)}
-</div></button>`;
+<div class="ehead"><span class="eb">Energy${t ? " · " + t.solar.toFixed(1) + " kWh sun today" : ""}</span><span class=${"epill " + src}>${src === "sun" ? "On solar" : src === "bat" ? "On Powerwall" : "On grid"}</span></div>
+<div class="enow"><b>${e.house.toFixed(1)}<small> kW</small></b><span>the house is using</span></div>
+<div class="echips">${chip("sun", e.solar.toFixed(1), e.solar > 0.1)}${chip("grid", g === null ? "down" : Math.abs(g).toFixed(1) + (g > 0.05 ? " out" : ""), g !== null && Math.abs(g) > 0.05)}${chip("bat", e.pct + "%", Math.abs(e.bat) > 0.05)}</div>
+<div class="echart mini">${energyChart(this.hist, this.now, 300, 70, { noLoad: true, pctLine: true })}</div></button>`;
     }
     const big = e.solar > 0.1 ? e.solar.toFixed(1) + " kW" : e.out ? "Grid down" : e.pct + "%";
     const lbl = e.solar > 0.1 ? "from the sun" : e.out ? "on the Powerwall" : "in the Powerwall";
@@ -1162,6 +1160,7 @@ ${heat ? svg`<path d="M44 64 c-5 0 -8 -3 -8 -7 c0 -4 4 -6 5 -10 c3 3 2 5 2 6 c1 
     const art = on && a.entity_picture ? String(a.entity_picture) : "";
     if (!on && Date.now() - this._lastAt > 600000) { this._lastAt = Date.now(); void this.loadLast(id); }
     const last = !on && this.C.music_device ? this.lastPlayed : null;
+    if (playing && art && a.media_title) this.keepArt(String(a.media_title).replace(/\s*\[explicit\]/i, ""), art);
     const dur = Number(a.media_duration), pos = Number(a.media_position), upd = Date.parse(String(a.media_position_updated_at || ""));
     const at = isFinite(pos) ? pos + (playing && isFinite(upd) ? (this.now - upd) / 1000 : 0) : NaN;
     const frac = isFinite(dur) && dur > 0 && isFinite(at) ? Math.min(1, at / dur) : 0;
@@ -1172,13 +1171,24 @@ ${heat ? svg`<path d="M44 64 c-5 0 -8 -3 -8 -7 c0 -4 4 -6 5 -10 c3 3 2 5 2 6 c1 
       : k === "next" ? html`<svg width="16" height="16" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 1 L10 7 L2 13 Z" fill="currentColor"></path><rect x="10.5" y="1" width="2" height="12" fill="currentColor"></rect></svg>`
       : k === "pause" ? html`<svg width="18" height="18" viewBox="0 0 14 14" aria-hidden="true"><rect x="2" y="1" width="3.5" height="12" fill="currentColor"></rect><rect x="8.5" y="1" width="3.5" height="12" fill="currentColor"></rect></svg>`
       : html`<svg width="18" height="18" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1 L12 7 L3 13 Z" fill="currentColor"></path></svg>`;
+    if (!on) {
+      const la = last ? this.artFor(last.title) : "";
+      return html`<div class=${"tile mtile idle" + (la ? " hasart" : " noart")}>
+${la ? html`<img class="mfull" src=${la} alt=""><span class="mshade" aria-hidden="true"></span>` : vinyl}
+<div class="mhead"><span class="eb">${last ? "Last played" : "Music"}</span></div>
+<button type="button" class="mmeta" @click=${() => this.open("music", () => this.moreInfo(id))} aria-label="Volume and more">
+<div class="mtitle">${last ? last.title : "Nothing on"}</div>
+<div class=${"msub" + (last ? "" : " wrap")}>${last ? last.artist : this.C.music_device ? "Pick something to start on the Echo" : "Say “Hey Luna, play…”"}</div></button>
+${this.C.music_device ? html`<div class="midle">${last ? html`<button type="button" class="magain" @click=${() => this.playAgain(last)}><span class="mplay" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 14 14"><path d="M3 1 L12 7 L3 13 Z" fill="currentColor"></path></svg></span>Play again</button>` : nothing}
+<div class="mpicks">${this.musicPicks().map((p) => html`<button type="button" class="mpick" @click=${() => this.playPick(p)}>${p.label}</button>`)}</div></div>` : nothing}
+</div>`;
+    }
     return html`<div class=${"tile mtile" + (playing ? " playing" : "") + (art ? " hasart" : " noart")}>
 ${art ? html`<img class="mfull" src=${art} alt=""><span class="mshade" aria-hidden="true"></span>` : vinyl}
-<div class="mhead"><span class="eb">${playing ? "Playing" : on ? "Paused" : last ? "Last played" : "Music"}</span>${playing ? html`<span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>` : nothing}</div>
+<div class="mhead"><span class="eb">${playing ? "Playing" : "Paused"}</span>${playing ? html`<span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>` : nothing}</div>
 <button type="button" class="mmeta" @click=${() => this.open("music", () => this.moreInfo(id))} aria-label="Volume and more">
-<div class="mtitle">${on ? String(a.media_title || a.media_artist || "Something good") : last ? last.title : "Nothing on"}</div>
-<div class=${"msub" + (on || last ? "" : " wrap")}>${on ? String(a.media_artist || a.app_name || "") : last ? last.artist : this.C.music_device ? "Tap one to start it on the Echo" : "Say “Hey Luna, play…”"}</div></button>
-${!on && this.C.music_device ? html`<div class="mpicks">${last ? html`<button type="button" class="mpick again" @click=${() => this.playAgain(last)}><svg width="10" height="10" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1 L12 7 L3 13 Z" fill="currentColor"></path></svg>Play again</button>` : nothing}${this.musicPicks().slice(0, last ? 3 : 4).map((p) => html`<button type="button" class="mpick" @click=${() => this.playPick(p)}>${p.label}</button>`)}</div>` : nothing}
+<div class="mtitle">${String(a.media_title || a.media_artist || "Something good")}</div>
+<div class="msub">${String(a.media_artist || a.app_name || "")}</div></button>
 ${on ? html`<div class="mprog"><div class="mbar2"><i style=${"width: " + frac * 100 + "%"}></i></div>${isFinite(at) && isFinite(dur) && dur > 0 ? html`<div class="mtimes"><span>${mmss(at)}</span><span>−${mmss(Math.max(0, dur - at))}</span></div>` : nothing}</div>
 <div class="mctl"><button type="button" class="rb" aria-label="Previous" @click=${() => go("media_previous_track")}>${icon("prev")}</button>
 <button type="button" class="rb ink big" aria-label=${playing ? "Pause" : "Play"} @click=${() => go("media_play_pause")}>${icon(playing ? "pause" : "play")}</button>
@@ -1209,6 +1219,17 @@ ${on ? html`<div class="mprog"><div class="mbar2"><i style=${"width: " + frac * 
       for (const x of r[id] || []) { if (x.a) at = x.a; if (at.media_title) found = { title: String(at.media_title).replace(/\s*\[explicit\]/i, ""), artist: String(at.media_artist || "") }; }
       this.lastPlayed = found; this.requestUpdate();
     } catch { /* history not available */ }
+  }
+  /** Album art for the last thing played: kept on this screen while it plays (the Echo drops it once idle). */
+  private keepArt(title: string, url: string): void {
+    if (this._artFor === title) return;
+    this._artFor = title;
+    fetch(url).then((r) => (r.ok ? r.blob() : Promise.reject(r.status))).then((b) => new Promise<string>((res) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result)); fr.readAsDataURL(b); }))
+      .then((d) => { if (d.length < 400000) { try { localStorage.setItem("pik_last_art", JSON.stringify({ title, d })); } catch { /* storage full or off */ } } })
+      .catch(() => { this._artFor = ""; });
+  }
+  private artFor(title: string): string {
+    try { const j = JSON.parse(localStorage.getItem("pik_last_art") || "null") as { title: string; d: string } | null; return j && j.title === title ? j.d : ""; } catch { return ""; }
   }
   private playAgain(l: { title: string; artist: string }): void {
     if (!this.C.music_device) return;
