@@ -14,6 +14,9 @@ export const cellarStyles = [plantsStyles, css`
 .bt>span,.bigbt>span{height:100%;width:100%;display:flex;align-items:center;justify-content:center;color:#B7A68F}
 .tile .bt svg{height:62%;width:auto}
 .val{font-weight:800;font-size:14px;padding:2px 10px 0;color:var(--wine)}
+.dw{display:inline-block;margin:4px 10px 0;font-size:11.5px;font-weight:700;border-radius:99px;padding:2px 8px;background:#EFE6D6;color:#6B5A44;align-self:flex-start}
+.row .dw{margin:0 0 0 6px}
+.dw.late{background:#7A1F2B;color:#fff}.dw.soon{background:#E9B44C;color:#3A2410}.dw.hold{background:#DCE6EF;color:#2D4A63}
 .cnt{position:absolute;top:8px;right:8px;font-size:12px;font-weight:800;background:var(--wine);color:#fff;border-radius:10px;padding:3px 8px}
 .stars{display:flex;gap:2px;padding:0 10px;color:var(--gold);font-size:15px;letter-spacing:1px}
 .stars .off{color:#D9CBB6}
