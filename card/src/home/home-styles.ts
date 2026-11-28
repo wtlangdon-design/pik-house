@@ -296,6 +296,8 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 @media (prefers-reduced-motion: reduce){.tile.itile.heat::after,.tile.itile.cool::after{animation:none}}
 .mtile.idle .mmeta{margin-top:6px}
 .mtile.idle.hasart .mfull{filter:saturate(.8) brightness(.8)}
+.magain .mplay svg,.mctl .rb svg{width:11px!important;height:12px!important}
+.mctl .rb.big svg{width:16px!important;height:16px!important}
 .mrow2{display:flex;align-items:center;gap:12px}
 .mrow2 .mtxt{display:flex;flex-direction:column;min-width:0;flex:1}.mrow2 .mtitle{display:-webkit-box}.mrow2 .msub{display:block}
 .msleeve{flex:none;width:70px;height:56px;filter:drop-shadow(0 8px 14px rgba(0,0,0,.45))}.msleeve svg{width:100%;height:100%;display:block}
