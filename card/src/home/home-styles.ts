@@ -285,7 +285,7 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 .tile.etile.mini{padding:12px 14px 0;gap:4px}
 .enow{display:flex;align-items:baseline;gap:7px;min-width:0}
 .enow b{font-family:var(--serif);font-weight:400;font-size:34px;line-height:1;color:#fff}.enow b small{font-family:var(--sans);font-size:13px;color:#C9D3DE}
-.enow span{font-size:12px;color:#9FB0C2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.enow span{font-size:11.5px;line-height:1.25;color:#9FB0C2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .echips{display:flex;gap:6px;margin-top:2px}
 .ech{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;color:#8D9BAC;background:rgba(255,255,255,.06);border-radius:99px;padding:3px 8px}
 .ech.on.sun{color:#FFC861}.ech.on.grid{color:#8FC2F0}.ech.on.bat{color:#8EDB9A}.ech.bat{color:#B9E6BF}
