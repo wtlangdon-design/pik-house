@@ -223,6 +223,13 @@ export class PikHomeCard extends LitElement {
     if (changed) this.requestUpdate();
   }
   private homeLL(): LL | null { const z = this.S("zone.home"); const a = z && (z.attributes as Record<string, unknown>); return a && isFinite(Number(a.latitude)) ? [Number(a.latitude), Number(a.longitude)] : null; }
+  /** Where home is from the trails, for the close-up maps: "Home · 28 min" (the shorter drive). */
+  private homeEdge(hs: Hike[]): { ll: LL; label: string } | null {
+    const ll = this.homeLL();
+    if (!ll) return null;
+    const d = hs.map((h) => h.drive).filter((x) => x > 0);
+    return { ll, label: d.length ? "Home · " + Math.min(...d) + " min" : "Home" };
+  }
   /** The weekend's trails that have a path on the map, colored like their cards. */
   private mapTrails(hs: Hike[]): MapTrail[] {
     const home = this.homeLL();
@@ -1519,7 +1526,7 @@ ${prep ? html`<div class="dprep">For tomorrow: ${prep}</div>` : nothing}
 <div class="hhead"><div style="min-width: 0"><span class="eb">${wkend}</span></div>${hs[0] && hs[0].forecast && !big ? html`<span class="hfc">${hs[0].forecast}</span>` : nothing}</div>
 ${big ? html`<div class="hhero"><div class="hh1">${hs.length > 1 ? (today ? "Two hikes for today" : "Two hikes this weekend") : today ? "A hike for today" : "A hike this weekend"}</div>
 <div class="hh2">${[hs[0] && hs[0].forecast, sunset].filter(Boolean).map((x, i) => html`${i ? html`<i aria-hidden="true">·</i>` : nothing}<span>${x}</span>`)}</div></div>` : nothing}
-${big ? ((mt, bx) => (mt.length ? html`<div class="hmapw" data-mapbox="tile">${bx ? trailMap(mt, bx[0], bx[1], { pad: 30, bleed: 0 }) : nothing}</div>` : nothing))(this.mapTrails(hs), this._mapBox.tile) : nothing}
+${big ? ((mt, bx) => (mt.length ? html`<div class="hmapw" data-mapbox="tile">${bx ? trailMap(mt, bx[0], bx[1], { pad: 30, bleed: 0, homeEdge: this.homeEdge(hs) }) : nothing}</div>` : nothing))(this.mapTrails(hs), this._mapBox.tile) : nothing}
 <div class="hrows">${hs.map((h) => {
       const g = this.hikeGrade(h);
       return html`<div class=${"hrow " + (h.kind === "moderate" ? "mod" : "easy") + (h.done ? " done" : "")}><button type="button" class="hopen" @click=${() => this.openHike(h)} aria-label=${h.name + ", open in AllTrails"}>
@@ -1563,7 +1570,7 @@ ${big && h.why && !h.done ? html`<span class="hwhy">${h.why}</span>` : nothing}<
 <div class="kicker" style="color: #8A4320">This weekend · AllTrails${fc ? " · " + fc : ""}</div>
 <div class="h1" style="font-size: 54px; color: #2B1A12">${hs.length > 1 ? "Two hikes to try" : "A hike to try"}</div>
 <div class="hcards">${hs.map((h) => html`<button type="button" class="hcard" @click=${(ev: Event) => { ev.stopPropagation(); this.openHike(h); }}>
-<span class="hkind"><i class=${"hpin " + (h.kind === "moderate" ? "mod" : "easy")}>${hs.indexOf(h) + 1}</i>${h.kind === "moderate" ? "Moderate" : "Easier"}</span><div class="hname">${h.name}</div><div class="hst">${this.hikeStats(h)}</div>${h.why ? html`<div class="hwhy">${h.why}</div>` : nothing}<span class="hgo">Open in AllTrails ›</span></button>`)}</div>${((mt) => (mt.length ? html`<div class="hsmaps"><div class="hsmap" data-mapbox="story">${this._mapBox.story ? trailMap(mt, this._mapBox.story[0], this._mapBox.story[1], { pad: 40, bleed: 0 }) : nothing}<span class="hsml">The trails</span></div>
+<span class="hkind"><i class=${"hpin " + (h.kind === "moderate" ? "mod" : "easy")}>${hs.indexOf(h) + 1}</i>${h.kind === "moderate" ? "Moderate" : "Easier"}</span><div class="hname">${h.name}</div><div class="hst">${this.hikeStats(h)}</div>${h.why ? html`<div class="hwhy">${h.why}</div>` : nothing}<span class="hgo">Open in AllTrails ›</span></button>`)}</div>${((mt) => (mt.length ? html`<div class="hsmaps"><div class="hsmap" data-mapbox="story">${this._mapBox.story ? trailMap(mt, this._mapBox.story[0], this._mapBox.story[1], { pad: 40, bleed: 0, homeEdge: this.homeEdge(hs) }) : nothing}<span class="hsml">The trails</span></div>
 <div class="hsmap" data-mapbox="region">${this._mapBox.region ? trailMap(mt, this._mapBox.region[0], this._mapBox.region[1], { home: this.homeLL(), pad: 40, bleed: 0 }) : nothing}<span class="hsml">From home</span></div></div>` : nothing))(this.mapTrails(hs))}</div>`;
   }
 

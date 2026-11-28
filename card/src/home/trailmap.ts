@@ -100,7 +100,7 @@ function px(ll: LL, z: number): [number, number] {
 export interface MapTrail { geo: TrailGeo; color: string; label: string }
 
 /** A map w×h (design px) fitting the given trails (and the house, if given). */
-export function trailMap(trails: MapTrail[], w: number, h: number, opts: { home?: LL | null; pad?: number; maxZ?: number; bleed?: number } = {}): TemplateResult {
+export function trailMap(trails: MapTrail[], w: number, h: number, opts: { home?: LL | null; pad?: number; maxZ?: number; bleed?: number; homeEdge?: { ll: LL; label: string } | null } = {}): TemplateResult {
   const pts: LL[] = trails.flatMap((t) => t.geo.lines.flat().concat([t.geo.head]));
   if (opts.home) pts.push(opts.home);
   if (!pts.length) return html``;
@@ -128,10 +128,29 @@ export function trailMap(trails: MapTrail[], w: number, h: number, opts: { home?
   const P = (ll: LL) => { const p = px(ll, z); return [p[0] - x0, p[1] - y0]; };
   const path = (l: LL[]) => l.map((p, i) => (i ? "L" : "M") + P(p).map((v) => v.toFixed(1)).join(" ")).join(" ");
   const home = opts.home ? P(opts.home) : null;
+  // the house off the edge of a close-up map: a marker on the border pointing the way, with how far
+  let edge: TemplateResult | typeof nothing = nothing;
+  if (opts.homeEdge) {
+    const hp = P(opts.homeEdge.ll), cxm = w / 2, cym = h / 2, dx = hp[0] - cxm, dy = hp[1] - cym;
+    const inset = 26;
+    if (hp[0] > inset && hp[0] < w - inset && hp[1] > inset && hp[1] < h - inset) {
+      edge = svg`<g transform=${`translate(${hp[0]} ${hp[1]})`}><circle r="11" fill="#2B1A12" stroke="#fff" stroke-width="2.5"></circle><path d="M-5 1 L0 -4 L5 1 V5 H-5Z" fill="#fff"></path></g>`;
+    } else {
+      const t = Math.min((w / 2 - inset) / Math.abs(dx || 1e-6), (h / 2 - inset) / Math.abs(dy || 1e-6));
+      const ex = cxm + dx * t, ey = cym + dy * t, ang = (Math.atan2(dy, dx) * 180) / Math.PI;
+      const lw = 7 * opts.homeEdge.label.length + 16, right = ex > w / 2, below = ey > h / 2;
+      const lx = right ? -lw - 18 : 18, ly = below ? -26 : 8;
+      edge = svg`<g transform=${`translate(${ex} ${ey})`}>
+<g transform=${`rotate(${ang})`}><path d="M10 0 L-2 -7 L1 0 L-2 7Z" fill="#2B1A12" stroke="#fff" stroke-width="1.6" stroke-linejoin="round" transform="translate(12 0)"></path></g>
+<circle r="11" fill="#2B1A12" stroke="#fff" stroke-width="2.5"></circle><path d="M-5 1 L0 -4 L5 1 V5 H-5Z" fill="#fff"></path>
+<rect x=${lx} y=${ly} width=${lw} height="18" rx="9" fill="rgba(43,26,18,.88)"></rect><text x=${lx + lw / 2} y=${ly + 12.5} text-anchor="middle" font-family="Instrument Sans, sans-serif" font-size="11" font-weight="700" fill="#fff">${opts.homeEdge.label}</text></g>`;
+    }
+  }
   return html`<div class="tmap" style=${`width: ${w}px; height: ${h}px`}>${tiles}
 <svg class="tmo" viewBox=${`0 0 ${w} ${h}`} width=${w} height=${h} aria-hidden="true">${svg`
 ${trails.map((t) => t.geo.lines.map((l) => svg`<path d=${path(l)} fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" stroke-opacity=".9"></path><path d=${path(l)} fill="none" stroke=${t.color} stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"></path>`))}
 ${home ? svg`<g transform=${`translate(${home[0]} ${home[1]})`}><circle r="11" fill="#2B1A12" stroke="#fff" stroke-width="2.5"></circle><path d="M-5 1 L0 -4 L5 1 V5 H-5Z" fill="#fff"></path></g>` : nothing}
+${edge}
 ${trails.map((t) => { const q = P(t.geo.head); return svg`<g transform=${`translate(${q[0]} ${q[1]})`}><path d="M0 0 C-7 -9 -11 -14 -11 -20 A11 11 0 0 1 11 -20 C11 -14 7 -9 0 0Z" fill=${t.color} stroke="#fff" stroke-width="2.5"></path><text x="0" y="-16" text-anchor="middle" font-family="Instrument Sans, sans-serif" font-size="11" font-weight="700" fill="#fff">${t.label}</text></g>`; })}
 `}</svg>
 <span class="tmattr">© OpenStreetMap · OpenTopoMap</span></div>`;
