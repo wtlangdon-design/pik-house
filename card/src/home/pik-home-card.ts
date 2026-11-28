@@ -1513,13 +1513,15 @@ ${prep ? html`<div class="dprep">For tomorrow: ${prep}</div>` : nothing}
   }
   private hikesTile(): TemplateResult {
     const hs = this.hikes();
-    const today = this.hikeBoost() >= 5;
-    const wkend = today ? "Today's hikes" : "Weekend hikes";
     const big = this.tsize === "L";
     // about how long each takes: 2.5 mph plus half an hour per 1,000 ft of climb
     const hours = (h: Hike) => (h.miles ? h.miles / 2.5 : 0) + (h.gain ? (h.gain / 1000) * 0.5 : 0);
     const dur = (x: number) => { const m = Math.round((x * 60) / 15) * 15; return m < 60 ? m + " min" : Math.floor(m / 60) + (m % 60 ? ":" + p2(m % 60) : "") + " hr"; };
     const set = Date.parse(String(this.S(this.C.sun)?.attributes.next_setting || ""));
+    // "today" on a weekend day while one of them can still be finished before dark
+    const wd = new Date(this.now).getDay();
+    const today = (wd === 6 || wd === 0) && isFinite(set) && set - this.now < 14 * 3600e3 && hs.some((h) => !h.done && hours(h) && set - hours(h) * 3600e3 - 15 * 60e3 - (h.drive || 0) * 60e3 > this.now);
+    const wkend = today ? "Today's hikes" : "Weekend hikes";
     const sunset = isFinite(set) && set - this.now < 20 * 3600e3 ? "Sunset " + hmA(new Date(set)) : "";
     const ico = (k: string) => k === "mi" ? svg`<path d="M1 9 C4 3 8 11 11 5 S15 3 15 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path>`
       : k === "up" ? svg`<path d="M1 13 L6 6 L9 9 L15 2 M10 2 H15 V7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path>`
