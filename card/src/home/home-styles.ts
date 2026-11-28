@@ -412,7 +412,7 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 
 /* ---------- Energy (live chart) & plants (no photos) ---------- */
 .tile.etile{position:relative;background:radial-gradient(120% 90% at 80% 0%,#22324A 0%,#121B2B 55%,#0C1320 100%);color:#F3EDE3;border:0;padding:13px 15px 0;gap:4px}
-.estats.wide{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:8px 0 2px}
+.estats.wide{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:8px 0 2px}.estats.wide span{padding:7px 8px;font-size:10.5px}.estats.wide b{font-size:19px}
 .etop{display:flex;justify-content:space-between;gap:8px}
 .etile .eb{color:#9FB0C4}
 .enum{font-family:var(--serif);font-size:30px;line-height:1.02;color:#fff;white-space:nowrap}.enum small{font-family:var(--sans);font-size:12px;color:#C9D3DE}
@@ -563,7 +563,7 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 .lall{font-size:12.5px;color:#F0C988;font-weight:600}
 .lightsT .lg{border-color:rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#F5ECE4}.lightsT .lg span{color:#CFC2B2}
 .lightsT .lg.on{background:rgba(240,178,94,.22);border-color:#F0B25E;box-shadow:0 0 12px rgba(240,178,94,.25)}
-.lightsT.col .lgrid{grid-template-columns:1fr;overflow:hidden;align-content:start;gap:5px}.lightsT.col .lg{min-height:29px;padding:3px 10px}.lightsT.col .lhead{min-height:24px}
+.lightsT.col .lgrid{display:flex;flex-flow:column wrap;overflow:hidden;gap:5px 24px;flex:1;min-height:0;align-content:flex-start}.lightsT.col .lg{width:100%;flex:none}.lightsT.col .lg{min-height:29px;padding:3px 10px}.lightsT.col .lhead{min-height:24px}
 .lsheet{gap:10px}
 .lsheet .shtop{gap:10px}
 .lrooms{overflow-y:auto;min-height:0;flex:1;display:flex;flex-direction:column;gap:18px;padding-bottom:20px}

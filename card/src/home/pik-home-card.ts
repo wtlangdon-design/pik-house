@@ -1155,7 +1155,7 @@ ${t ? html`<div class="estats"><span><b>${t.usage.toFixed(1)}<small> kWh</small>
     return html`<button type="button" class="tile etile" @click=${() => this.open("energy", () => { this.sheet = "energy"; })}>
 <div class="etop"><div style="min-width: 0"><span class="eb">Energy${t ? " · " + t.solar.toFixed(1) + " kWh today" : ""}</span><div class="enum">${big} <small>${lbl}</small></div><div class="esub">${e.main}</div></div>
 <div class="egauge">${batteryGauge(e.pct, e.bat > 0.05, 20, 54)}<span>${e.pct}%</span></div></div>
-<div class="estats wide"><span><b>${e.house.toFixed(1)}<small> kW</small></b>using now</span>${t ? html`<span><b>${t.usage.toFixed(1)}<small> kWh</small></b>used today</span><span><b>${t.imported.toFixed(1)}<small> kWh</small></b>from the grid</span><span><b>${t.self}%</b>self-powered</span>` : nothing}</div>
+<div class="estats wide"><span><b>${e.house.toFixed(1)}<small> kW</small></b>using now</span>${t ? html`<span><b>${t.usage.toFixed(1)}<small> kWh</small></b>used today</span><span><b>${t.imported.toFixed(1)}<small> kWh</small></b>from grid</span><span><b>${t.self}%</b>self-powered</span>` : nothing}</div>
 <div class="echart">${energyChart(this.hist, this.now, 300, 86, { noLoad: true, pctLine: true })}</div></button>`;
   }
 
