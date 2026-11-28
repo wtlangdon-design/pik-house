@@ -172,6 +172,7 @@ script:
                     'why': (f[4] | string | trim)[:220],
                     'url': url,
                     'forecast': (forecast | default('', true) | string | trim)[:80],
+                    'trailhead': ([moderate_trailhead | default(''), easy_trailhead | default('')][0 if k == 'moderate' else 1] | string | trim)[:120],
                     'until': until,
                     'at': now().isoformat()
                   } | to_json

@@ -12,10 +12,11 @@
 import { LitElement, html, nothing, svg, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { homeStyles } from "./home-styles";
+import { onTrailGeo, trailGeo, trailMap, type LL, type MapTrail } from "./trailmap";
 import { batteryGauge, energyChart, groupRing, niche, onBottleBox, plantIcon, type DayHist, type Pt, type Wine } from "./art";
 import { pikStyles } from "../styles";
 import { pikArt } from "../pik-art";
-import { condWord, fetchEvents, liveGroups, num, parseDesc, parseQuiet, poolTimers, whenWord, type CalEvent, type Hass, type HState, type LiveConfig, type PoolTimer, type TodoItem } from "../live";
+import { condWord, fetchEvents, liveGroups, num, parseDesc, parseQuiet, poolTimers, whenWord, writeQuiet, type CalEvent, type Hass, type HState, type LiveConfig, type PoolTimer, type TodoItem } from "../live";
 
 const FONTS = "https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Instrument+Serif:ital@0;1&display=swap";
 
@@ -183,9 +184,62 @@ export class PikHomeCard extends LitElement {
   private S(id?: string): HState | undefined { return id && this.H ? this.H.states[id] : undefined; }
 
   private _unBox?: () => void;
+  private _unTrail?: () => void;
+  private _geoSaved = new Set<string>();
+  /** Put the pin at the real trailhead: of the path's ends, the one nearest (by Google) to the trailhead address
+   *  the weekly picker gave; then save the path on the hike for every other screen. */
+  private async saveGeo(h: Hike, g: { lines: LL[][]; head: LL; ends?: LL[]; fixed?: boolean }): Promise<void> {
+    const geo = Object.assign({}, g);
+    const th = String(h.raw.trailhead || "");
+    if (!g.fixed && th && g.ends && g.ends.length > 1 && this.H.callWS) {
+      try {
+        const es = await this.H.callWS<Array<{ entry_id: string }>>({ type: "config_entries/get", domain: "google_travel_time" });
+        const id = es[0] && es[0].entry_id;
+        if (id) {
+          let best: [number, LL] | null = null;
+          for (const e of g.ends) {
+            const r = await this.H.callWS<{ response?: { routes?: Array<{ distance_meters?: number }> } }>({ type: "call_service", domain: "google_travel_time", service: "get_travel_times", service_data: { config_entry_id: id, origin: th, destination: e[0] + "," + e[1], mode: "walking" }, return_response: true });
+            const d = r.response && r.response.routes && r.response.routes[0] && r.response.routes[0].distance_meters;
+            if (typeof d === "number" && (!best || d < best[0])) best = [d, e];
+          }
+          if (best) geo.head = best[1];
+        }
+      } catch { /* keep the guess */ }
+    }
+    delete geo.ends;
+    try { await this.H.callService("todo", "update_item", { item: h.uid, description: JSON.stringify(Object.assign({}, h.raw, { geo })) }, { entity_id: this.C.hikes!.list }); } catch { this._geoSaved.delete(h.uid); }
+  }
+  /** The trail maps draw to the size their box actually is, measured after each render. */
+  private _mapBox: Record<string, [number, number]> = {};
+  protected updated(): void {
+    const root = this.shadowRoot;
+    if (!root) return;
+    let changed = false;
+    root.querySelectorAll<HTMLElement>("[data-mapbox]").forEach((el) => {
+      const k = el.dataset.mapbox!, w = el.clientWidth, h = el.clientHeight;
+      const old = this._mapBox[k];
+      if (w > 20 && h > 20 && (!old || Math.abs(old[0] - w) > 4 || Math.abs(old[1] - h) > 4)) { this._mapBox[k] = [w, h]; changed = true; }
+    });
+    if (changed) this.requestUpdate();
+  }
+  private homeLL(): LL | null { const z = this.S("zone.home"); const a = z && (z.attributes as Record<string, unknown>); return a && isFinite(Number(a.latitude)) ? [Number(a.latitude), Number(a.longitude)] : null; }
+  /** The weekend's trails that have a path on the map, colored like their cards. */
+  private mapTrails(hs: Hike[]): MapTrail[] {
+    const home = this.homeLL();
+    return hs.map((h, i) => {
+      const g = trailGeo(h.name, home, h.raw.geo);
+      // the first screen to find a trail's path saves it on the hike, so every other screen just reads it
+      if (g && !h.raw.geo && !this._geoSaved.has(h.uid) && this.C.hikes) {
+        this._geoSaved.add(h.uid);
+        void this.saveGeo(h, g);
+      }
+      return g ? { geo: g, color: h.kind === "moderate" ? "#E2703A" : "#3F8F58", label: String(i + 1) } : null;
+    }).filter((x): x is MapTrail => !!x);
+  }
   connectedCallback(): void {
     super.connectedCallback();
     this._unBox = onBottleBox(() => this.requestUpdate());
+    this._unTrail = onTrailGeo(() => this.requestUpdate());
     loadFonts();
     this.measure();
     window.addEventListener("resize", this.onResize);
@@ -196,6 +250,7 @@ export class PikHomeCard extends LitElement {
   }
   disconnectedCallback(): void {
     if (this._unBox) this._unBox();
+    if (this._unTrail) this._unTrail();
     super.disconnectedCallback();
     window.removeEventListener("resize", this.onResize);
     if (this._ro) { this._ro.disconnect(); this._ro = undefined; }
@@ -1126,10 +1181,22 @@ ${t ? html`<div class="chips"><span class="echip"><b>${t.solar.toFixed(1)}</b> k
 
   private plantsTile(): TemplateResult {
     const gs = this.groups(), dry = gs.filter((g) => g.dry);
-    return html`<button type="button" class="tile ptile" @click=${() => this.open("plants", () => this.C.plants_path && this.navigate(this.C.plants_path))}>
+    const total = gs.reduce((n, g) => n + (g.plants || 0), 0);
+    const live = gs.filter((g) => g.live && !g.dry).sort((x, y) => (x.m - x.thr) - (y.m - y.thr));
+    const next = live[0];
+    const watered = (ev: Event) => {
+      ev.stopPropagation();
+      if (!this.C.plants_quiet) return;
+      const q = parseQuiet(this.S(this.C.plants_quiet)?.state), until = Date.now() + 12 * 3600e3;
+      dry.forEach((g) => { q[g.id] = until; });
+      this.log("plants", "tap");
+      this.svc("input_text", "set_value", { value: writeQuiet(q) }, { entity_id: this.C.plants_quiet });
+      this.flash("Nice. " + dry.map((g) => g.room).join(" and ") + (dry.length > 1 ? " are" : " is") + " off the list for today.");
+    };
+    return html`<div class="tile ptile" role="button" tabindex="0" @click=${() => this.open("plants", () => this.C.plants_path && this.navigate(this.C.plants_path))}>
 <svg class="leaves" viewBox="0 0 200 200" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">${svg`<g fill="#9FD18B" fill-opacity=".07"><path d="M200 60 C150 70 120 110 130 170 C170 160 200 120 200 60Z"></path><path d="M170 200 C160 150 180 110 230 95 C235 140 215 180 170 200Z"></path><path d="M120 200 C105 165 120 130 160 120 C165 155 150 185 120 200Z"></path></g>`}</svg>
 <span class="eb" style=${"position: relative; color: " + (dry.length ? "#FFB27A" : "#A8D99A")}>${dry.length ? "Water: " + dry.map((g) => g.room).join(", ") : "Plants · all happy"}</span>
-<div class="prows">${gs.map((g) => html`<div class=${"prow2" + (g.dry ? " dry" : "")}><span class="pi">${plantIcon(g.room, 15, g.dry ? "#FFB27A" : "#A8D99A")}</span><span class="pn">${g.room}</span><span class="pb"><i style=${"width: " + (g.live ? Math.min(100, (g.m / 60) * 100) : 0) + "%"}></i><u style=${"left: " + Math.min(100, (g.thr / 60) * 100) + "%"}></u></span><b>${g.live ? g.m + "%" : "—"}</b></div>`)}</div></button>`;
+<div class="prows">${gs.map((g) => html`<div class=${"prow2" + (g.dry ? " dry" : "")}><span class="pi">${plantIcon(g.room, 15, g.dry ? "#FFB27A" : "#A8D99A")}</span><span class="pn">${g.room}</span><span class="pb"><i style=${"width: " + (g.live ? Math.min(100, (g.m / 60) * 100) : 0) + "%"}></i><u style=${"left: " + Math.min(100, (g.thr / 60) * 100) + "%"}></u></span><b>${g.live ? g.m + "%" : "—"}</b></div>`)}</div><div class="pfoot"><span>${total ? total + " plants · " : ""}${dry.length ? (dry.length > 1 ? dry.length + " groups need water" : "below its line") : next ? "next up: " + next.room + ", " + (next.m - next.thr) + " pts to spare" : gs.length + " groups"}</span>${dry.length && this.C.plants_quiet ? html`<button type="button" class="pwater" @click=${watered}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 C5.5 5 4 7.2 4 9.6 a4 4 0 0 0 8 0 C12 7.2 10.5 5 8 1.5Z" fill="currentColor"></path></svg>Watered</button>` : nothing}</div></div>`;
   }
 
   private insideTile(): TemplateResult {
@@ -1452,11 +1519,12 @@ ${prep ? html`<div class="dprep">For tomorrow: ${prep}</div>` : nothing}
 <div class="hhead"><div style="min-width: 0"><span class="eb">${wkend}</span></div>${hs[0] && hs[0].forecast && !big ? html`<span class="hfc">${hs[0].forecast}</span>` : nothing}</div>
 ${big ? html`<div class="hhero"><div class="hh1">${hs.length > 1 ? (today ? "Two hikes for today" : "Two hikes this weekend") : today ? "A hike for today" : "A hike this weekend"}</div>
 <div class="hh2">${[hs[0] && hs[0].forecast, sunset].filter(Boolean).map((x, i) => html`${i ? html`<i aria-hidden="true">·</i>` : nothing}<span>${x}</span>`)}</div></div>` : nothing}
+${big ? ((mt, bx) => (mt.length ? html`<div class="hmapw" data-mapbox="tile">${bx ? trailMap(mt, bx[0], bx[1], { pad: 30, bleed: 0 }) : nothing}</div>` : nothing))(this.mapTrails(hs), this._mapBox.tile) : nothing}
 <div class="hrows">${hs.map((h) => {
       const g = this.hikeGrade(h);
       return html`<div class=${"hrow " + (h.kind === "moderate" ? "mod" : "easy") + (h.done ? " done" : "")}><button type="button" class="hopen" @click=${() => this.openHike(h)} aria-label=${h.name + ", open in AllTrails"}>
 ${big ? nothing : this.hikeHill(h)}
-<span class="hmain"><span class="hkind">${h.done ? html`Hiked${h.stars ? html` · <em class="hst5">${"★".repeat(h.stars)}<i>${"★".repeat(5 - h.stars)}</i></em>` : nothing}` : html`${h.kind === "moderate" ? "Moderate" : "Easier"}${g.word ? html` · <em>${g.word}</em>` : nothing}`}</span>
+<span class="hmain"><span class="hkind">${big ? html`<i class=${"hpin " + (h.kind === "moderate" ? "mod" : "easy")}>${hs.indexOf(h) + 1}</i>` : nothing}${h.done ? html`Hiked${h.stars ? html` · <em class="hst5">${"★".repeat(h.stars)}<i>${"★".repeat(5 - h.stars)}</i></em>` : nothing}` : html`${h.kind === "moderate" ? "Moderate" : "Easier"}${g.word ? html` · <em>${g.word}</em>` : nothing}`}</span>
 <b>${h.name.replace(/\s+Trail$/i, "")}</b>
 <span class="hst">${h.miles ? stat("mi", h.miles + " mi") : nothing}${h.gain && (big || !h.drive) ? stat("up", h.gain.toLocaleString() + " ft") : nothing}${big && hours(h) ? stat("time", "≈ " + dur(hours(h))) : nothing}${h.drive && !big ? stat("car", h.drive + " min") : nothing}</span>
 ${big && !h.done && (h.drive || (today && isFinite(set) && hours(h))) ? ((st: number) => html`<span class="hlog">${h.drive ? html`<span class="hchip">${stat("car", h.drive + " min drive" + (h.driveMi ? " · " + Math.round(h.driveMi) + " mi" : ""))}</span>` : nothing}${today && isFinite(set) && hours(h) && set - this.now < 14 * 3600e3 ? html`<span class=${"hchip go" + (st < this.now ? " late" : "")}>${st < this.now ? "Too late to finish before dark" : "Leave by " + hmA(new Date(st))}</span>` : nothing}</span>`)(Math.floor((set - hours(h) * 3600e3 - 15 * 60e3 - (h.drive || 0) * 60e3) / 900e3) * 900e3) : nothing}
@@ -1495,7 +1563,8 @@ ${big && h.why && !h.done ? html`<span class="hwhy">${h.why}</span>` : nothing}<
 <div class="kicker" style="color: #8A4320">This weekend · AllTrails${fc ? " · " + fc : ""}</div>
 <div class="h1" style="font-size: 54px; color: #2B1A12">${hs.length > 1 ? "Two hikes to try" : "A hike to try"}</div>
 <div class="hcards">${hs.map((h) => html`<button type="button" class="hcard" @click=${(ev: Event) => { ev.stopPropagation(); this.openHike(h); }}>
-<span class="hkind">${h.kind === "moderate" ? "Moderate" : "Easier"}</span><div class="hname">${h.name}</div><div class="hst">${this.hikeStats(h)}</div>${h.why ? html`<div class="hwhy">${h.why}</div>` : nothing}<span class="hgo">Open in AllTrails ›</span></button>`)}</div></div>`;
+<span class="hkind"><i class=${"hpin " + (h.kind === "moderate" ? "mod" : "easy")}>${hs.indexOf(h) + 1}</i>${h.kind === "moderate" ? "Moderate" : "Easier"}</span><div class="hname">${h.name}</div><div class="hst">${this.hikeStats(h)}</div>${h.why ? html`<div class="hwhy">${h.why}</div>` : nothing}<span class="hgo">Open in AllTrails ›</span></button>`)}</div>${((mt) => (mt.length ? html`<div class="hsmaps"><div class="hsmap" data-mapbox="story">${this._mapBox.story ? trailMap(mt, this._mapBox.story[0], this._mapBox.story[1], { pad: 40, bleed: 0 }) : nothing}<span class="hsml">The trails</span></div>
+<div class="hsmap" data-mapbox="region">${this._mapBox.region ? trailMap(mt, this._mapBox.region[0], this._mapBox.region[1], { home: this.homeLL(), pad: 40, bleed: 0 }) : nothing}<span class="hsml">From home</span></div></div>` : nothing))(this.mapTrails(hs))}</div>`;
   }
 
   private energyStory(): TemplateResult {
@@ -1632,6 +1701,11 @@ ${first ? html`<div style="color: #F0B25E">• Tomorrow ${/T/.test(first.start) 
     let main = shown.filter((c) => c.id !== "inside" && !SMALL.includes(c.id));
     main = main.slice(0, main.length >= 6 && !BIG.includes(main[0].id) ? 6 : 5);
     // the big tall spot suits a picture-like tile (hikes, a trip, the smoker…), not a list
+    // three tiles leave the big one with a tall empty sky: bring the outside forecast into the grid as a fourth
+    if (main.length === 3 && !main.some((c) => c.id === "outside")) {
+      const w = shown.find((c) => c.id === "weather");
+      if (w) { main.push(w); const k = small.indexOf(w); if (k >= 0) small.splice(k, 1); }
+    }
     const bi = main.findIndex((c) => BIG.includes(c.id));
     if (main.length <= 5 && bi > 0) main.unshift(main.splice(bi, 1)[0]);
     const AREAS: Record<number, string[]> = {
@@ -1642,7 +1716,7 @@ ${first ? html`<div style="color: #F0B25E">• Tomorrow ${/T/.test(first.start) 
       5: ["1 / 1 / 5 / 3", "1 / 3 / 3 / 5", "3 / 3 / 5 / 5", "5 / 1 / 7 / 3", "5 / 3 / 7 / 5"],
       6: ["1 / 1 / 3 / 3", "1 / 3 / 3 / 5", "3 / 1 / 5 / 3", "3 / 3 / 5 / 5", "5 / 1 / 7 / 3", "5 / 3 / 7 / 5"],
     };
-    const areas = AREAS[main.length] || [];
+    const areas = main.length === 4 && BIG.includes(main[0].id) ? ["1 / 1 / 7 / 3", "1 / 3 / 3 / 5", "3 / 3 / 5 / 5", "5 / 3 / 7 / 5"] : AREAS[main.length] || [];
     const slots: Slot[] = main.map((c, i) => {
       const [r0, c0, r1, c1] = areas[i].split("/").map((x) => Number(x.trim()));
       return { id: c.id, topic: c.topic, area: areas[i], size: r1 - r0 >= 4 && c1 - c0 >= 2 ? "L" : "W", cols: [c0, c1] as [number, number], body: c.body };
