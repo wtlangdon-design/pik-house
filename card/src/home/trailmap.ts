@@ -101,8 +101,10 @@ function px(ll: LL, z: number): [number, number] {
 function retryTile(e: Event): void {
   const im = e.target as HTMLImageElement;
   const n = Number(im.dataset.tries || 0);
-  if (n >= 2) return;
+  if (n >= 3) return;
   im.dataset.tries = String(n + 1);
+  // the topo servers can't draw this one: fill the gap from the standard OpenStreetMap tiles
+  if (n === 2) { const m = /\/(\d+)\/(\d+)\/(\d+)\.png$/.exec(im.src); if (m) im.src = "https://tile.openstreetmap.org/" + m[1] + "/" + m[2] + "/" + m[3] + ".png"; return; }
   setTimeout(() => { im.src = im.src.replace(/https:\/\/([abc])\./, (_m, c: string) => "https://" + "abc"[("abc".indexOf(c) + 1) % 3] + "."); }, 1200 * (n + 1));
 }
 
