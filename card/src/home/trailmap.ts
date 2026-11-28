@@ -97,6 +97,15 @@ function px(ll: LL, z: number): [number, number] {
   return [((ll[1] + 180) / 360) * s, (0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI)) * s];
 }
 
+/** A tile that didn't load: try the other two tile servers, a moment apart. */
+function retryTile(e: Event): void {
+  const im = e.target as HTMLImageElement;
+  const n = Number(im.dataset.tries || 0);
+  if (n >= 2) return;
+  im.dataset.tries = String(n + 1);
+  setTimeout(() => { im.src = im.src.replace(/https:\/\/([abc])\./, (_m, c: string) => "https://" + "abc"[("abc".indexOf(c) + 1) % 3] + "."); }, 1200 * (n + 1));
+}
+
 export interface MapTrail { geo: TrailGeo; color: string; label: string }
 
 /** A map w×h (design px) fitting the given trails (and the house, if given). */
@@ -122,7 +131,7 @@ export function trailMap(trails: MapTrail[], w: number, h: number, opts: { home?
   for (let tx = Math.floor(x0 / TS); tx <= Math.floor((x0 + w) / TS); tx++) {
     for (let ty = Math.floor(y0 / TS); ty <= Math.floor((y0 + h) / TS); ty++) {
       const sub = "abc"[(tx + ty) % 3];
-      tiles.push(html`<img class="tmt" alt="" loading="lazy" referrerpolicy="no-referrer" style=${`left: ${tx * TS - x0}px; top: ${ty * TS - y0}px`} src=${`https://${sub}.tile.opentopomap.org/${z}/${tx}/${ty}.png`}>`);
+      tiles.push(html`<img class="tmt" alt="" referrerpolicy="no-referrer" style=${`left: ${tx * TS - x0}px; top: ${ty * TS - y0}px`} src=${`https://${sub}.tile.opentopomap.org/${z}/${tx}/${ty}.png`} @error=${retryTile}>`);
     }
   }
   const P = (ll: LL) => { const p = px(ll, z); return [p[0] - x0, p[1] - y0]; };
