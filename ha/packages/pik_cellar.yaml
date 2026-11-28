@@ -2,6 +2,8 @@
 # bottle; the Cellar dashboard (custom:pik-cellar-card) shows them with a picture and what they're worth.
 # Pik adds bottles from a photo with script.wine_add, and can update a wine's value with
 # script.wine_set_value. "We drank it" and the stars are on the Cellar screen.
+# Each wine also carries its drinking window ("Drink: 2026-2041 · Decanter"), looked up when it's added (or set later
+# with script.wine_set_window); the house screen's "drink first" is the ready bottle whose window closes soonest.
 
 script:
   wine_add:
@@ -52,8 +54,20 @@ script:
         description: "https link to a clean photo of the bottle"
         selector:
           text:
+      drink_window:
+        description: >-
+          When it's at its best, as years from-to, e.g. 2026-2041. Look it up: a critic's drinking window
+          (Decanter, Vinous, Suckling, Wine Spectator), the winery's notes, or Wine-Searcher / CellarTracker.
+          If nothing is published, estimate it from the grape, region, style and vintage (most rosés and
+          everyday whites: the year after the vintage to two years after).
+        selector:
+          text:
+      drink_source:
+        description: "Where the window came from, e.g. Decanter, the winery, or estimate"
+        selector:
+          text:
       notes:
-        description: "Anything to remember (where we bought it, what it's for, drink by)"
+        description: "Anything to remember (where we bought it, what it's for)"
         selector:
           text:
       bottles:
@@ -69,6 +83,7 @@ script:
             {% set lines = [
               ('Producer', producer | default('', true)), ('Vintage', vintage | default('', true)),
               ('Region', region | default('', true)), ('Grape', grape | default('', true)),
+              ('Drink', ((drink_window | default('', true) | string | trim | replace('–', '-')) ~ ((' · ' ~ drink_source) if drink_source | default('', true) else '')) if drink_window | default('', true) else ''),
               ('Value', (value | float(0) | round(0) | int) if value is defined and value | float(0) > 0 else ''),
               ('Valued', (now().strftime('%Y-%m-%d') ~ ' · ' ~ value_source | default('web price', true)) if value is defined and value | float(0) > 0 else ''),
               ('Image', image | default('', true)), ('Added', now().strftime('%Y-%m-%d')), ('Notes', notes | default('', true)) ] %}
@@ -144,3 +159,60 @@ script:
                 item: "{{ repeat.item.uid }}"
                 description: >-
                   {{ (kept + ['Value: ' ~ (value | float | round(0) | int), 'Valued: ' ~ now().strftime('%Y-%m-%d') ~ ' · ' ~ value_source | default('web price', true)]) | join('\n') }}
+
+  wine_set_window:
+    alias: "Cellar: set a wine's drinking window"
+    description: >-
+      Sets when a wine in the cellar is at its best (every bottle of it that we still have). The house screen
+      uses it to pick which bottle to drink first. name must match the wine's name in the cellar. drink_window
+      is years from-to, e.g. 2026-2041, from a critic, the winery, Wine-Searcher or CellarTracker; if nothing
+      is published, estimate it from the grape, region, style and vintage and say "estimate" in drink_source.
+    mode: queued
+    fields:
+      name:
+        description: "The wine's name as it is in the cellar"
+        required: true
+        selector:
+          text:
+      drink_window:
+        description: "Years from-to, e.g. 2026-2041"
+        required: true
+        selector:
+          text:
+      drink_source:
+        description: "Where it came from, e.g. Decanter, the winery, or estimate"
+        selector:
+          text:
+    sequence:
+      - action: todo.get_items
+        target: { entity_id: todo.wine_cellar }
+        data: { status: needs_action }
+        response_variable: got
+      - variables:
+          win: "{{ drink_window | string | trim | replace('–', '-') }}"
+          line: "Drink: {{ win }}{{ (' · ' ~ drink_source) if drink_source | default('', true) else '' }}"
+          matches: >-
+            {% set ns = namespace(m=[]) %}
+            {% for it in got['todo.wine_cellar']['items'] if it.summary | lower | trim == name | lower | trim %}{% set ns.m = ns.m + [it] %}{% endfor %}{{ ns.m }}
+      - if: "{{ not (win is match('^(\\d{4})?\\s*-\\s*\\d{4}$')) }}"
+        then:
+          - stop: "drink_window must look like 2026-2041."
+            error: true
+      - if: "{{ matches | count == 0 }}"
+        then:
+          - stop: "No wine by that name is in the cellar."
+            error: true
+      - repeat:
+          for_each: "{{ matches }}"
+          sequence:
+            - variables:
+                kept: "{{ (repeat.item.description | default('', true)).split('\n') | reject('search', '^Drink:') | list }}"
+            - action: todo.update_item
+              target: { entity_id: todo.wine_cellar }
+              data:
+                item: "{{ repeat.item.uid }}"
+                description: "{{ (kept + [line]) | select | join('\n') }}"
+      - variables:
+          result: "{{ {'updated': matches | count, 'drink': win} }}"
+      - stop: "Done"
+        response_variable: result

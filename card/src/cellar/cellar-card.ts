@@ -23,16 +23,30 @@ interface Hass {
 interface TodoItem { uid: string; summary: string; status: "needs_action" | "completed"; description?: string | null }
 export interface Bottle {
   uid: string; name: string; drunk: boolean;
-  producer: string; vintage: string; region: string; grape: string; value: string; valued: string; image: string;
+  producer: string; vintage: string; region: string; grape: string; drink: string; value: string; valued: string; image: string;
   added: string; notes: string; drank: string; rating: string; tasting: string;
 }
-const FIELDS: Array<[keyof Bottle, string]> = [["producer", "Producer"], ["vintage", "Vintage"], ["region", "Region"], ["grape", "Grape"], ["value", "Value"], ["valued", "Valued"], ["image", "Image"], ["added", "Added"], ["notes", "Notes"], ["drank", "Drank"], ["rating", "Rating"], ["tasting", "Tasting"]];
+const FIELDS: Array<[keyof Bottle, string]> = [["producer", "Producer"], ["vintage", "Vintage"], ["region", "Region"], ["grape", "Grape"], ["drink", "Drink"], ["value", "Value"], ["valued", "Valued"], ["image", "Image"], ["added", "Added"], ["notes", "Notes"], ["drank", "Drank"], ["rating", "Rating"], ["tasting", "Tasting"]];
 const BOTTLE = `<svg viewBox="0 0 40 120" aria-hidden="true"><path d="M16 4h8v26c0 6 10 12 10 26v56c0 3-2 4-4 4H10c-2 0-4-1-4-4V56c0-14 10-20 10-26z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><path d="M8 66h24v30H8z" fill="currentColor" opacity=".25"/></svg>`;
 const today = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
 const fmtDate = (s: string) => { if (!/^\d{4}-\d\d-\d\d$/.test(s)) return s; return new Date(s + "T12:00:00").toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" }); };
 const money = (n: number) => "$" + Math.round(n).toLocaleString();
 const num = (s: string) => { const n = parseFloat(String(s || "").replace(/[^0-9.]/g, "")); return isFinite(n) ? n : 0; };
 
+/** "2026-2041 · Lobenberg" → years and where the window came from. */
+export function drinkWindow(s: string): { from: number; to: number; src: string } | null {
+  const m = /^\s*(\d{4})?\s*[-–]\s*(\d{4})\s*(?:·\s*(.*))?$/.exec(s || "");
+  return m ? { from: m[1] ? +m[1] : 0, to: +m[2], src: (m[3] || "").trim() } : null;
+}
+/** Where a bottle is in its window this year. */
+export function drinkState(s: string): { word: string; cls: string; rank: number } | null {
+  const w = drinkWindow(s); if (!w) return null;
+  const y = new Date().getFullYear();
+  if (w.from && w.from > y) return { word: "Hold until " + w.from, cls: "hold", rank: 3000 + w.from };
+  if (w.to < y) return { word: "Past its best", cls: "late", rank: w.to - 3000 };
+  if (w.to <= y + 1) return { word: "Drink soon", cls: "soon", rank: w.to };
+  return { word: "Ready · best by " + w.to, cls: "ready", rank: w.to };
+}
 export function parseBottle(it: TodoItem): Bottle {
   const b = { uid: it.uid, name: it.summary, drunk: it.status === "completed" } as Bottle;
   FIELDS.forEach(([k]) => ((b as unknown as Record<string, string>)[k] = ""));
@@ -57,7 +71,7 @@ const MOCK: TodoItem[] = [
 ];
 
 type Tab = "have" | "drank";
-type Sort = "value" | "added" | "name";
+type Sort = "drink" | "value" | "added" | "name";
 
 export class PikCellarCard extends LitElement {
   static styles = cellarStyles;
@@ -162,7 +176,8 @@ export class PikCellarCard extends LitElement {
     const groups = new Map<string, Bottle[]>();
     have.forEach((b) => { const k = b.name.toLowerCase(); groups.set(k, [...(groups.get(k) || []), b]); });
     let tiles = [...groups.values()];
-    tiles.sort((x, y) => this.sort === "value" ? num(y[0].value) - num(x[0].value) : this.sort === "added" ? (y[0].added || "").localeCompare(x[0].added || "") : x[0].name.localeCompare(y[0].name));
+    const dr = (b: Bottle) => { const d = drinkState(b.drink); return d ? d.rank : 9999; };
+    tiles.sort((x, y) => this.sort === "drink" ? dr(x[0]) - dr(y[0]) || x[0].name.localeCompare(y[0].name) : this.sort === "value" ? num(y[0].value) - num(x[0].value) : this.sort === "added" ? (y[0].added || "").localeCompare(x[0].added || "") : x[0].name.localeCompare(y[0].name));
     const past = drank.slice().sort((x, y) => (y.drank || "").localeCompare(x.drank || ""));
     const openB = this.open ? all.find((b) => b.uid === this.open) : undefined;
     return html`<div class="wrap" @click=${this.onClick}>
@@ -171,12 +186,12 @@ export class PikCellarCard extends LitElement {
       <nav>
         <button class=${"chip" + (this.tab === "have" ? " on" : "")} data-a="tab" data-v="have">In the cellar <b>${have.length}</b></button>
         <button class=${"chip" + (this.tab === "drank" ? " on" : "")} data-a="tab" data-v="drank">We drank <b>${drank.length}</b></button>
-        ${this.tab === "have" ? html`<span class="sort">${(["value", "added", "name"] as Sort[]).map((s) => html`<button class=${"chip" + (this.sort === s ? " on" : "")} data-a="sort" data-v=${s}>${s === "value" ? "Most valuable" : s === "added" ? "Newest" : "A–Z"}</button>`)}</span>` : nothing}
+        ${this.tab === "have" ? html`<span class="sort">${(["drink", "value", "added", "name"] as Sort[]).map((s) => html`<button class=${"chip" + (this.sort === s ? " on" : "")} data-a="sort" data-v=${s}>${s === "drink" ? "Drink first" : s === "value" ? "Most valuable" : s === "added" ? "Newest" : "A–Z"}</button>`)}</span>` : nothing}
       </nav>
       <main>
         ${this.tab === "have" ? (tiles.length ? html`<div class="grid">${tiles.map((g) => { const b = g[0]; return html`<button class="tile" data-a="open" data-v=${b.uid}>
             ${this.pic(b)}${g.length > 1 ? html`<span class="cnt">×${g.length}</span>` : nothing}
-            <span class="tn">${b.name}</span><span class="ts">${[b.region, b.grape].filter(Boolean).join(" · ")}</span>
+            <span class="tn">${b.name}</span><span class="ts">${[b.region, b.grape].filter(Boolean).join(" · ")}</span>${((d) => d ? html`<span class=${"dw " + d.cls}>${d.word}</span>` : nothing)(drinkState(b.drink))}
             ${b.value ? html`<span class="val">${money(num(b.value))}${g.length > 1 ? " each" : ""}</span>` : nothing}</button>`; })}</div>`
           : html`<div class="how"><b>The cellar is empty.</b><span class="muted">Take a photo of a bottle (the front label) and send it to Pik with "add to the cellar". Pik finds the wine, a clean picture of the bottle and what it's worth, and it shows up here.</span></div>`)
         : (past.length ? html`<div class="grid">${past.map((b) => html`<button class="tile" data-a="open" data-v=${b.uid}>${this.pic(b)}
@@ -200,6 +215,7 @@ export class PikCellarCard extends LitElement {
         <h2 class="serif">${b.name}</h2>
         ${b.drunk ? html`${this.stars(num(b.rating))}<p class="muted">Drank ${fmtDate(b.drank)}.${b.tasting ? " " + b.tasting : ""}</p>` : nothing}
         ${row("Producer", b.producer)}${row("Vintage", b.vintage)}${row("Region", b.region)}${row("Grape", b.grape)}
+        ${((w, d) => w ? html`<div class="row"><span>Drink</span><b>${(w.from ? w.from + "–" : "by ") + w.to}${d && !b.drunk ? html` <span class=${"dw " + d.cls}>${d.word.replace(/ · best by \d+$/, "")}</span>` : nothing}${w.src ? html`<br><span class="src">${w.src}</span>` : nothing}</b></div>` : nothing)(drinkWindow(b.drink), drinkState(b.drink))}
         ${b.value ? html`<div class="row"><span>Worth</span><b>${money(num(b.value))}${same > 1 ? " each · " + money(num(b.value) * same) + " for " + same : ""}<br><span class="src">${[vSrc, vDate ? "checked " + fmtDate(vDate) : ""].filter(Boolean).join(", ")}</span></b></div>` : nothing}
         ${!b.drunk && same > 1 ? row("Bottles", String(same)) : nothing}
         ${row("Added", fmtDate(b.added))}${row("Notes", b.notes)}

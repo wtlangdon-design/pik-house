@@ -495,18 +495,25 @@ export class PikHomeCard extends LitElement {
     return liveGroups(this.C, this.H, this.plantItems).map((g) => Object.assign({}, g, { dry: g.live && g.m <= g.thr && !((q[g.id] || 0) > now) }));
   }
 
-  private bottles(): Array<{ name: string; kind: "red" | "rose" | "white"; vintage: number | null }> {
+  private bottles(): Array<{ name: string; kind: "red" | "rose" | "white"; vintage: number | null; from: number; by: number }> {
     return this.cellarItems.filter((i) => i.status === "needs_action").map((i) => {
       const t = i.summary + " " + (i.description || "");
       const vm = /\b(19|20)\d\d\b/.exec(i.summary);
       const kind: "red" | "rose" | "white" = ROSE.test(t) ? "rose" : WHITE.test(t) ? "white" : "red";
-      return { name: i.summary, kind, vintage: vm ? +vm[0] : null };
+      const dm = /^Drink:\s*(\d{4})?\s*[-–]\s*(\d{4})/m.exec(i.description || "");
+      return { name: i.summary, kind, vintage: vm ? +vm[0] : null, from: dm && dm[1] ? +dm[1] : 0, by: dm ? +dm[2] : 0 };
     }).sort((a, b) => (a.kind === b.kind ? 0 : a.kind === "red" ? -1 : b.kind === "red" ? 1 : a.kind === "white" ? -1 : 1));
   }
-  private drinkFirst(): string {
-    const y = new Date().getFullYear();
-    const c = this.bottles().filter((b) => b.kind !== "red" && b.vintage && b.vintage <= y - 2).sort((a, b) => (a.vintage || 0) - (b.vintage || 0));
-    return c.length ? c[0].name : "";
+  /** The bottle to open first: of the ones ready to drink, the one whose drinking window closes soonest (Pik looks the window
+   *  up when a bottle is added). Bottles without a window fall back to the old rule: rosés and whites two years past vintage. */
+  private drinkFirst(): string { const d = this.drinkFirstInfo(); return d ? d.name : ""; }
+  private drinkFirstInfo(): { name: string; by: number; past: boolean } | null {
+    const y = new Date(this.now).getFullYear();
+    const bs = this.bottles();
+    const win = bs.filter((b) => b.by && (!b.from || b.from <= y)).sort((a, b) => a.by - b.by || (a.vintage || 0) - (b.vintage || 0));
+    if (win.length) return { name: win[0].name, by: win[0].by, past: win[0].by < y };
+    const c = bs.filter((b) => !b.by && b.kind !== "red" && b.vintage && b.vintage <= y - 2).sort((a, b) => (a.vintage || 0) - (b.vintage || 0));
+    return c.length ? { name: c[0].name, by: 0, past: false } : null;
   }
 
   /** This weekend's trails (moderate first). Gone once the weekend's `until` passes. */
@@ -1259,7 +1266,8 @@ ${ring(t)}<div class="tl"><b>${t.rang ? "Done" : this.left(t)}</b><span>${t.labe
   private cellarTile(): TemplateResult {
     const all = this.wines();
     const n = all.reduce((a, w) => a + w.count, 0);
-    const df = this.drinkFirst();
+    const dfi = this.drinkFirstInfo();
+    const df = dfi ? dfi.name : "";
     const ws = all.filter((w) => w.name === df).concat(all.filter((w) => w.name !== df));
     return html`<button type="button" class="tile wall" @click=${() => this.open("cellar", () => this.C.cellar && this.C.cellar.path && this.navigate(this.C.cellar.path))}>
 <div class="minirack">${ws.slice(0, 4).map((w) => {
@@ -1268,7 +1276,7 @@ ${ring(t)}<div class="tl"><b>${t.rang ? "Done" : this.left(t)}</b><span>${t.labe
       const who = (w.producer || w.name.replace(/^(19|20)\d\d\s+/, "")).replace(/\s+(Winery|Vineyards?|Wines|Cellars|Estate)$/i, "");
       return html`<div class="wcell">${niche(w, 96, undefined, w.name === df)}<div class=${"wtag " + w.kind}><b>${grape || (w.kind === "rose" ? "Rosé" : w.kind === "white" ? "White" : "Red")}</b><span>${who}${yr ? " " + yr : ""}</span></div></div>`;
     })}</div>
-<div class="wtxt"><span class="eb">Cellar · ${n}</span><div class="sub">${df ? "Drink first: " + df.replace(/^(19|20)\d\d\s+/, "") : this.dayPart === "evening" ? "Something for tonight?" : ws.length + " wines"}</div></div></button>`;
+<div class="wtxt"><span class="eb">Cellar · ${n}</span><div class="sub">${df ? "Drink first: " + df.replace(/^(19|20)\d\d\s+/, "") + (dfi && dfi.by ? (dfi.past ? " · past its best" : " · best by " + dfi.by) : "") : this.dayPart === "evening" ? "Something for tonight?" : ws.length + " wines"}</div></div></button>`;
   }
 
   private tripTile(): TemplateResult {
