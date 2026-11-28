@@ -1732,11 +1732,11 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 .el small{font-size:10.5px;color:#9FB0C2;overflow:hidden;text-overflow:ellipsis}
 .erow b{font-family:var(--serif);font-weight:400;font-size:18px;color:#fff;white-space:nowrap}
 .olbl{font-size:10.5px;letter-spacing:1.1px;text-transform:uppercase;font-weight:600;color:#BFD6EA;margin-top:6px}
-.ochk{display:flex;flex-direction:column;gap:5px;min-height:0;overflow:hidden}
-.ock{display:flex;align-items:flex-start;gap:8px;border:0;background:rgba(255,255,255,.08);border-radius:12px;padding:7px 10px;color:#F2F6FA;text-align:left;font-size:13px;line-height:1.25}
-.ock .box{width:18px;height:18px;flex:none;border-radius:6px;border:2px solid #BFD6EA;position:relative;margin-top:-1px}
+.ochk{display:flex;flex-wrap:wrap;gap:5px;min-height:0;overflow:hidden}
+.ock{display:inline-flex;align-items:center;gap:6px;border:0;background:rgba(255,255,255,.1);border-radius:99px;padding:5px 10px 5px 6px;color:#F2F6FA;text-align:left;font-size:12.5px;line-height:1.2;white-space:nowrap}
+.ock .box{width:16px;height:16px;flex:none;border-radius:50%;border:2px solid #BFD6EA;position:relative}
 .ock.on{background:rgba(255,255,255,.04)}.ock.on .otx{text-decoration:line-through;opacity:.6}
-.ock.on .box{background:#8FC2F0;border-color:#8FC2F0}.ock.on .box::after{content:"";position:absolute;left:4px;top:0;width:5px;height:10px;border:solid #1A2B3E;border-width:0 2.4px 2.4px 0;transform:rotate(45deg)}
+.ock.on .box{background:#8FC2F0;border-color:#8FC2F0}.ock.on .box::after{content:"";position:absolute;left:3.5px;top:0.5px;width:4px;height:8px;border:solid #1A2B3E;border-width:0 2.2px 2.2px 0;transform:rotate(45deg)}
 .whrs{position:relative;display:flex;justify-content:space-between;margin-top:8px;padding-top:7px;border-top:1px solid rgba(20,36,58,.16);font-size:14px;font-weight:600}
 .whrs span{display:flex;flex-direction:column;align-items:center;gap:1px}.whrs small{font-size:10.5px;font-weight:500;opacity:.75}
 .tile.wtile.dark .whrs,.tile.wtile.rain .whrs{border-top-color:rgba(255,255,255,.22)}
@@ -2297,7 +2297,7 @@ ${i.length?c`<div class="tlots">${i.slice(0,4).map(r=>c`<span><b>${r.v>0?r.v:"Fu
 ${t.map(e=>c`<div class="drow"><b>${e.title}</b>${e.detail?c`<span class="dsub">${e.detail}</span>`:m}
 <div class="dbtn">${e.open?c`<button type="button" class="pill sun" @click=${()=>{this.log("deliveries","open"),window.open(e.open,"_blank","noopener")}}>Live map</button>`:m}<button type="button" class="pill ghost" @click=${()=>{this.log("deliveries","tap"),e.done(),this.flash("Okay, cleared.")}}>Got it</button></div></div>`)}</div>`}outsideTile(){let t=this.outside(),e=t[0],i=new Date(this.now),s=O(i.getMonth()+1)+O(i.getDate()),n=e.spots||[],r=n.map((l,d)=>"f"+s+d),o=r.filter(l=>!this.isChecked(l)).length;return c`<div class=${"tile otile "+e.kind}><span class="eb">${e.eb}</span>
 <div class="big">${e.big}</div>${e.line?c`<div class="sub">${e.line}</div>`:m}
-${n.length?c`<div class="olbl">${o?"Cover or bring in":"All covered \u2713"}</div><div class="ochk">${n.map((l,d)=>c`<button type="button" class=${"ock"+(this.isChecked(r[d])?" on":"")} @click=${()=>this.toggleCheck(r[d])}><span class="box" aria-hidden="true"></span><span class="otx">${l}</span></button>`)}</div>`:m}
+${n.length?c`<div class="olbl">${o?"Cover or bring in":"All covered \u2713"}</div><div class="ochk">${n.map((l,d)=>c`<button type="button" class=${"ock"+(this.isChecked(r[d])?" on":"")} @click=${()=>this.toggleCheck(r[d])}><span class="box" aria-hidden="true"></span><span class="otx" title=${l}>${l.replace(/\s*\(.*?\)/g,"")}</span></button>`)}</div>`:m}
 ${t.slice(1,3).map(l=>c`<div class="oxtra"><b>${l.eb}:</b> ${l.big}</div>`)}</div>`}dinnersTile(){let t=this.dinners(),e=t.find(r=>this.dayWord(r.day)==="Tonight"),i=t.find(r=>this.dayWord(r.day)==="Tomorrow"),s=i&&/thaw|soak|marinat|brine|overnight|defrost/i.test(i.notes)?i.notes:"",n=t.filter(r=>r!==e).slice(0,s?2:3);return c`<div class="tile ditile"><span class="eb">Dinners this week</span>
 ${e?c`<button type="button" class="dtonight" @click=${()=>{this.log("dinners","open"),e.url?window.open(e.url,"_blank","noopener"):this.flash(e.title+(e.notes?" \xB7 "+e.notes:""))}}><span>Tonight</span><b>${e.title}</b>${e.url?c`<i>Recipe ›</i>`:m}</button>`:c`<div class="dtonight none"><span>Tonight</span><b>Nothing planned</b></div>`}
 ${s?c`<div class="dprep">For tomorrow: ${s}</div>`:m}

@@ -270,11 +270,11 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 .el small{font-size:10.5px;color:#9FB0C2;overflow:hidden;text-overflow:ellipsis}
 .erow b{font-family:var(--serif);font-weight:400;font-size:18px;color:#fff;white-space:nowrap}
 .olbl{font-size:10.5px;letter-spacing:1.1px;text-transform:uppercase;font-weight:600;color:#BFD6EA;margin-top:6px}
-.ochk{display:flex;flex-direction:column;gap:5px;min-height:0;overflow:hidden}
-.ock{display:flex;align-items:flex-start;gap:8px;border:0;background:rgba(255,255,255,.08);border-radius:12px;padding:7px 10px;color:#F2F6FA;text-align:left;font-size:13px;line-height:1.25}
-.ock .box{width:18px;height:18px;flex:none;border-radius:6px;border:2px solid #BFD6EA;position:relative;margin-top:-1px}
+.ochk{display:flex;flex-wrap:wrap;gap:5px;min-height:0;overflow:hidden}
+.ock{display:inline-flex;align-items:center;gap:6px;border:0;background:rgba(255,255,255,.1);border-radius:99px;padding:5px 10px 5px 6px;color:#F2F6FA;text-align:left;font-size:12.5px;line-height:1.2;white-space:nowrap}
+.ock .box{width:16px;height:16px;flex:none;border-radius:50%;border:2px solid #BFD6EA;position:relative}
 .ock.on{background:rgba(255,255,255,.04)}.ock.on .otx{text-decoration:line-through;opacity:.6}
-.ock.on .box{background:#8FC2F0;border-color:#8FC2F0}.ock.on .box::after{content:"";position:absolute;left:4px;top:0;width:5px;height:10px;border:solid #1A2B3E;border-width:0 2.4px 2.4px 0;transform:rotate(45deg)}
+.ock.on .box{background:#8FC2F0;border-color:#8FC2F0}.ock.on .box::after{content:"";position:absolute;left:3.5px;top:0.5px;width:4px;height:8px;border:solid #1A2B3E;border-width:0 2.2px 2.2px 0;transform:rotate(45deg)}
 .whrs{position:relative;display:flex;justify-content:space-between;margin-top:8px;padding-top:7px;border-top:1px solid rgba(20,36,58,.16);font-size:14px;font-weight:600}
 .whrs span{display:flex;flex-direction:column;align-items:center;gap:1px}.whrs small{font-size:10.5px;font-weight:500;opacity:.75}
 .tile.wtile.dark .whrs,.tile.wtile.rain .whrs{border-top-color:rgba(255,255,255,.22)}
