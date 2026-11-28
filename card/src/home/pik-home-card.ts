@@ -185,11 +185,20 @@ export class PikHomeCard extends LitElement {
 
   private _unBox?: () => void;
   private _unTrail?: () => void;
+  private _geoSaved = new Set<string>();
   private homeLL(): LL | null { const z = this.S("zone.home"); const a = z && (z.attributes as Record<string, unknown>); return a && isFinite(Number(a.latitude)) ? [Number(a.latitude), Number(a.longitude)] : null; }
   /** The weekend's trails that have a path on the map, colored like their cards. */
   private mapTrails(hs: Hike[]): MapTrail[] {
     const home = this.homeLL();
-    return hs.map((h, i) => { const g = trailGeo(h.name, home); return g ? { geo: g, color: h.kind === "moderate" ? "#E2703A" : "#3F8F58", label: String(i + 1) } : null; }).filter((x): x is MapTrail => !!x);
+    return hs.map((h, i) => {
+      const g = trailGeo(h.name, home, h.raw.geo);
+      // the first screen to find a trail's path saves it on the hike, so every other screen just reads it
+      if (g && !h.raw.geo && !this._geoSaved.has(h.uid) && this.C.hikes) {
+        this._geoSaved.add(h.uid);
+        this.H.callService("todo", "update_item", { item: h.uid, description: JSON.stringify(Object.assign({}, h.raw, { geo: g })) }, { entity_id: this.C.hikes.list }).catch(() => this._geoSaved.delete(h.uid));
+      }
+      return g ? { geo: g, color: h.kind === "moderate" ? "#E2703A" : "#3F8F58", label: String(i + 1) } : null;
+    }).filter((x): x is MapTrail => !!x);
   }
   connectedCallback(): void {
     super.connectedCallback();
@@ -1670,7 +1679,7 @@ ${first ? html`<div style="color: #F0B25E">• Tomorrow ${/T/.test(first.start) 
       5: ["1 / 1 / 5 / 3", "1 / 3 / 3 / 5", "3 / 3 / 5 / 5", "5 / 1 / 7 / 3", "5 / 3 / 7 / 5"],
       6: ["1 / 1 / 3 / 3", "1 / 3 / 3 / 5", "3 / 1 / 5 / 3", "3 / 3 / 5 / 5", "5 / 1 / 7 / 3", "5 / 3 / 7 / 5"],
     };
-    const areas = AREAS[main.length] || [];
+    const areas = main.length === 4 && BIG.includes(main[0].id) ? ["1 / 1 / 7 / 3", "1 / 3 / 3 / 5", "3 / 3 / 5 / 5", "5 / 3 / 7 / 5"] : AREAS[main.length] || [];
     const slots: Slot[] = main.map((c, i) => {
       const [r0, c0, r1, c1] = areas[i].split("/").map((x) => Number(x.trim()));
       return { id: c.id, topic: c.topic, area: areas[i], size: r1 - r0 >= 4 && c1 - c0 >= 2 ? "L" : "W", cols: [c0, c1] as [number, number], body: c.body };

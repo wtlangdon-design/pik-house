@@ -7,7 +7,7 @@ export type LL = [number, number]; // [lat, lng]
 export interface TrailGeo { lines: LL[][]; head: LL }
 
 const KEY = "pik_trail_geo_v1";
-type Cache = Record<string, { at: number; geo: TrailGeo | null }>;
+type Cache = Record<string, { at: number; geo: TrailGeo | null; fail?: boolean }>;
 let cache: Cache = {};
 try { cache = JSON.parse(localStorage.getItem(KEY) || "{}") as Cache; } catch { /* no storage */ }
 const pending = new Set<string>();
@@ -28,9 +28,11 @@ function parts(name: string): string[] {
 }
 
 /** What's known about a trail now (null = looked and found nothing, undefined = still looking). */
-export function trailGeo(name: string, home: LL | null): TrailGeo | null | undefined {
+export function trailGeo(name: string, home: LL | null, known?: unknown): TrailGeo | null | undefined {
+  const k = known as TrailGeo | undefined;
+  if (k && Array.isArray(k.lines) && Array.isArray(k.head)) return k;
   const c = cache[name];
-  const fresh = c && Date.now() - c.at < (c.geo ? 30 : 1) * 864e5;
+  const fresh = c && Date.now() - c.at < (c.geo ? 30 * 864e5 : c.fail ? 20 * 60e3 : 864e5);
   if (fresh) return c.geo;
   if (home) void look(name, home);
   return c ? c.geo : undefined;
@@ -43,15 +45,21 @@ async function look(name: string, home: LL): Promise<void> {
   try {
     const ps = parts(name);
     if (!ps.length) { save(null); return; }
-    const d = 0.6, bb = [home[0] - d, home[1] - d, home[0] + d, home[1] + d].map((x) => x.toFixed(4)).join(",");
+    // a wide box around the area (rounded, so it says nothing precise about where the house is)
+    const hl = [Math.round(home[0] * 10) / 10, Math.round(home[1] * 10) / 10];
+    const d = 0.7, bb = [hl[0] - d, hl[1] - d, hl[0] + d, hl[1] + d].map((x) => x.toFixed(2)).join(",");
     const q = `[out:json][timeout:40];way["highway"~"path|footway|track|bridleway|cycleway"]["name"~"^(${ps.map(esc).join("|")})",i](${bb});out geom;`;
     let r: Response | null = null;
-    for (let i = 0; i < 3; i++) {
-      r = await fetch("https://overpass-api.de/api/interpreter", { method: "POST", body: "data=" + encodeURIComponent(q) });
-      if (r.status !== 429 && r.status !== 504) break;
-      await new Promise((res) => setTimeout(res, 4000 * (i + 1)));
+    let extra = ""; try { extra = localStorage.getItem("pik_overpass") || ""; } catch { /* none */ }
+    for (const u of [extra, "https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter", "https://overpass.private.coffee/api/interpreter"].filter(Boolean)) {
+      try {
+        const ac = new AbortController(); const tm = setTimeout(() => ac.abort(), 30000);
+        r = await fetch(u, { method: "POST", body: "data=" + encodeURIComponent(q), signal: ac.signal });
+        clearTimeout(tm);
+        if (r.ok) break;
+      } catch { r = null; }
     }
-    if (!r || !r.ok) { pending.delete(name); return; }
+    if (!r || !r.ok) { cache[name] = { at: Date.now(), geo: cache[name] ? cache[name].geo : null, fail: true }; pending.delete(name); return; }
     const j = await r.json() as { elements?: Array<{ tags?: { name?: string }; geometry?: Array<{ lat: number; lon: number }> }> };
     const ways = (j.elements || []).filter((e) => e.geometry && e.geometry.length > 1).map((e) => ({ n: (e.tags && e.tags.name) || "", pts: e.geometry!.map((g) => [g.lat, g.lon] as LL) }));
     const isPart = (w: { n: string }, p: string) => w.n.toLowerCase().startsWith(p.toLowerCase());
@@ -73,8 +81,9 @@ async function look(name: string, home: LL): Promise<void> {
     const ends = anchors.flatMap((w) => [w.pts[0], w.pts[w.pts.length - 1]]);
     const head = ends.sort((a, b) => dist(a, home) - dist(b, home))[0];
     // keep it light: drop points closer than ~15 m to the last kept one
-    const thin = lines.map((l) => l.filter((p, i) => i === 0 || i === l.length - 1 || dist(p, l[i - 1]) > 15)).filter((l) => l.length > 1);
-    save({ lines: thin, head });
+    const r5 = (p: LL): LL => [Math.round(p[0] * 1e5) / 1e5, Math.round(p[1] * 1e5) / 1e5];
+    const thin = lines.map((l) => { const out: LL[] = []; l.forEach((p, i) => { if (!out.length || i === l.length - 1 || dist(p, out[out.length - 1]) > 25) out.push(r5(p)); }); return out; }).filter((l) => l.length > 1);
+    save({ lines: thin, head: r5(head) });
   } catch { pending.delete(name); }
 }
 
