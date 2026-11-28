@@ -2377,7 +2377,7 @@ ${s?c`<div class="hhero"><div class="hh1">${t.length>1?e?"Two hikes for today":"
 ${this.hikeHill(h)}
 <span class="hmain"><span class="hkind">${h.done?c`Hiked${h.stars?c` · <em class="hst5">${"\u2605".repeat(h.stars)}<i>${"\u2605".repeat(5-h.stars)}</i></em>`:m}`:c`${h.kind==="moderate"?"Moderate":"Easier"}${g.word?c` · <em>${g.word}</em>`:m}`}</span>
 <b>${h.name.replace(/\s+Trail$/i,"")}</b>
-<span class="hst">${h.miles?u("mi",h.miles+" mi"):m}${h.gain?u("up",h.gain.toLocaleString()+" ft"):m}${s&&n(h)?u("time","\u2248 "+r(n(h))):m}${h.drive&&!s?u("car",h.drive+" min"):m}</span>
+<span class="hst">${h.miles?u("mi",h.miles+" mi"):m}${h.gain&&(s||!h.drive)?u("up",h.gain.toLocaleString()+" ft"):m}${s&&n(h)?u("time","\u2248 "+r(n(h))):m}${h.drive&&!s?u("car",h.drive+" min"):m}</span>
 ${s&&h.drive?c`<span class="hst hdrv">${u("car",h.drive+" min drive"+(h.driveMi?" \xB7 "+Math.round(h.driveMi)+" mi":""))}</span>`:m}
 ${s&&e&&!h.done&&isFinite(o)&&n(h)&&o-this.now<14*36e5?(b=>c`<span class=${"hstart"+(b<this.now?" late":"")}>${b<this.now?"Too late to finish before dark today":(h.drive?"Leave home by ":"Start by ")+R(new Date(b))+" to finish before dark"}</span>`)(Math.floor((o-n(h)*36e5-15*6e4-(h.drive||0)*6e4)/9e5)*9e5):m}
 ${s&&h.why&&!h.done?c`<span class="hwhy">${h.why}</span>`:m}</span></button>
