@@ -186,6 +186,29 @@ export class PikHomeCard extends LitElement {
   private _unBox?: () => void;
   private _unTrail?: () => void;
   private _geoSaved = new Set<string>();
+  /** Put the pin at the real trailhead: of the path's ends, the one nearest (by Google) to the trailhead address
+   *  the weekly picker gave; then save the path on the hike for every other screen. */
+  private async saveGeo(h: Hike, g: { lines: LL[][]; head: LL; ends?: LL[]; fixed?: boolean }): Promise<void> {
+    const geo = Object.assign({}, g);
+    const th = String(h.raw.trailhead || "");
+    if (!g.fixed && th && g.ends && g.ends.length > 1 && this.H.callWS) {
+      try {
+        const es = await this.H.callWS<Array<{ entry_id: string }>>({ type: "config_entries/get", domain: "google_travel_time" });
+        const id = es[0] && es[0].entry_id;
+        if (id) {
+          let best: [number, LL] | null = null;
+          for (const e of g.ends) {
+            const r = await this.H.callWS<{ response?: { routes?: Array<{ distance_meters?: number }> } }>({ type: "call_service", domain: "google_travel_time", service: "get_travel_times", service_data: { config_entry_id: id, origin: th, destination: e[0] + "," + e[1], mode: "walking" }, return_response: true });
+            const d = r.response && r.response.routes && r.response.routes[0] && r.response.routes[0].distance_meters;
+            if (typeof d === "number" && (!best || d < best[0])) best = [d, e];
+          }
+          if (best) geo.head = best[1];
+        }
+      } catch { /* keep the guess */ }
+    }
+    delete geo.ends;
+    try { await this.H.callService("todo", "update_item", { item: h.uid, description: JSON.stringify(Object.assign({}, h.raw, { geo })) }, { entity_id: this.C.hikes!.list }); } catch { this._geoSaved.delete(h.uid); }
+  }
   /** The trail maps draw to the size their box actually is, measured after each render. */
   private _mapBox: Record<string, [number, number]> = {};
   protected updated(): void {
@@ -208,7 +231,7 @@ export class PikHomeCard extends LitElement {
       // the first screen to find a trail's path saves it on the hike, so every other screen just reads it
       if (g && !h.raw.geo && !this._geoSaved.has(h.uid) && this.C.hikes) {
         this._geoSaved.add(h.uid);
-        this.H.callService("todo", "update_item", { item: h.uid, description: JSON.stringify(Object.assign({}, h.raw, { geo: g })) }, { entity_id: this.C.hikes.list }).catch(() => this._geoSaved.delete(h.uid));
+        void this.saveGeo(h, g);
       }
       return g ? { geo: g, color: h.kind === "moderate" ? "#E2703A" : "#3F8F58", label: String(i + 1) } : null;
     }).filter((x): x is MapTrail => !!x);

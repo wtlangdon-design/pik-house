@@ -4,7 +4,7 @@
 import { html, nothing, svg, type TemplateResult } from "lit";
 
 export type LL = [number, number]; // [lat, lng]
-export interface TrailGeo { lines: LL[][]; head: LL }
+export interface TrailGeo { lines: LL[][]; head: LL; ends?: LL[]; fixed?: boolean }
 
 const KEY = "pik_trail_geo_v2";
 type Cache = Record<string, { at: number; geo: TrailGeo | null; fail?: boolean }>;
@@ -86,7 +86,7 @@ async function look(name: string, home: LL): Promise<void> {
     // keep it light: drop points closer than ~15 m to the last kept one
     const r5 = (p: LL): LL => [Math.round(p[0] * 1e5) / 1e5, Math.round(p[1] * 1e5) / 1e5];
     const thin = lines.map((l) => { const out: LL[] = []; l.forEach((p, i) => { if (!out.length || i === l.length - 1 || dist(p, out[out.length - 1]) > 25) out.push(r5(p)); }); return out; }).filter((l) => l.length > 1);
-    save({ lines: thin, head: r5(head) });
+    save({ lines: thin, head: r5(head), ends: [...new Map(ends.map((e) => [r5(e).join(","), r5(e)])).values()].slice(0, 6), fixed: !!th });
   } catch { pending.delete(name); }
 }
 
