@@ -313,9 +313,9 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 .wtag.rose b::before{background:#E7A08B}.wtag.white b::before{background:#E3D28E}
 .wtxt .eb{color:#E2A6A0}.wtxt .sub{color:#D8C6C1;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .niche{position:relative;border:0;padding:6px 4px 4px;border-radius:10px;overflow:hidden;background:radial-gradient(ellipse at 50% 18%,#FFF4E2 0%,#F1DEC2 55%,#C9A983 100%);box-shadow:inset 0 0 0 2px rgba(60,34,20,.55),inset 0 -10px 18px rgba(80,45,20,.25);display:flex;align-items:flex-end;justify-content:center}
-.niche img{height:100%;width:100%;object-fit:contain;transform:scale(1.32);transform-origin:50% 92%;mix-blend-mode:multiply;filter:saturate(1.05) contrast(1.05);position:relative;z-index:1}
+.niche img{height:100%;width:100%;object-fit:contain;object-position:50% 100%;transform:scale(1.32);transform-origin:50% 92%;mix-blend-mode:multiply;filter:saturate(1.05) contrast(1.05);position:relative;z-index:1}
 .niche .nart{display:flex;align-items:flex-end;justify-content:center;height:100%;position:relative;z-index:1}
-.niche .nart svg{height:100%;width:auto;filter:drop-shadow(0 4px 4px rgba(0,0,0,.25));transform:scale(1.14);transform-origin:50% 96%}
+.niche .nart svg{width:34%;height:auto;max-height:100%;filter:drop-shadow(0 4px 4px rgba(0,0,0,.25))}
 .niche .nlight{position:absolute;left:15%;right:15%;top:0;height:8px;border-radius:0 0 50% 50%;background:rgba(255,236,190,.9);filter:blur(3px)}
 .niche .ncount{position:absolute;right:5px;top:5px;z-index:2;background:#5A1626;color:#FCF8F1;font-size:11px;font-weight:600;border-radius:999px;padding:2px 7px}
 .niche.hot{box-shadow:inset 0 0 0 2px #F0B25E,0 0 18px rgba(240,178,94,.55)}
@@ -648,4 +648,18 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 .wkline{font-size:12.5px;color:var(--mute2);line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .wklist{display:flex;flex-direction:column;gap:14px;font-size:24px;line-height:1.4;color:var(--mute2);max-width:1050px}
 .wklist div{padding-left:22px;border-left:3px solid var(--clay)}
+
+/* tiles that end up tall (a tall screen, or few tiles): grow the content instead of leaving gaps */
+.tile.etile.mini,.tile.mtile.idle,.tile.ptile{container-type:size}
+@container (max-width: 270px){.ehero .enow{flex-direction:column;align-items:flex-start;gap:3px}.ehero{align-items:flex-start}}
+@container (min-height: 330px){
+.ehero .enow{flex-direction:column;align-items:flex-start;gap:4px}.ehero{align-items:flex-start}.enow b{font-size:46px}.enow span{font-size:13px}
+.mflow{margin:6px 0 4px}.echart.mini{min-height:120px}
+.mrow2{flex-direction:column;align-items:flex-start;gap:16px;margin-top:10px}.msleeve{width:min(100%,200px);height:auto;aspect-ratio:80/64}
+.mtile.idle .mtitle{font-size:30px}.mtile.idle .msub{font-size:14px}.mpicks{height:auto;max-height:66px}
+}
+@container (min-height: 420px){
+.prows{justify-content:space-evenly}.prow2{grid-template-columns:22px minmax(0,1fr) 38% 44px;font-size:17px;line-height:24px;gap:10px}
+.prow2 .pb{height:10px;border-radius:5px}.prow2 .pb i{border-radius:5px}
+}
 `;
