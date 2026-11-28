@@ -651,7 +651,11 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 .htile.big .hst{font-size:14px;gap:14px;margin-top:4px}.htile.big .hs svg{width:15px;height:15px}
 .htile.big .hkind{font-size:12px}
 .htile .hwhy{font-size:13.5px;color:#F6E2D0;line-height:1.35;margin-top:6px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.hikestory{position:relative;padding-bottom:70px}
+.hikestory{position:relative;padding-bottom:28px}
+.hbody{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:22px;flex:1;min-height:0;margin-top:6px}
+.hbody .hcards{grid-template-columns:1fr;align-content:start;margin-top:0}
+.hbody .hsmaps{margin-top:0}
+.phone .hbody{grid-template-columns:1fr}
 .hikestory>*:not(.ridge){position:relative}
 .hcards{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-top:6px}
 .hcard{display:flex;flex-direction:column;gap:8px;text-align:left;border:0;border-radius:26px;padding:22px 26px;background:rgba(28,22,34,.42);color:#FFF7EC;backdrop-filter:blur(3px)}

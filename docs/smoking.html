@@ -2173,7 +2173,11 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 .htile.big .hst{font-size:14px;gap:14px;margin-top:4px}.htile.big .hs svg{width:15px;height:15px}
 .htile.big .hkind{font-size:12px}
 .htile .hwhy{font-size:13.5px;color:#F6E2D0;line-height:1.35;margin-top:6px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.hikestory{position:relative;padding-bottom:70px}
+.hikestory{position:relative;padding-bottom:28px}
+.hbody{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:22px;flex:1;min-height:0;margin-top:6px}
+.hbody .hcards{grid-template-columns:1fr;align-content:start;margin-top:0}
+.hbody .hsmaps{margin-top:0}
+.phone .hbody{grid-template-columns:1fr}
 .hikestory>*:not(.ridge){position:relative}
 .hcards{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-top:6px}
 .hcard{display:flex;flex-direction:column;gap:8px;text-align:left;border:0;border-radius:26px;padding:22px 26px;background:rgba(28,22,34,.42);color:#FFF7EC;backdrop-filter:blur(3px)}
@@ -2466,8 +2470,8 @@ ${s&&u.why&&!u.done?c`<span class="hwhy">${u.why}</span>`:m}</span></button>
 </div>`}hikeStory(){let t=this.hikes(),e=t[0]&&t[0].forecast;return c`<div class="story hikestory">${Js(!0)}
 <div class="kicker" style="color: #8A4320">This weekend · AllTrails${e?" \xB7 "+e:""}</div>
 <div class="h1" style="font-size: 54px; color: #2B1A12">${t.length>1?"Two hikes to try":"A hike to try"}</div>
-<div class="hcards">${t.map(i=>c`<button type="button" class="hcard" @click=${s=>{s.stopPropagation(),this.openHike(i)}}>
-<span class="hkind"><i class=${"hpin "+(i.kind==="moderate"?"mod":"easy")}>${t.indexOf(i)+1}</i>${i.kind==="moderate"?"Moderate":"Easier"}</span><div class="hname">${i.name}</div><div class="hst">${this.hikeStats(i)}</div>${i.why?c`<div class="hwhy">${i.why}</div>`:m}<span class="hgo">Open in AllTrails ›</span></button>`)}</div>${(i=>i.length?c`<div class="hsmaps"><div class="hsmap" data-mapbox="story">${this._mapBox.story?Mi(i,this._mapBox.story[0],this._mapBox.story[1],{home:this.homeLL(),pad:44,bleed:0,flat:!0}):m}<span class="hsml">The trails and home</span></div></div>`:m)(this.mapTrails(t))}</div>`}energyStory(){let t=this.energy();return t?c`<div class="story" style="padding: 40px 56px 0">${this.energyBig(t,!1)}</div>`:c``}plantStory(){let t=this.groups(),e=t.filter(d=>d.dry),i=t.filter(d=>d.live),s=e[0]||i.slice().sort((d,p)=>d.m-d.thr-(p.m-p.thr))[0],n=s?this.plantPics().all.filter(d=>d.group===s.room).map(d=>d.name):[],r=t.reduce((d,p)=>d+(p.plants||0),0),o=d=>{let p=d.m-d.thr,h=d.live?Math.max(2,Math.min(100,d.m/60*100)):0,u=Math.max(0,Math.min(100,d.thr/60*100)),g=d.live?d.dry?"Water today":p<=3?"Water soon":p+" points to spare":"No reading";return c`<div class=${"pcard"+(d.dry?" dry":p<=3&&d.live?" soon":"")}>
+<div class="hbody"><div class="hcards">${t.map(i=>c`<button type="button" class="hcard" @click=${s=>{s.stopPropagation(),this.openHike(i)}}>
+<span class="hkind"><i class=${"hpin "+(i.kind==="moderate"?"mod":"easy")}>${t.indexOf(i)+1}</i>${i.kind==="moderate"?"Moderate":"Easier"}</span><div class="hname">${i.name}</div><div class="hst">${this.hikeStats(i)}</div>${i.why?c`<div class="hwhy">${i.why}</div>`:m}<span class="hgo">Open in AllTrails ›</span></button>`)}</div>${(i=>i.length?c`<div class="hsmaps"><div class="hsmap" data-mapbox="story">${this._mapBox.story?Mi(i,this._mapBox.story[0],this._mapBox.story[1],{home:this.homeLL(),pad:34,bleed:0,flat:!0}):m}<span class="hsml">The trails and home</span></div></div>`:m)(this.mapTrails(t))}</div></div>`}energyStory(){let t=this.energy();return t?c`<div class="story" style="padding: 40px 56px 0">${this.energyBig(t,!1)}</div>`:c``}plantStory(){let t=this.groups(),e=t.filter(d=>d.dry),i=t.filter(d=>d.live),s=e[0]||i.slice().sort((d,p)=>d.m-d.thr-(p.m-p.thr))[0],n=s?this.plantPics().all.filter(d=>d.group===s.room).map(d=>d.name):[],r=t.reduce((d,p)=>d+(p.plants||0),0),o=d=>{let p=d.m-d.thr,h=d.live?Math.max(2,Math.min(100,d.m/60*100)):0,u=Math.max(0,Math.min(100,d.thr/60*100)),g=d.live?d.dry?"Water today":p<=3?"Water soon":p+" points to spare":"No reading";return c`<div class=${"pcard"+(d.dry?" dry":p<=3&&d.live?" soon":"")}>
 ${$i(d,76)}
 <div class="pcmain"><div class="pchead"><b>${d.room}</b><span class="pcpct">${d.live?d.m+"%":"\u2014"}</span></div>
 <div class="pcsub">${d.ind}${d.plants?" \xB7 "+d.plants+" plants":""}</div>
