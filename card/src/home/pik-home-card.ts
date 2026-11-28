@@ -222,7 +222,9 @@ export class PikHomeCard extends LitElement {
     if (st.zoom !== zs) st.zoom = zs;
     // the room left over once scaled, in design pixels: never smaller than the design itself
     const lw = narrow ? 1280 : Math.max(1280, Math.floor(w / z));
-    const lh = narrow ? 800 : Math.max(800, Math.floor(h / z));
+    // a taller-than-16:10 window (a laptop, a portrait-ish browser) would otherwise stretch every tile tall and
+    // leave them half empty: give the layout at most 10% more height than the design and leave the rest as margin
+    const lh = narrow ? 800 : Math.min(880, Math.max(800, Math.floor(h / z)));
     const pw = lw + "px", ph = lh + "px";
     if (this.style.getPropertyValue("--pw") !== pw) this.style.setProperty("--pw", pw);
     if (this.style.getPropertyValue("--ph") !== ph) this.style.setProperty("--ph", ph);
