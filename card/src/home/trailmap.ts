@@ -146,28 +146,32 @@ export function trailMap(trails: MapTrail[], w: number, h: number, opts: { home?
   const P = (ll: LL) => { const p = px(ll, z); return [p[0] - x0, p[1] - y0]; };
   const path = (l: LL[]) => l.map((p, i) => (i ? "L" : "M") + P(p).map((v) => v.toFixed(1)).join(" ")).join(" ");
   const home = opts.home ? P(opts.home) : null;
-  // the house off the edge of a close-up map: a marker on the border pointing the way, with how far
+  // the house as one dark pill, "⌂ Home", so it reads as a single marker
+  const HOUSE = svg`<path d="M-4.5 1 L0 -3.5 L4.5 1 V4.5 H-4.5Z" fill="#fff"></path>`;
+  const pill = (cx: number, cy: number, label: string, ang: number | null): TemplateResult => {
+    const pw = 30 + 6.6 * label.length + (ang === null ? 0 : 16), ph = 24;
+    const x = Math.max(6, Math.min(w - pw - 6, cx - pw / 2)), y = Math.max(6, Math.min(h - ph - 6, cy - ph / 2));
+    return svg`<g transform=${`translate(${x} ${y})`}><rect width=${pw} height=${ph} rx="12" fill="#2B1A12" stroke="#fff" stroke-width="2"></rect>
+<g transform="translate(14 12)">${HOUSE}</g>
+<text x="25" y="16.2" font-family="Instrument Sans, sans-serif" font-size="11.5" font-weight="700" fill="#fff">${label}</text>
+${ang === null ? nothing : svg`<g transform=${`translate(${pw - 13} 12) rotate(${ang})`}><path d="M4.5 0 L-3 -4.2 L-1.2 0 L-3 4.2Z" fill="#FFD9A8"></path></g>`}</g>`;
+  };
+  // home off the edge of a close-up map: the pill sits on the border, its arrow pointing the way
   let edge: TemplateResult | typeof nothing = nothing;
   if (opts.homeEdge) {
     const hp = P(opts.homeEdge.ll), cxm = w / 2, cym = h / 2, dx = hp[0] - cxm, dy = hp[1] - cym;
-    const inset = 26;
+    const inset = 22;
     if (hp[0] > inset && hp[0] < w - inset && hp[1] > inset && hp[1] < h - inset) {
-      edge = svg`<g transform=${`translate(${hp[0]} ${hp[1]})`}><circle r="11" fill="#2B1A12" stroke="#fff" stroke-width="2.5"></circle><path d="M-5 1 L0 -4 L5 1 V5 H-5Z" fill="#fff"></path></g>`;
+      edge = pill(hp[0], hp[1], opts.homeEdge.label, null);
     } else {
       const t = Math.min((w / 2 - inset) / Math.abs(dx || 1e-6), (h / 2 - inset) / Math.abs(dy || 1e-6));
-      const ex = cxm + dx * t, ey = cym + dy * t, ang = (Math.atan2(dy, dx) * 180) / Math.PI;
-      const lw = 7 * opts.homeEdge.label.length + 16, right = ex > w / 2, below = ey > h / 2;
-      const lx = right ? -lw - 18 : 18, ly = below ? -26 : 8;
-      edge = svg`<g transform=${`translate(${ex} ${ey})`}>
-<g transform=${`rotate(${ang})`}><path d="M10 0 L-2 -7 L1 0 L-2 7Z" fill="#2B1A12" stroke="#fff" stroke-width="1.6" stroke-linejoin="round" transform="translate(12 0)"></path></g>
-<circle r="11" fill="#2B1A12" stroke="#fff" stroke-width="2.5"></circle><path d="M-5 1 L0 -4 L5 1 V5 H-5Z" fill="#fff"></path>
-<rect x=${lx} y=${ly} width=${lw} height="18" rx="9" fill="rgba(43,26,18,.88)"></rect><text x=${lx + lw / 2} y=${ly + 12.5} text-anchor="middle" font-family="Instrument Sans, sans-serif" font-size="11" font-weight="700" fill="#fff">${opts.homeEdge.label}</text></g>`;
+      edge = pill(cxm + dx * t, cym + dy * t, opts.homeEdge.label, (Math.atan2(dy, dx) * 180) / Math.PI);
     }
   }
   return html`<div class="tmap" style=${`width: ${w}px; height: ${h}px`}>${tiles}
 <svg class="tmo" viewBox=${`0 0 ${w} ${h}`} width=${w} height=${h} aria-hidden="true">${svg`
 ${trails.map((t) => t.geo.lines.map((l) => svg`<path d=${path(l)} fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" stroke-opacity=".9"></path><path d=${path(l)} fill="none" stroke=${t.color} stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"></path>`))}
-${home ? svg`<g transform=${`translate(${home[0]} ${home[1]})`}><circle r="11" fill="#2B1A12" stroke="#fff" stroke-width="2.5"></circle><path d="M-5 1 L0 -4 L5 1 V5 H-5Z" fill="#fff"></path></g>` : nothing}
+${home ? pill(home[0], home[1], "Home", null) : nothing}
 ${edge}
 ${trails.map((t) => { const q = P(t.geo.head); return svg`<g transform=${`translate(${q[0]} ${q[1]})`}><path d="M0 0 C-7 -9 -11 -14 -11 -20 A11 11 0 0 1 11 -20 C11 -14 7 -9 0 0Z" fill=${t.color} stroke="#fff" stroke-width="2.5"></path><text x="0" y="-16" text-anchor="middle" font-family="Instrument Sans, sans-serif" font-size="11" font-weight="700" fill="#fff">${t.label}</text></g>`; })}
 `}</svg>

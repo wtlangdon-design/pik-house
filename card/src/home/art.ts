@@ -14,12 +14,14 @@ const GLASS = { red: ["#2A0E14", "#5A1626"], rose: ["#E7A08B", "#F6C9B6"], white
 export function bottleArt(w: Pick<Wine, "kind" | "name" | "vintage">, h: number): TemplateResult {
   const g = GLASS[w.kind];
   const id = "bt" + ++uid;
-  const short = w.name.replace(/^(19|20)\d\d\s+/, "").split(" ").slice(0, 2).join(" ");
+  // the label fits about nine letters: the producer's first word, and a second only if it still fits
+  const words = w.name.replace(/^(19|20)\d\d\s+/, "").split(" ");
+  const short = words[0] + (words[1] && words[0].length + words[1].length < 9 ? " " + words[1] : "");
   return html`<svg viewBox="0 0 60 200" height=${h} aria-hidden="true">${svg`<defs><linearGradient id=${id} x1="0" x2="1"><stop offset="0" stop-color=${g[0]}></stop><stop offset=".45" stop-color=${g[1]}></stop><stop offset="1" stop-color=${g[0]}></stop></linearGradient></defs>
 <path d="M24 4 H36 V52 C36 62 52 70 52 92 V190 Q52 196 46 196 H14 Q8 196 8 190 V92 C8 70 24 62 24 52 Z" fill=${`url(#${id})`}></path>
 <rect x="23" y="2" width="14" height="22" rx="2" fill=${w.kind === "red" ? "#3A1A1E" : "#D8C9A8"}></rect>
 <rect x="11" y="112" width="38" height="52" rx="3" fill="#F6EFE3"></rect>
-<text x="30" y="134" text-anchor="middle" font-family="Instrument Serif, Georgia, serif" font-size="9" fill="#2A221B">${short}</text>
+<text x="30" y="134" text-anchor="middle" font-family="Instrument Serif, Georgia, serif" font-size="9" fill="#2A221B" textLength=${short.length > 7 ? 33 : nothing} lengthAdjust="spacingAndGlyphs">${short}</text>
 <text x="30" y="150" text-anchor="middle" font-family="Instrument Sans, sans-serif" font-size="8" fill="#7A6C5E">${w.vintage || "NV"}</text>
 <path d="M14 96 Q16 140 14 186" stroke="#fff" stroke-opacity=".35" stroke-width="3" fill="none"></path>`}</svg>`;
 }
@@ -56,7 +58,7 @@ function measureBottle(u: string): void {
   im.onerror = () => done([]);
   im.src = u;
 }
-function bottleCrop(u: string): string {
+export function bottleCrop(u: string): string {
   const b = boxes[u];
   if (!b) { measureBottle(u); return ""; }
   if (b.length !== 4) return "";

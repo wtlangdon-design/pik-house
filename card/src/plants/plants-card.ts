@@ -257,10 +257,19 @@ export class PikPlantsCard extends LitElement {
     return { pct: Math.round(n), dry: cfg.dry !== undefined && n <= cfg.dry };
   }
 
+  /** "Croton · kitchen, counter (skull pot)" → "Croton" when the line under it already says where. */
+  private shortName(p: Plant): string {
+    const i = p.name.indexOf(" · ");
+    if (i < 0) return p.name;
+    const where = [p.room, p.spot, p.pot].join(" ").toLowerCase();
+    const words = p.name.slice(i + 3).toLowerCase().match(/[a-z']{3,}/g) || [];
+    return words.every((wd) => ["the", "and", "small", "big"].includes(wd) || where.includes(wd)) ? p.name.slice(0, i) : p.name;
+  }
+
   private tile(p: Plant): TemplateResult {
     return html`<button class="tile${p.sensor ? " ind" : ""}" data-a="open" data-v=${p.uid}>
       ${p.photo ? html`<img loading="lazy" src=${this.img(p.photo, 256)} alt="">` : html`<span class="ph" .innerHTML=${LEAF}></span>`}
-      <span class="tn">${p.name}</span>
+      <span class="tn">${this.shortName(p)}</span>
       <span class="ts">${[p.room, p.spot].filter(Boolean).join(" · ") || "Room not set"}</span>
       ${p.sensor ? html`<span class="badge" title="Soil sensor ${p.sensor}">Sensor ${p.sensor}</span>` : nothing}
     </button>`;
