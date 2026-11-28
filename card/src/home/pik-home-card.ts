@@ -1796,7 +1796,7 @@ ${first ? html`<div style="color: #F0B25E">• Tomorrow ${/T/.test(first.start) 
 <div class="wxl">${this.outTemp()} ${this.wxWord().toLowerCase()}${this.hi !== null ? ", high of " + this.hi : ""}${this.S(this.C.thermostat) ? " · " + Math.round(Number(this.S(this.C.thermostat)!.attributes.current_temperature || 0)) + "° inside" : ""}</div>
 <div class="uschips">${people.map((p) => {
       const st = this.S(p.person);
-      const where = !st ? "" : st.state === "home" ? "home" : st.state === "not_home" ? "out" : st.state;
+      const where = !st ? "" : st.state === "home" ? "home" : "away";
       return html`<button type="button" class="uchip" @click=${() => this.moreInfo(p.person)}><span class="av xs" style=${"background: " + p.color}>${p.name[0]}<span class="dot" style=${"background: " + (where === "home" ? "#6FBF73" : "#C9BBA8")}></span></span>${p.name}${where ? " · " + where : ""}</button>`;
     })}</div>
 <div class="halo"><button type="button" class=${"pikbtn pik " + pikCls} aria-label="Talk to Pik" @click=${() => this.tapPik()}>${pikArt("Pik")}</button></div>
@@ -2055,7 +2055,7 @@ ${hrs.length ? html`<div class="whrs">${hrs.map((x) => html`<span><small>${new D
 ${moms.map((m) => this.banner(m))}
 <div class="uschips">${people.map((p) => {
       const st = this.S(p.person);
-      const where = !st ? "" : st.state === "home" ? "home" : st.state === "not_home" ? "out" : st.state;
+      const where = !st ? "" : st.state === "home" ? "home" : "away";
       return html`<button type="button" class="uchip" @click=${() => this.moreInfo(p.person)}><span class="av xs" style=${"background: " + p.color}>${p.name[0]}<span class="dot" style=${"background: " + (where === "home" ? "#6FBF73" : "#C9BBA8")}></span></span>${p.name}${where ? " · " + where : ""}</button>`;
     })}</div>
 <div class="ph-lbl">The house</div>

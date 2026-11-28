@@ -2545,7 +2545,7 @@ ${n?c`<div style="color: #F0B25E">• Tomorrow ${/T/.test(n.start)?N(new Date(G(
 <div class="left">
 <div class="clock"><b>${le(t)}</b><span>${t.toLocaleTimeString([],{hour:"numeric"}).replace(/^\d+\s?/,"")} · ${t.toLocaleDateString([],{weekday:"short",month:"short",day:"numeric"})}</span></div>
 <div class="wxl">${this.outTemp()} ${this.wxWord().toLowerCase()}${this.hi!==null?", high of "+this.hi:""}${this.S(this.C.thermostat)?" \xB7 "+Math.round(Number(this.S(this.C.thermostat).attributes.current_temperature||0))+"\xB0 inside":""}</div>
-<div class="uschips">${e.map(y=>{let _=this.S(y.person),v=_?_.state==="home"?"home":_.state==="not_home"?"out":_.state:"";return c`<button type="button" class="uchip" @click=${()=>this.moreInfo(y.person)}><span class="av xs" style=${"background: "+y.color}>${y.name[0]}<span class="dot" style=${"background: "+(v==="home"?"#6FBF73":"#C9BBA8")}></span></span>${y.name}${v?" \xB7 "+v:""}</button>`})}</div>
+<div class="uschips">${e.map(y=>{let _=this.S(y.person),v=_?_.state==="home"?"home":"away":"";return c`<button type="button" class="uchip" @click=${()=>this.moreInfo(y.person)}><span class="av xs" style=${"background: "+y.color}>${y.name[0]}<span class="dot" style=${"background: "+(v==="home"?"#6FBF73":"#C9BBA8")}></span></span>${y.name}${v?" \xB7 "+v:""}</button>`})}</div>
 <div class="halo"><button type="button" class=${"pikbtn pik "+d} aria-label="Talk to Pik" @click=${()=>this.tapPik()}>${it("Pik")}</button></div>
 <div class="bubble" aria-live=${o?"off":"polite"}>
 <div class="who"><span>Pik</span></div>
@@ -2619,7 +2619,7 @@ ${o.length?c`<div class="whrs">${o.map(d=>c`<span><small>${new Date(d.t).toLocal
 </div>
 <div class="bubble ph-bub"><div class="who"><span>Pik</span></div><div class="line">${this.headline()}</div></div>
 ${n.map(_=>this.banner(_))}
-<div class="uschips">${e.map(_=>{let v=this.S(_.person),C=v?v.state==="home"?"home":v.state==="not_home"?"out":v.state:"";return c`<button type="button" class="uchip" @click=${()=>this.moreInfo(_.person)}><span class="av xs" style=${"background: "+_.color}>${_.name[0]}<span class="dot" style=${"background: "+(C==="home"?"#6FBF73":"#C9BBA8")}></span></span>${_.name}${C?" \xB7 "+C:""}</button>`})}</div>
+<div class="uschips">${e.map(_=>{let v=this.S(_.person),C=v?v.state==="home"?"home":"away":"";return c`<button type="button" class="uchip" @click=${()=>this.moreInfo(_.person)}><span class="av xs" style=${"background: "+_.color}>${_.name[0]}<span class="dot" style=${"background: "+(C==="home"?"#6FBF73":"#C9BBA8")}></span></span>${_.name}${C?" \xB7 "+C:""}</button>`})}</div>
 <div class="ph-lbl">The house</div>
 <div class="ph-row mini">${h.map(_=>c`<div class="ph-mini"><div class="zw">${this.houseTile(_,r,o)}</div></div>`)}</div>
 ${b.length?c`<div class="ph-lbl">Plans and picks</div>
