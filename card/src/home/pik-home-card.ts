@@ -15,7 +15,7 @@ import { homeStyles } from "./home-styles";
 import { batteryGauge, energyChart, groupRing, niche, onBottleBox, plantIcon, type DayHist, type Pt, type Wine } from "./art";
 import { pikStyles } from "../styles";
 import { pikArt } from "../pik-art";
-import { condWord, fetchEvents, liveGroups, num, parseDesc, parseQuiet, poolTimers, whenWord, type CalEvent, type Hass, type HState, type LiveConfig, type PoolTimer, type TodoItem } from "../live";
+import { condWord, fetchEvents, liveGroups, num, parseDesc, parseQuiet, poolTimers, whenWord, writeQuiet, type CalEvent, type Hass, type HState, type LiveConfig, type PoolTimer, type TodoItem } from "../live";
 
 const FONTS = "https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Instrument+Serif:ital@0;1&display=swap";
 
@@ -1126,10 +1126,22 @@ ${t ? html`<div class="chips"><span class="echip"><b>${t.solar.toFixed(1)}</b> k
 
   private plantsTile(): TemplateResult {
     const gs = this.groups(), dry = gs.filter((g) => g.dry);
-    return html`<button type="button" class="tile ptile" @click=${() => this.open("plants", () => this.C.plants_path && this.navigate(this.C.plants_path))}>
+    const total = gs.reduce((n, g) => n + (g.plants || 0), 0);
+    const live = gs.filter((g) => g.live && !g.dry).sort((x, y) => (x.m - x.thr) - (y.m - y.thr));
+    const next = live[0];
+    const watered = (ev: Event) => {
+      ev.stopPropagation();
+      if (!this.C.plants_quiet) return;
+      const q = parseQuiet(this.S(this.C.plants_quiet)?.state), until = Date.now() + 12 * 3600e3;
+      dry.forEach((g) => { q[g.id] = until; });
+      this.log("plants", "tap");
+      this.svc("input_text", "set_value", { value: writeQuiet(q) }, { entity_id: this.C.plants_quiet });
+      this.flash("Nice. " + dry.map((g) => g.room).join(" and ") + (dry.length > 1 ? " are" : " is") + " off the list for today.");
+    };
+    return html`<div class="tile ptile" role="button" tabindex="0" @click=${() => this.open("plants", () => this.C.plants_path && this.navigate(this.C.plants_path))}>
 <svg class="leaves" viewBox="0 0 200 200" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">${svg`<g fill="#9FD18B" fill-opacity=".07"><path d="M200 60 C150 70 120 110 130 170 C170 160 200 120 200 60Z"></path><path d="M170 200 C160 150 180 110 230 95 C235 140 215 180 170 200Z"></path><path d="M120 200 C105 165 120 130 160 120 C165 155 150 185 120 200Z"></path></g>`}</svg>
 <span class="eb" style=${"position: relative; color: " + (dry.length ? "#FFB27A" : "#A8D99A")}>${dry.length ? "Water: " + dry.map((g) => g.room).join(", ") : "Plants · all happy"}</span>
-<div class="prows">${gs.map((g) => html`<div class=${"prow2" + (g.dry ? " dry" : "")}><span class="pi">${plantIcon(g.room, 15, g.dry ? "#FFB27A" : "#A8D99A")}</span><span class="pn">${g.room}</span><span class="pb"><i style=${"width: " + (g.live ? Math.min(100, (g.m / 60) * 100) : 0) + "%"}></i><u style=${"left: " + Math.min(100, (g.thr / 60) * 100) + "%"}></u></span><b>${g.live ? g.m + "%" : "—"}</b></div>`)}</div></button>`;
+<div class="prows">${gs.map((g) => html`<div class=${"prow2" + (g.dry ? " dry" : "")}><span class="pi">${plantIcon(g.room, 15, g.dry ? "#FFB27A" : "#A8D99A")}</span><span class="pn">${g.room}</span><span class="pb"><i style=${"width: " + (g.live ? Math.min(100, (g.m / 60) * 100) : 0) + "%"}></i><u style=${"left: " + Math.min(100, (g.thr / 60) * 100) + "%"}></u></span><b>${g.live ? g.m + "%" : "—"}</b></div>`)}</div><div class="pfoot"><span>${total ? total + " plants · " : ""}${dry.length ? (dry.length > 1 ? dry.length + " groups need water" : "below its line") : next ? "next up: " + next.room + ", " + (next.m - next.thr) + " pts to spare" : gs.length + " groups"}</span>${dry.length && this.C.plants_quiet ? html`<button type="button" class="pwater" @click=${watered}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 C5.5 5 4 7.2 4 9.6 a4 4 0 0 0 8 0 C12 7.2 10.5 5 8 1.5Z" fill="currentColor"></path></svg>Watered</button>` : nothing}</div></div>`;
   }
 
   private insideTile(): TemplateResult {
@@ -1632,6 +1644,11 @@ ${first ? html`<div style="color: #F0B25E">• Tomorrow ${/T/.test(first.start) 
     let main = shown.filter((c) => c.id !== "inside" && !SMALL.includes(c.id));
     main = main.slice(0, main.length >= 6 && !BIG.includes(main[0].id) ? 6 : 5);
     // the big tall spot suits a picture-like tile (hikes, a trip, the smoker…), not a list
+    // three tiles leave the big one with a tall empty sky: bring the outside forecast into the grid as a fourth
+    if (main.length === 3 && !main.some((c) => c.id === "outside")) {
+      const w = shown.find((c) => c.id === "weather");
+      if (w) { main.push(w); const k = small.indexOf(w); if (k >= 0) small.splice(k, 1); }
+    }
     const bi = main.findIndex((c) => BIG.includes(c.id));
     if (main.length <= 5 && bi > 0) main.unshift(main.splice(bi, 1)[0]);
     const AREAS: Record<number, string[]> = {

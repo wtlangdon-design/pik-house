@@ -425,11 +425,14 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 .flink.on.rev{animation-direction:reverse}
 @keyframes flowx{from{background-position:0 0}to{background-position:60px 0}}
 .sheet.esheet{padding:26px 34px}
-.tile.ptile{position:relative;gap:10px;padding:13px 16px;border:0;color:#EAF3E4;background:radial-gradient(120% 100% at 100% 100%,#3E6B3C 0%,#22402A 45%,#152A1C 100%)}
+.tile.ptile{position:relative;gap:8px;padding:13px 16px;cursor:pointer;border:0;color:#EAF3E4;background:radial-gradient(120% 100% at 100% 100%,#3E6B3C 0%,#22402A 45%,#152A1C 100%)}
 .leaves{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .ptile .prows{position:relative}
-.prows{display:flex;flex-direction:column;gap:1px;flex:1;justify-content:space-between;min-height:0}
+.prows{display:flex;flex-direction:column;gap:clamp(4px,1.4cqh,12px);flex:1;justify-content:center;min-height:0}
 .prow2{display:grid;grid-template-columns:16px minmax(0,1fr) minmax(56px,36%) 32px;align-items:center;gap:8px;font-size:13px;line-height:18px}
+.pfoot{position:relative;display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:8px;border-top:1px solid rgba(234,243,228,.12);font-size:12px;color:#BFD8B4;min-height:30px}
+.pfoot span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pwater{flex:none;display:inline-flex;align-items:center;gap:5px;border:0;border-radius:99px;background:#FFB27A;color:#2B1A12;font-size:12.5px;font-weight:700;padding:5px 12px 5px 9px}.pwater svg{width:12px;height:12px}
 .prow2 .pn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#EAF3E4}
 .prow2 .pb{position:relative;height:7px;border-radius:4px;background:rgba(255,255,255,.12)}
 .prow2 .pb i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:linear-gradient(90deg,#6FB36A,#A8D99A)}
@@ -565,7 +568,7 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 .lrow.on .sw{background:#E3A24A}.lrow.on .sw i{left:21px}
 .ldim{width:calc(100% - 28px);margin:0 14px 10px;accent-color:#E3A24A;height:28px}
 @media (prefers-reduced-motion: reduce){.flow,.amb,.mom,.sheet,.flink{animation:none!important}}
-.tile.htile{position:relative;border:0;color:#FFF7EC;padding:11px 12px 10px;gap:7px;background:linear-gradient(180deg,#E7A66C 0%,#B8664A 42%,#5B4A5E 78%,#2F3141 100%)}
+.tile.htile{container-type:size;position:relative;border:0;color:#FFF7EC;padding:11px 12px 10px;gap:7px;background:linear-gradient(180deg,#E7A66C 0%,#B8664A 42%,#5B4A5E 78%,#2F3141 100%)}
 .ridge{position:absolute;left:0;right:0;bottom:0;width:100%;height:58%;pointer-events:none}
 .ridge.big{height:46%}
 .hhead{position:relative;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
@@ -608,7 +611,7 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 .htile.big .eb{font-size:13px}.htile.big .hfc{font-size:14px}.htile.big .hset{font-size:14px}
 .htile.big .hsun{width:190px;height:190px;top:30%;left:48%}
 .hhero{position:relative;margin-top:10px}
-.hh1{font-family:var(--serif);font-size:42px;line-height:1.02;color:#FFF7EC;max-width:85%;text-shadow:0 2px 18px rgba(120,50,20,.35)}
+.hh1{font-family:var(--serif);font-size:clamp(30px,6.5cqh,42px);line-height:1.02;color:#FFF7EC;max-width:85%;text-shadow:0 2px 18px rgba(120,50,20,.35)}
 .hh2{display:flex;flex-wrap:wrap;gap:4px 8px;margin-top:10px;font-size:15px;font-weight:600;color:#FFEBD6}.hh2 i{font-style:normal;opacity:.6}
 .hlog{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .hchip{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;font-weight:600;color:#F6E2D0;background:rgba(255,236,214,.1);border-radius:99px;padding:3px 10px 3px 8px;white-space:nowrap}
@@ -670,7 +673,15 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 .wklist div{padding-left:22px;border-left:3px solid var(--clay)}
 
 /* tiles that end up tall (a tall screen, or few tiles): grow the content instead of leaving gaps */
-.tile.etile.mini,.tile.mtile.idle,.tile.ptile,.tile.wall{container-type:size}
+.tile.etile.mini,.tile.mtile.idle,.tile.ptile,.tile.wall,.tile.wtile{container-type:size}
+@container (max-height: 250px){.pfoot{display:none}}
+@container (min-aspect-ratio: 5/2){
+.wtile .wart{width:auto;height:120%;top:-10%;right:auto;left:26%}
+.wtile .whrs{position:absolute;right:22px;bottom:18px;width:48%;margin:0;padding:0 0 0 18px;border-top:0;border-left:1px solid rgba(20,36,58,.16);font-size:20px}
+.wtile .whrs small{font-size:12px}
+.tile.wtile.dark .whrs,.tile.wtile.rain .whrs{border-left-color:rgba(255,255,255,.22)}
+.wtile .wbig{font-size:56px}.wtile .wsub{font-size:15px;max-width:44%}
+}
 .minirack .wcell:nth-child(n+5){display:none}
 @container (max-aspect-ratio: 5/4){.minirack{grid-template-rows:1fr 1fr;row-gap:10px}.minirack .wcell:nth-child(n+5){display:flex}}
 @container (max-width: 270px){.ehero .enow{flex-direction:column;align-items:flex-start;gap:3px}.ehero{align-items:flex-start}}
@@ -678,10 +689,10 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 .ehero .enow{flex-direction:column;align-items:flex-start;gap:4px}.ehero{align-items:flex-start}.enow b{font-size:46px}.enow span{font-size:13px}
 .mflow,.esun{display:none}.echart.mini{flex:none;height:26%;margin-top:auto}.estats{display:grid}.tile.etile.mini{padding-bottom:6px}.enow span{font-size:13px}
 .mrow2{flex-direction:column;align-items:center;text-align:center;gap:18px;margin-top:14px}.mrow2 .mtxt{align-items:center;width:100%}.mart2{width:min(70%,180px);height:auto;aspect-ratio:1;margin-right:24%}.mart2 .mrec{width:94%;height:94%}.mrow2>.mrec{width:min(78%,180px);height:auto;aspect-ratio:1}.mtype{padding:16px;gap:6px}.mtype b{font-size:24px}.mtype i{font-size:10px}.mcov{border-radius:12px}.mtile.idle .midle{align-items:center}.mtile.idle .mpicks{justify-content:center}.mtile.idle .magain{align-self:center}
-.mtile.idle .mtitle{font-size:30px}.mtile.idle .msub{font-size:14px}.mpicks{height:auto;max-height:66px}
+.mtile.idle .mtitle{font-size:30px}.mtile.idle .msub{font-size:14px}.mpicks{height:30px}
 }
 @container (min-height: 420px){
-.prows{justify-content:space-evenly}.prow2{grid-template-columns:22px minmax(0,1fr) 38% 44px;font-size:17px;line-height:24px;gap:10px}
+.prows{justify-content:center}.prow2{grid-template-columns:22px minmax(0,1fr) 38% 44px;font-size:17px;line-height:24px;gap:10px}
 .prow2 .pb{height:10px;border-radius:5px}.prow2 .pb i{border-radius:5px}
 }
 `;
