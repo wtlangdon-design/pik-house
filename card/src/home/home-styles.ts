@@ -412,6 +412,7 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 
 /* ---------- Energy (live chart) & plants (no photos) ---------- */
 .tile.etile{position:relative;background:radial-gradient(120% 90% at 80% 0%,#22324A 0%,#121B2B 55%,#0C1320 100%);color:#F3EDE3;border:0;padding:13px 15px 0;gap:4px}
+.estats.wide{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:8px 0 2px}
 .etop{display:flex;justify-content:space-between;gap:8px}
 .etile .eb{color:#9FB0C4}
 .enum{font-family:var(--serif);font-size:30px;line-height:1.02;color:#fff;white-space:nowrap}.enum small{font-family:var(--sans);font-size:12px;color:#C9D3DE}
