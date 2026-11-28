@@ -624,7 +624,7 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 .tmap{overflow:hidden}.tmt{position:absolute;width:256px;height:256px;filter:saturate(.7) brightness(1.06) contrast(.95)}
 .tmo{position:absolute;left:0;top:0}
 .tmattr{position:absolute;right:50%;bottom:50%;transform:translate(calc(var(--tw,0px)),0);display:none}
-.hmapw::after,.hsmap::after{content:"© OpenStreetMap · OpenTopoMap";position:absolute;right:8px;top:6px;font-size:9px;color:#5B4A3E;background:rgba(255,255,255,.7);padding:1px 5px;border-radius:4px}
+.hmapw::after,.hsmap::after{content:"© OpenStreetMap · OpenTopoMap · CARTO";position:absolute;right:8px;top:6px;font-size:9px;color:#5B4A3E;background:rgba(255,255,255,.7);padding:1px 5px;border-radius:4px}
 .hpin{display:inline-grid;place-items:center;width:15px;height:15px;border-radius:50%;margin-right:6px;font-style:normal;font-size:9.5px;font-weight:700;color:#fff;vertical-align:1px;letter-spacing:0}
 .hpin.mod{background:#E2703A}.hpin.easy{background:#3F8F58}
 .hlog{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
