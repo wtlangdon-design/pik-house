@@ -314,7 +314,7 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 .wtxt .eb{color:#E2A6A0}.wtxt .sub{color:#D8C6C1;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .niche{position:relative;border:0;padding:6px 4px 4px;border-radius:10px;overflow:hidden;background:radial-gradient(ellipse at 50% 18%,#FFF4E2 0%,#F1DEC2 55%,#C9A983 100%);box-shadow:inset 0 0 0 2px rgba(60,34,20,.55),inset 0 -10px 18px rgba(80,45,20,.25);display:flex;align-items:flex-end;justify-content:center}
 .niche img{height:100%;width:100%;object-fit:contain;object-position:50% 100%;transform:scale(1.32);transform-origin:50% 92%;mix-blend-mode:multiply;filter:saturate(1.05) contrast(1.05);position:relative;z-index:1}
-.niche .nart{display:flex;align-items:flex-end;justify-content:center;height:100%;position:relative;z-index:1}
+.niche .nart{display:flex;align-items:flex-end;justify-content:center;height:100%;width:100%;position:relative;z-index:1}
 .niche .nart svg{width:34%;height:auto;max-height:100%;filter:drop-shadow(0 4px 4px rgba(0,0,0,.25))}
 .niche .nlight{position:absolute;left:15%;right:15%;top:0;height:8px;border-radius:0 0 50% 50%;background:rgba(255,236,190,.9);filter:blur(3px)}
 .niche .ncount{position:absolute;right:5px;top:5px;z-index:2;background:#5A1626;color:#FCF8F1;font-size:11px;font-weight:600;border-radius:999px;padding:2px 7px}
@@ -650,7 +650,9 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 .wklist div{padding-left:22px;border-left:3px solid var(--clay)}
 
 /* tiles that end up tall (a tall screen, or few tiles): grow the content instead of leaving gaps */
-.tile.etile.mini,.tile.mtile.idle,.tile.ptile{container-type:size}
+.tile.etile.mini,.tile.mtile.idle,.tile.ptile,.tile.wall{container-type:size}
+.minirack .wcell:nth-child(n+5){display:none}
+@container (min-height: 460px){.minirack{grid-template-rows:1fr 1fr;row-gap:10px}.minirack .wcell:nth-child(n+5){display:flex}}
 @container (max-width: 270px){.ehero .enow{flex-direction:column;align-items:flex-start;gap:3px}.ehero{align-items:flex-start}}
 @container (min-height: 330px){
 .ehero .enow{flex-direction:column;align-items:flex-start;gap:4px}.ehero{align-items:flex-start}.enow b{font-size:46px}.enow span{font-size:13px}
