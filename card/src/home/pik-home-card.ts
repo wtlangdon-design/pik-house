@@ -1443,11 +1443,11 @@ ${ring(t)}<div class="tl"><b>${t.rang ? "Done" : this.left(t)}</b><span>${t.labe
     const dep = new Date(t.dep);
     const lots = ((this.C.airport && this.C.airport.lots) || []).map((l) => ({ n: l.short || l.name, v: num(this.S(l.entity)) })).filter((x) => x.v !== null) as Array<{ n: string; v: number }>;
     const name = t.e.summary.replace(/^\s*flight\s*/i, "");
-    const arrive = new Date(t.dep - 2 * 3600e3);
+    const arrive = new Date(t.dep - 3600e3);
     return html`<div class="tile trtile">
 <div class="hhead"><span class="eb">Flight · ${whenWord(t.e.start, this.now)}</span>${t.delays.length ? html`<span class="tchip">${(this.C.airport && this.C.airport.name) || "Airport"}: ${t.delays[0].toLowerCase()}</span>` : nothing}</div>
 <div class="big">${name || t.e.summary}</div>
-<div class="sub">${t.leave ? html`<b>Leave by ${hmA(new Date(t.leave))}</b> · ${t.drive} drive` : html`Departs ${hmA(dep)} · be at the airport by ${hmA(arrive)}`}</div>
+<div class="sub">${t.leave ? html`<b>Leave by ${hmA(new Date(t.leave))}</b> · ${t.drive} drive` : html`Departs ${hmA(dep)} · leave home by ${hmA(arrive)}`}</div>
 ${t.change ? html`<div class="tchg">${t.change.title}</div>` : nothing}
 ${lots.length ? html`<div class="tlots">${lots.slice(0, 4).map((l) => html`<span><b>${l.v > 0 ? l.v : "Full"}</b>${l.n}</span>`)}</div>` : nothing}
 </div>`;
