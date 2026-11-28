@@ -6,7 +6,7 @@ import { html, nothing, svg, type TemplateResult } from "lit";
 export type LL = [number, number]; // [lat, lng]
 export interface TrailGeo { lines: LL[][]; head: LL }
 
-const KEY = "pik_trail_geo_v1";
+const KEY = "pik_trail_geo_v2";
 type Cache = Record<string, { at: number; geo: TrailGeo | null; fail?: boolean }>;
 let cache: Cache = {};
 try { cache = JSON.parse(localStorage.getItem(KEY) || "{}") as Cache; } catch { /* no storage */ }
@@ -48,7 +48,7 @@ async function look(name: string, home: LL): Promise<void> {
     // a wide box around the area (rounded, so it says nothing precise about where the house is)
     const hl = [Math.round(home[0] * 10) / 10, Math.round(home[1] * 10) / 10];
     const d = 0.7, bb = [hl[0] - d, hl[1] - d, hl[0] + d, hl[1] + d].map((x) => x.toFixed(2)).join(",");
-    const q = `[out:json][timeout:40];way["highway"~"path|footway|track|bridleway|cycleway"]["name"~"^(${ps.map(esc).join("|")})",i](${bb});out geom;`;
+    const q = `[out:json][timeout:40];(way["highway"~"path|footway|track|bridleway|cycleway"]["name"~"^(${ps.map(esc).join("|")})",i](${bb});node["highway"="trailhead"](${bb}););out geom;`;
     let r: Response | null = null;
     let extra = ""; try { extra = localStorage.getItem("pik_overpass") || ""; } catch { /* none */ }
     for (const u of [extra, "https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter", "https://overpass.private.coffee/api/interpreter"].filter(Boolean)) {
@@ -60,7 +60,8 @@ async function look(name: string, home: LL): Promise<void> {
       } catch { r = null; }
     }
     if (!r || !r.ok) { cache[name] = { at: Date.now(), geo: cache[name] ? cache[name].geo : null, fail: true }; pending.delete(name); return; }
-    const j = await r.json() as { elements?: Array<{ tags?: { name?: string }; geometry?: Array<{ lat: number; lon: number }> }> };
+    const j = await r.json() as { elements?: Array<{ type?: string; lat?: number; lon?: number; tags?: { name?: string }; geometry?: Array<{ lat: number; lon: number }> }> };
+    const heads = (j.elements || []).filter((e) => e.type === "node" && isFinite(Number(e.lat))).map((e) => ({ n: (e.tags && e.tags.name) || "", p: [Number(e.lat), Number(e.lon)] as LL }));
     const ways = (j.elements || []).filter((e) => e.geometry && e.geometry.length > 1).map((e) => ({ n: (e.tags && e.tags.name) || "", pts: e.geometry!.map((g) => [g.lat, g.lon] as LL) }));
     const isPart = (w: { n: string }, p: string) => w.n.toLowerCase().startsWith(p.toLowerCase());
     let anchors = ways.filter((w) => isPart(w, ps[0]));
@@ -77,9 +78,11 @@ async function look(name: string, home: LL): Promise<void> {
       w.pts.forEach((pt) => { if (dist(pt, mid) < 2500) run.push(pt); else { if (run.length > 1) lines.push(run); run = []; } });
       if (run.length > 1) lines.push(run);
     }));
-    // trailhead: the end of the anchor nearest the house
+    // trailhead: a mapped trailhead by the path (one named like the trail first), else the end nearest the house
+    const onPath = (p: LL) => anchors.some((w) => w.pts.some((q2) => dist(p, q2) < 350));
+    const th = heads.filter((x) => onPath(x.p)).sort((a, b) => Number(b.n.toLowerCase().includes(ps[0].toLowerCase())) - Number(a.n.toLowerCase().includes(ps[0].toLowerCase())))[0];
     const ends = anchors.flatMap((w) => [w.pts[0], w.pts[w.pts.length - 1]]);
-    const head = ends.sort((a, b) => dist(a, home) - dist(b, home))[0];
+    const head = th ? th.p : ends.sort((a, b) => dist(a, home) - dist(b, home))[0];
     // keep it light: drop points closer than ~15 m to the last kept one
     const r5 = (p: LL): LL => [Math.round(p[0] * 1e5) / 1e5, Math.round(p[1] * 1e5) / 1e5];
     const thin = lines.map((l) => { const out: LL[] = []; l.forEach((p, i) => { if (!out.length || i === l.length - 1 || dist(p, out[out.length - 1]) > 25) out.push(r5(p)); }); return out; }).filter((l) => l.length > 1);
