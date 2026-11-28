@@ -32,7 +32,7 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 .nrow .nmain{display:flex;align-items:flex-start;gap:10px;flex:1;min-width:0;background:none;border:0;padding:0;text-align:left;color:inherit}
 .nck{width:26px;height:26px;border-radius:50%;border:2px solid #C9BBA8;background:transparent;flex:none;position:relative;padding:0;margin-top:-2px}
 .nck.on{background:#5E8A5A;border-color:#5E8A5A}.nck.on::after{content:"";position:absolute;left:7px;top:3px;width:6px;height:11px;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
-.nrow.done .w b{text-decoration:line-through;opacity:.5}.nrow.done .t,.nrow.done .c,.nrow.done .w small{opacity:.45}
+.nrow.ticked{padding:6px 0}.nrow.ticked .w b{text-decoration:line-through;text-decoration-color:rgba(60,50,40,.45);color:var(--mute);-webkit-line-clamp:1}.nrow.ticked .t,.nrow.ticked .c{opacity:.4}.nrow.ticked .w small{display:none}
 .nrow .fx{width:32px;height:32px;border-radius:50%;border:0;background:transparent;color:var(--mute);font-size:18px;flex:none;margin-top:-4px}
 .tgrid{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,1fr);gap:14px;min-height:0}
 .tgrid.nostack{grid-template-columns:minmax(0,1fr)}
