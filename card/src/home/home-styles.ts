@@ -723,6 +723,10 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 .minirack .wcell:nth-child(n+5){display:none}
 @container (max-aspect-ratio: 5/4){.minirack{grid-template-rows:1fr 1fr;row-gap:10px}.minirack .wcell:nth-child(n+5){display:flex}}
 @container (max-width: 270px){.ehero .enow{flex-direction:column;align-items:flex-start;gap:3px}.ehero{align-items:flex-start}}
+@container (min-height: 220px) and (max-height: 329.98px){
+.mtile.idle .mrow2{align-items:flex-start;margin-top:10px}.mtile.idle .mart2{width:min(46%,120px);height:auto;aspect-ratio:1;margin-right:14%}.mtile.idle .mart2 .mrec{width:94%;height:94%}.mtile.idle .mrow2>.mrec{width:min(46%,120px);height:auto;aspect-ratio:1}
+.mtile.idle .mrow2{flex-direction:column;gap:10px}.mtile.idle .mrow2 .mtxt{width:100%}.mtile.idle .mtitle{font-size:22px}.mtile.idle .midle{margin-top:auto}
+}
 @container (min-height: 330px){
 .ehero .enow{flex-direction:column;align-items:flex-start;gap:4px}.ehero{align-items:flex-start}.enow b{font-size:46px}.enow span{font-size:13px}
 .mflow,.esun{display:none}.echart.mini{flex:none;height:26%;margin-top:auto}.estats{display:grid}.tile.etile.mini{padding-bottom:6px}.enow span{font-size:13px}
