@@ -614,9 +614,10 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 .hh1{font-family:var(--serif);font-size:clamp(30px,6.5cqh,42px);line-height:1.02;color:#FFF7EC;max-width:85%;text-shadow:0 2px 18px rgba(120,50,20,.35)}
 .hh2{display:flex;flex-wrap:wrap;gap:4px 8px;margin-top:10px;font-size:15px;font-weight:600;color:#FFEBD6}.hh2 i{font-style:normal;opacity:.6}
 .hmapw{position:relative;flex:1;min-height:90px;margin:12px 0 10px;border-radius:18px;overflow:hidden;box-shadow:0 8px 22px rgba(60,25,10,.25),inset 0 0 0 1px rgba(255,255,255,.25)}
-.hmapw .tmap,.hsmap .tmap{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}
+.hmapw .tmap,.hsmap .tmap{position:absolute;left:0;top:0}
+.htile.big .hrows{flex:none}
 .hsmap{position:relative;height:280px;margin-top:22px;border-radius:26px;overflow:hidden;box-shadow:0 14px 34px rgba(60,25,10,.28),inset 0 0 0 1px rgba(255,255,255,.3)}
-.tmap{overflow:hidden}.tmt{position:absolute;width:256px;height:256px;filter:saturate(.75) sepia(.12) brightness(1.04)}
+.tmap{overflow:hidden}.tmt{position:absolute;width:256px;height:256px;filter:saturate(.7) brightness(1.06) contrast(.95)}
 .tmo{position:absolute;left:0;top:0}
 .tmattr{position:absolute;right:50%;bottom:50%;transform:translate(calc(var(--tw,0px)),0);display:none}
 .hmapw::after,.hsmap::after{content:"© OpenStreetMap · OpenTopoMap";position:absolute;right:8px;bottom:5px;font-size:9px;color:#5B4A3E;background:rgba(255,255,255,.7);padding:1px 5px;border-radius:4px}
