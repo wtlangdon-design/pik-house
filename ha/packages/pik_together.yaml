@@ -255,8 +255,9 @@ automation:
             - variables:
                 secs: "{{ ((trip | default({})).routes | default([{}]))[0].duration | default(0) | int }}"
                 flight: "{{ repeat.item.summary is search('(?i)\\bflight\\b') }}"
-                early: "{{ 120 if flight else 0 }}"
-                leave_at: "{{ (as_datetime(repeat.item.start) - timedelta(seconds=secs | int, minutes=early | int)).isoformat() }}"
+                # flights: Tyler leaves the house an hour before takeoff, whatever the drive
+                leave_at: >-
+                  {{ (as_datetime(repeat.item.start) - (timedelta(minutes=60) if flight else timedelta(seconds=secs | int))).isoformat() }}
             - if: "{{ flight and secs | int > 0 }}"
               then:
                 - action: input_text.set_value
@@ -271,7 +272,7 @@ automation:
                     parking: >-
                       {% if flight and states('sensor.rno_parking_summary') not in ['unknown', 'unavailable'] %} RNO parking right now: {{ states('sensor.rno_parking_summary') }}.{% endif %}
                     msg: >-
-                      Leave by {{ as_datetime(leave_at).strftime('%-I:%M') }} for {{ repeat.item.summary }}{{ ' (2 hours early for the airport)' if flight else '' }}.
+                      Leave by {{ as_datetime(leave_at).strftime('%-I:%M') }} for {{ repeat.item.summary }}{{ ' (an hour before the flight)' if flight else '' }}.
                       It's {{ drive }} with traffic.{{ parking }}
                 - action: script.pik_push
                   data:
