@@ -562,7 +562,9 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 .lhead{display:flex;justify-content:space-between;align-items:baseline;border:0;background:none;color:inherit;padding:0;width:100%;text-align:left;min-height:32px}
 .lall{font-size:12.5px;color:#F0C988;font-weight:600}
 .lightsT .lg{border-color:rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#F5ECE4}.lightsT .lg span{color:#CFC2B2}
-.lightsT .lg.on{background:rgba(240,178,94,.22);border-color:#F0B25E;box-shadow:0 0 12px rgba(240,178,94,.25)}
+.lightsT .lg.on{background:linear-gradient(90deg,rgba(240,178,94,.34),rgba(240,178,94,.14));border-color:transparent;box-shadow:0 0 14px rgba(240,178,94,.2)}
+.lightsT .lg:not(.on) b{color:#B3A595;font-weight:500}
+.lcnt{display:inline-flex;align-items:center;gap:3px;flex:none;font-size:12.5px;font-weight:700;color:#FFD9A0}.lcnt svg{width:12px;height:12px;filter:drop-shadow(0 0 4px rgba(255,200,120,.8))}
 .lightsT.col .lgrid{display:flex;flex-flow:column wrap;overflow:hidden;gap:5px 24px;flex:1;min-height:0;align-content:flex-start}.lightsT.col .lg{width:100%;flex:none}.lightsT.col .lg{min-height:29px;padding:3px 10px}.lightsT.col .lhead{min-height:24px}
 .lsheet{gap:10px}
 .lsheet .shtop{gap:10px}

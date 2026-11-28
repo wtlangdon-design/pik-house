@@ -1942,7 +1942,7 @@ ${pic ? html`<img class="bimg" src=${pic} alt="Live view" @click=${() => this.mo
     const open = (room: string) => { this.log("inside", "open"); this.lightsRoom = room; this.sheet = "lights"; this.requestUpdate(); };
     return html`<div class=${"tile lightsT" + (col ? " col" : "")}>
 <button type="button" class="lhead" @click=${() => open("")}><span class="eb">Lights · ${gs.reduce((a, g) => a + g.on, 0)} on</span><span class="lall">${col ? "All ›" : "All lights ›"}</span></button>
-<div class="lgrid">${gs.map((g) => html`<button type="button" class=${"lg" + (g.on ? " on" : "")} @click=${() => open(g.name)}><b>${g.name}</b><span>${g.on ? g.on + " on" : "off"}</span></button>`)}</div></div>`;
+<div class="lgrid">${gs.map((g) => html`<button type="button" class=${"lg" + (g.on ? " on" : "")} @click=${() => open(g.name)}><b>${g.name}</b>${g.on ? html`<span class="lcnt" aria-label=${g.on + (g.on > 1 ? " lights on" : " light on")}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5a4.6 4.6 0 0 0-2.7 8.3c.5.4.8.9.8 1.5v.7h3.8v-.7c0-.6.3-1.1.8-1.5A4.6 4.6 0 0 0 8 1.5z" fill="currentColor"></path><path d="M6.3 13.6h3.4M6.8 15h2.4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"></path></svg>${g.on}</span>` : nothing}</button>`)}</div></div>`;
   }
 
   /** Every light, room by room: tap a light to switch it, slide to dim it. */
