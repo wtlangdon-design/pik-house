@@ -412,6 +412,7 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 
 /* ---------- Energy (live chart) & plants (no photos) ---------- */
 .tile.etile{position:relative;background:radial-gradient(120% 90% at 80% 0%,#22324A 0%,#121B2B 55%,#0C1320 100%);color:#F3EDE3;border:0;padding:13px 15px 0;gap:4px}
+.tile.etile:not(.mini){padding-bottom:10px}.eaxis.wide{margin:2px -15px 0}
 .estats.wide{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:8px 0 2px}.estats.wide span{padding:7px 8px;font-size:10.5px}.estats.wide b{font-size:19px}
 .etop{display:flex;justify-content:space-between;gap:8px}
 .etile .eb{color:#9FB0C4}
@@ -738,11 +739,12 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 }
 @container (min-height: 220px){
 .mtile.idle .mrow2{flex:1 1 0;min-height:0;flex-direction:column;align-items:flex-start;text-align:left;gap:10px;margin-top:10px}
-.mtile.idle .mart2{flex:1 1 0;min-height:56px;width:auto;height:auto;max-width:68%;aspect-ratio:1;margin-right:0}
+.mtile.idle .mart2{flex:1 1 0;min-height:56px;width:auto;height:auto;max-width:76%;aspect-ratio:1;margin-right:0}
 .mtile.idle .mart2 .mrec{width:94%;height:94%;top:3%;left:30%}
 .mtile.idle .mrow2>.mrec{flex:1 1 0;min-height:56px;width:auto;height:auto;aspect-ratio:1}
 .mtile.idle .mrow2 .mtxt{flex:none;width:100%;align-items:flex-start}
 .mtile.idle .midle{margin-top:12px;align-items:flex-start}
 .mtile.idle .mtitle{font-size:24px}
+.mtile.idle .mpicks{display:none}
 }
 `;
