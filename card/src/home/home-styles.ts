@@ -595,7 +595,11 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 .hfc{background:rgba(24,20,30,.28);padding:3px 9px;border-radius:99px}
 .htile.big{padding:20px 22px;gap:12px}
 .htile.big .eb{font-size:13px}.htile.big .hfc{font-size:14px}.htile.big .hset{font-size:14px}
-.htile.big .hsun{width:170px;height:170px;top:18%;left:52%}
+.htile.big .hsun{width:190px;height:190px;top:30%;left:48%}
+.hhero{position:relative;margin-top:10px}
+.hh1{font-family:var(--serif);font-size:42px;line-height:1.02;color:#FFF7EC;max-width:85%;text-shadow:0 2px 18px rgba(120,50,20,.35)}
+.hh2{display:flex;flex-wrap:wrap;gap:4px 8px;margin-top:10px;font-size:15px;font-weight:600;color:#FFEBD6}.hh2 i{font-style:normal;opacity:.6}
+.hstart{display:block;margin-top:6px;font-size:13px;font-weight:700;color:#FFD3A6}.hstart.late{color:#F6B8A0;opacity:.85}
 .htile.big .hrows{gap:12px}
 .htile.big .hrow b{font-size:30px;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .htile.big .hst{font-size:14px;gap:14px;margin-top:4px}.htile.big .hs svg{width:15px;height:15px}
