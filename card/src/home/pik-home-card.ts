@@ -599,13 +599,21 @@ export class PikHomeCard extends LitElement {
     const min = this.hours(24).filter((x) => x.t > this.now).reduce<{ t: number; temp: number } | null>((m, x) => (!m || x.temp < m.temp ? x : m), null);
     return { word: winter ? "Deep freeze" : hard ? "Hard freeze" : "Freeze", hard, when: min ? hmA(new Date(min.t)) : "" };
   }
-  /** The coming hours from the hourly forecast, shifted so this hour matches the Ecobee (Met.no reads warm here). */
+  /** The coming hours: Met.no's hourly timing, stretched onto the Ecobee's high and low (the numbers the screen shows elsewhere). */
   private hours(n = 24): Array<{ t: number; temp: number }> {
-    const hs = this.hourly.filter((x) => x.t > this.now - 3600e3);
+    const hs = this.hourly.filter((x) => x.t > this.now - 3600e3).slice(0, 24);
     if (!hs.length) return [];
-    const cur = Number(this.S(this.C.weather)?.attributes.temperature);
-    const off = isFinite(cur) ? cur - hs[0].temp : 0;
-    return hs.slice(0, n).map((x) => ({ t: x.t, temp: Math.round(x.temp + off) }));
+    const ts = hs.map((x) => x.temp), mlo = Math.min(...ts), mhi = Math.max(...ts);
+    let f = (v: number) => v;
+    if (this.hi !== null && this.low !== null && mhi - mlo >= 2 && this.hi > this.low) {
+      const hi = this.hi, lo = this.low;
+      f = (v: number) => lo + ((v - mlo) * (hi - lo)) / (mhi - mlo);
+    } else {
+      const cur = Number(this.S(this.C.weather)?.attributes.temperature);
+      const off = isFinite(cur) ? cur - hs[0].temp : 0;
+      f = (v: number) => v + off;
+    }
+    return hs.slice(0, n).map((x) => ({ t: x.t, temp: Math.round(f(x.temp)) }));
   }
   /** Things ticked off on the screen, shared by every screen through one helper. */
   private ckId(): string { return this.C.checked || "input_text.pik_checked"; }
