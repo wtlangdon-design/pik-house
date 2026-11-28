@@ -1429,7 +1429,7 @@ ${big ? html`<div class="hhero"><div class="hh1">${hs.length > 1 ? (today ? "Two
 ${this.hikeHill(h)}
 <span class="hmain"><span class="hkind">${h.done ? html`Hiked${h.stars ? html` · <em class="hst5">${"★".repeat(h.stars)}<i>${"★".repeat(5 - h.stars)}</i></em>` : nothing}` : html`${h.kind === "moderate" ? "Moderate" : "Easier"}${g.word ? html` · <em>${g.word}</em>` : nothing}`}</span>
 <b>${h.name.replace(/\s+Trail$/i, "")}</b>
-<span class="hst">${h.miles ? stat("mi", h.miles + " mi") : nothing}${h.gain ? stat("up", h.gain.toLocaleString() + " ft") : nothing}${big && hours(h) ? stat("time", "≈ " + dur(hours(h))) : nothing}${h.drive && !big ? stat("car", h.drive + " min") : nothing}</span>
+<span class="hst">${h.miles ? stat("mi", h.miles + " mi") : nothing}${h.gain && (big || !h.drive) ? stat("up", h.gain.toLocaleString() + " ft") : nothing}${big && hours(h) ? stat("time", "≈ " + dur(hours(h))) : nothing}${h.drive && !big ? stat("car", h.drive + " min") : nothing}</span>
 ${big && h.drive ? html`<span class="hst hdrv">${stat("car", h.drive + " min drive" + (h.driveMi ? " · " + Math.round(h.driveMi) + " mi" : ""))}</span>` : nothing}
 ${big && today && !h.done && isFinite(set) && hours(h) && set - this.now < 14 * 3600e3 ? ((st) => html`<span class=${"hstart" + (st < this.now ? " late" : "")}>${st < this.now ? "Too late to finish before dark today" : (h.drive ? "Leave home by " : "Start by ") + hmA(new Date(st)) + " to finish before dark"}</span>`)(Math.floor((set - hours(h) * 3600e3 - 15 * 60e3 - (h.drive || 0) * 60e3) / 900e3) * 900e3) : nothing}
 ${big && h.why && !h.done ? html`<span class="hwhy">${h.why}</span>` : nothing}</span></button>
