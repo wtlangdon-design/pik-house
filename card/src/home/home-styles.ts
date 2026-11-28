@@ -264,12 +264,13 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 .enow span{font-size:11.5px;line-height:1.3;color:#9FB0C2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ebat{display:flex;align-items:center;gap:5px;flex:none;font-size:12px;font-weight:700;color:#A8E6A0}
 .mflow{display:flex;align-items:center;gap:6px}
+.mf svg{width:15px;height:15px;flex:none}
 .mf{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;color:#7F8EA0;padding:3px 8px;border-radius:99px;background:rgba(255,255,255,.05);white-space:nowrap}
-.mf.home{padding:4px 7px;color:#F3EDE3;background:rgba(255,255,255,.12)}
-.mf.sun.on{color:#FFC861;background:rgba(255,200,97,.12)}.mf.grid.on{color:#8FC2F0;background:rgba(143,194,240,.12)}
+.mf.k-home{padding:4px 7px;color:#F3EDE3;background:rgba(255,255,255,.12)}
+.mf.k-sun.on{color:#FFC861;background:rgba(255,200,97,.12)}.mf.k-grid.on{color:#8FC2F0;background:rgba(143,194,240,.12)}
 .ml{flex:1;height:2px;border-radius:2px;background:rgba(255,255,255,.1);position:relative;overflow:hidden;min-width:14px}
 .ml.on::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,var(--mc) 0 6px,transparent 6px 12px);animation:mlf 1.1s linear infinite}
-.ml.sun{--mc:#FFC861}.ml.grid{--mc:#8FC2F0}.ml.in::after{animation-direction:reverse}
+.ml.k-sun{--mc:#FFC861}.ml.k-grid{--mc:#8FC2F0}.ml.in::after{animation-direction:reverse}
 @keyframes mlf{from{background-position:0 0}to{background-position:12px 0}}
 .echart.mini{flex:1;min-height:36px;margin:0 -14px}
 .eaxis{position:relative;height:16px;margin:0 -14px}
