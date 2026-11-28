@@ -1700,6 +1700,7 @@ ${first ? html`<div style="color: #F0B25E">• Tomorrow ${/T/.test(first.start) 
       { id: "plants", topic: "plants" as Topic, score: this.groups().length ? this.rank("plants", 1.5 + (dry.length ? 3 : 0)) : -99, fr: "1.4fr", body: () => this.plantsTile() },
       { id: "inside", topic: "inside" as Topic, score: this.S(this.C.thermostat) ? this.rank("inside", 1.2) : -99, fr: "1.1fr", body: () => this.insideTile() },
       { id: "music", topic: "music" as Topic, score: mp ? this.rank("music", 1 + (playing ? 2.5 : 0)) : -99, fr: "1.1fr", body: () => this.musicTile() },
+      { id: "lights", topic: "inside" as Topic, score: (this.C.lights || []).length ? this.rank("inside", 1) : -99, fr: "1fr", body: () => this.lightsTile() },
       { id: "cellar", topic: "cellar" as Topic, score: this.cellarItems.length ? this.rank("cellar", 1 + (this.dayPart === "evening" ? 1 : 0)) : -99, fr: "1.4fr", body: () => this.cellarTile() },
       { id: "hikes", topic: "hikes" as Topic, score: this.hikes().length ? this.rank("hikes", 0.9 + this.hikeBoost()) : -99, fr: "1.4fr", body: () => this.hikesTile() },
       { id: "trip", topic: "trip" as Topic, score: this.tripScore(), fr: "1.6fr", body: () => this.tripTile() },
@@ -1711,17 +1712,13 @@ ${first ? html`<div style="color: #F0B25E">• Tomorrow ${/T/.test(first.start) 
     ];
     const shown = cand.filter((c) => c.score > -50).sort((x, y) => y.score - x.score);
     // the right-hand column is the house right now; the big grid is plans and picks, plus anything urgent
-    const SMALL = ["energy", "music", "weather"], BIG = ["hikes", "trip", "smoker", "timers", "deliveries"];
+    // the right-hand column, top to bottom: the thermostat strip, outside, the lights, music
+    const SMALL = ["weather", "lights", "music"], BIG = ["hikes", "trip", "smoker", "timers", "deliveries"];
     const inside = shown.find((c) => c.id === "inside");
-    const small = shown.filter((c) => SMALL.includes(c.id)).slice(0, 2);
+    const small = SMALL.map((id) => shown.find((c) => c.id === id)).filter((c): c is (typeof shown)[number] => !!c);
     let main = shown.filter((c) => c.id !== "inside" && !SMALL.includes(c.id));
     main = main.slice(0, main.length >= 6 && !BIG.includes(main[0].id) ? 6 : 5);
     // the big tall spot suits a picture-like tile (hikes, a trip, the smoker…), not a list
-    // three tiles leave the big one with a tall empty sky: bring the outside forecast into the grid as a fourth
-    if (main.length === 3 && !main.some((c) => c.id === "outside")) {
-      const w = shown.find((c) => c.id === "weather");
-      if (w) { main.push(w); const k = small.indexOf(w); if (k >= 0) small.splice(k, 1); }
-    }
     const bi = main.findIndex((c) => BIG.includes(c.id));
     if (main.length <= 5 && bi > 0) main.unshift(main.splice(bi, 1)[0]);
     const AREAS: Record<number, string[]> = {

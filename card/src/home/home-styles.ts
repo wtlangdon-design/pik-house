@@ -41,6 +41,7 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 .slot{position:relative;display:flex;min-height:0;min-width:0;border-radius:24px}
 .slot>.tile{flex:1;min-height:0}
 .tstack .slot{flex:1}.tstack .slot.sC{flex:none}
+.tstack .slot.sS:has(.wtile){flex:.85}.tstack .slot.sS:has(.lightsT){flex:.95}.tstack .slot.sS:has(.mtile){flex:1.45}
 .tstack .slot.sS{overflow:hidden;border-radius:24px}
 .slot>.zw{zoom:.8;width:100%;height:100%;flex:none;display:flex}.zw>.tile{flex:1;min-height:0;min-width:0}
 .slot.lift{z-index:16;transform:scale(1.02);box-shadow:0 0 0 4px #F6D49A,0 24px 60px rgba(0,0,0,.35);transition:transform .3s}
