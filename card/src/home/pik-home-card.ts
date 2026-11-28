@@ -1060,8 +1060,8 @@ ${!evs.length ? html`<div class="empty" style="padding-bottom: 0">Nothing on the
       const I = (k: string) => html`<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${k === "sun" ? svg`<circle cx="12" cy="12" r="4.5"></circle><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"></path>` : k === "bat" ? svg`<rect x="7" y="4" width="10" height="17" rx="2.5"></rect><path d="M10 2h4"></path>` : svg`<path d="M12 3 7 21M12 3l5 18M8.5 15h7M9.8 10h4.4M5 7h14"></path>`}</svg>`;
       const chip = (k: string, v: string, on: boolean) => html`<span class=${"ech " + k + (on ? " on" : "")}>${I(k)}${v}</span>`;
       return html`<button type="button" class="tile etile mini" @click=${() => this.open("energy", () => { this.sheet = "energy"; })}>
-<div class="ehead"><span class="eb">Energy${t ? " · " + t.solar.toFixed(1) + " kWh sun today" : ""}</span><span class=${"epill " + src}>${src === "sun" ? "On solar" : src === "bat" ? "On Powerwall" : "On grid"}</span></div>
-<div class="enow"><b>${e.house.toFixed(1)}<small> kW</small></b><span>the house is using</span></div>
+<div class="ehead"><span class="eb">Energy</span><span class=${"epill " + src}>${src === "sun" ? "On solar" : src === "bat" ? "On Powerwall" : "On grid"}</span></div>
+<div class="enow"><b>${e.house.toFixed(1)}<small> kW</small></b><span>the house is using${t ? html`<br>${t.solar.toFixed(1)} kWh of sun today` : nothing}</span></div>
 <div class="echips">${chip("sun", e.solar.toFixed(1), e.solar > 0.1)}${chip("grid", g === null ? "down" : Math.abs(g).toFixed(1) + (g > 0.05 ? " out" : ""), g !== null && Math.abs(g) > 0.05)}${chip("bat", e.pct + "%", Math.abs(e.bat) > 0.05)}</div>
 <div class="echart mini">${energyChart(this.hist, this.now, 300, 70, { noLoad: true, pctLine: true })}</div></button>`;
     }
