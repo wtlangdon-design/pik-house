@@ -2107,7 +2107,7 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 .hrow.easy .hhill path:first-child{fill:rgba(190,222,170,.28)}.hrow.easy .hhill path:nth-child(2){stroke:#D5EBC4}
 .hmain{display:flex;flex-direction:column;min-width:0;flex:1;gap:1px}
 .hrow b{font-family:var(--serif);font-weight:400;font-size:19px;line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.hst{display:flex;gap:10px;font-size:12px;color:#F1DCCB;white-space:nowrap;overflow:hidden}
+.hst{display:flex;gap:8px;font-size:12px;color:#F1DCCB;white-space:nowrap;overflow:hidden}
 .hs{display:inline-flex;align-items:center;gap:4px}.hs svg{width:13px;height:13px;flex:none;opacity:.85}
 .hkind{font-size:10.5px;letter-spacing:1.2px;text-transform:uppercase;font-weight:600;color:#FFD3A6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hkind em{font-style:normal;color:#FFE9D2;opacity:.85}
@@ -2121,7 +2121,8 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 .hhero{position:relative;margin-top:10px}
 .hh1{font-family:var(--serif);font-size:42px;line-height:1.02;color:#FFF7EC;max-width:85%;text-shadow:0 2px 18px rgba(120,50,20,.35)}
 .hh2{display:flex;flex-wrap:wrap;gap:4px 8px;margin-top:10px;font-size:15px;font-weight:600;color:#FFEBD6}.hh2 i{font-style:normal;opacity:.6}
-.hstart{display:block;margin-top:6px;font-size:13px;font-weight:700;color:#FFD3A6}.hstart.late{color:#F6B8A0;opacity:.85}
+.hdrv{margin-top:3px}
+.hstart{display:block;margin-top:4px;font-size:13px;font-weight:700;color:#FFD3A6}.hstart.late{color:#F6B8A0;opacity:.85}
 .htile.big .hrows{gap:12px}
 .htile.big .hrow b{font-size:30px;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .htile.big .hst{font-size:14px;gap:14px;margin-top:4px}.htile.big .hs svg{width:15px;height:15px}
@@ -2387,7 +2388,8 @@ ${s?c`<div class="hhero"><div class="hh1">${t.length>1?e?"Two hikes for today":"
 ${this.hikeHill(h)}
 <span class="hmain"><span class="hkind">${h.done?c`Hiked${h.stars?c` · <em class="hst5">${"\u2605".repeat(h.stars)}<i>${"\u2605".repeat(5-h.stars)}</i></em>`:m}`:c`${h.kind==="moderate"?"Moderate":"Easier"}${g.word?c` · <em>${g.word}</em>`:m}`}</span>
 <b>${h.name.replace(/\s+Trail$/i,"")}</b>
-<span class="hst">${h.miles?u("mi",h.miles+" mi"):m}${h.gain?u("up",h.gain.toLocaleString()+" ft"):m}${s&&n(h)?u("time","\u2248 "+r(n(h))):m}${h.drive?u("car",h.drive+" min"+(s&&h.driveMi?" \xB7 "+Math.round(h.driveMi)+" mi":"")):m}</span>
+<span class="hst">${h.miles?u("mi",h.miles+" mi"):m}${h.gain?u("up",h.gain.toLocaleString()+" ft"):m}${s&&n(h)?u("time","\u2248 "+r(n(h))):m}${h.drive&&!s?u("car",h.drive+" min"):m}</span>
+${s&&h.drive?c`<span class="hst hdrv">${u("car",h.drive+" min drive"+(h.driveMi?" \xB7 "+Math.round(h.driveMi)+" mi":""))}</span>`:m}
 ${s&&e&&!h.done&&isFinite(o)&&n(h)&&o-this.now<14*36e5?(b=>c`<span class=${"hstart"+(b<this.now?" late":"")}>${b<this.now?"Too late to finish before dark today":(h.drive?"Leave home by ":"Start by ")+R(new Date(b))+" to finish before dark"}</span>`)(Math.floor((o-n(h)*36e5-15*6e4-(h.drive||0)*6e4)/9e5)*9e5):m}
 ${s&&h.why&&!h.done?c`<span class="hwhy">${h.why}</span>`:m}</span></button>
 <button type="button" class="hdid" aria-label=${h.done?"Change stars for "+h.name:"We did "+h.name} @click=${()=>{this.rateHike=h.uid,this.requestUpdate()}}>${h.done?c`<span class="hbig">${h.stars||"\u2713"}</span><span>${h.stars?"stars":"done"}</span>`:c`<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5 L6.5 12 L13 4.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg><span>Did it</span>`}</button></div>`})}</div>${this.hikeRater(t)}</div>`}hikeRater(t){let e=t.find(d=>d.uid===this.rateHike);if(!e)return c``;let i=()=>{this.rateHike=null,this.requestUpdate()},s=new Date(this.now),n=s.getFullYear()+"-"+I(s.getMonth()+1)+"-"+I(s.getDate()),r=d=>{let p=Object.assign({},e.raw,{rating:d,hiked:String(e.raw.hiked||n)});this.log("hikes","tap"),this.svc("todo","update_item",{item:e.uid,status:"completed",description:JSON.stringify(p)},{entity_id:this.C.hikes.list}),this.flash(d?d+(d===1?" star":" stars")+" for "+e.name.replace(/\s+Trail$/i,"")+".":"Marked as hiked."),i()},o=()=>{let d=Object.assign({},e.raw);delete d.rating,delete d.hiked,this.svc("todo","update_item",{item:e.uid,status:"needs_action",description:JSON.stringify(d)},{entity_id:this.C.hikes.list}),i()};return c`<div class="hrate" @click=${d=>{d.target===d.currentTarget&&i()}}>
