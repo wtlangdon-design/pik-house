@@ -12,7 +12,7 @@
 import { LitElement, html, nothing, svg, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { homeStyles } from "./home-styles";
-import { batteryGauge, energyChart, groupRing, niche, plantIcon, type DayHist, type Pt, type Wine } from "./art";
+import { batteryGauge, energyChart, groupRing, niche, onBottleBox, plantIcon, type DayHist, type Pt, type Wine } from "./art";
 import { pikStyles } from "../styles";
 import { pikArt } from "../pik-art";
 import { condWord, fetchEvents, liveGroups, num, parseDesc, parseQuiet, poolTimers, whenWord, type CalEvent, type Hass, type HState, type LiveConfig, type PoolTimer, type TodoItem } from "../live";
@@ -181,8 +181,10 @@ export class PikHomeCard extends LitElement {
   private get C(): PikHomeConfig { return this.config; }
   private S(id?: string): HState | undefined { return id && this.H ? this.H.states[id] : undefined; }
 
+  private _unBox?: () => void;
   connectedCallback(): void {
     super.connectedCallback();
+    this._unBox = onBottleBox(() => this.requestUpdate());
     loadFonts();
     this.measure();
     window.addEventListener("resize", this.onResize);
@@ -192,6 +194,7 @@ export class PikHomeCard extends LitElement {
     this._hideOv = window.setInterval(() => { if (this.V) this.hideOverlay(true); }, 400);
   }
   disconnectedCallback(): void {
+    if (this._unBox) this._unBox();
     super.disconnectedCallback();
     window.removeEventListener("resize", this.onResize);
     if (this._ro) { this._ro.disconnect(); this._ro = undefined; }
@@ -1067,7 +1070,7 @@ ${!evs.length ? html`<div class="empty" style="padding-bottom: 0">Nothing on the
       const at = (hh: number) => ((hh - 6) / 15) * 100;
       return html`<button type="button" class="tile etile mini" @click=${() => this.open("energy", () => { this.sheet = "energy"; })}>
 <div class="ehead"><span class="eb">Energy</span><span class=${"epill " + src}>${src === "sun" ? "On solar" : src === "bat" ? "On Powerwall" : "On grid"}</span></div>
-<div class="ehero"><div class="enow"><b>${e.house.toFixed(1)}<small> kW</small></b><span>the house is using${t ? html`<br>${t.solar.toFixed(1)} kWh of sun today` : nothing}</span></div>
+<div class="ehero"><div class="enow"><b>${e.house.toFixed(1)}<small> kW</small></b><span>the house is using${t ? html`<em class="esun"><br>${t.solar.toFixed(1)} kWh of sun today</em>` : nothing}</span></div>
 <div class="ebat">${batteryGauge(e.pct, e.bat > 0.05, 15, 38)}<span>${e.pct}%</span></div></div>
 <div class="mflow">
 <span class=${"mf k-sun" + (solarOn ? " on" : "")}>${I("sun")}${e.solar.toFixed(1)}</span>
@@ -1188,8 +1191,12 @@ ${heat ? svg`<path d="M44 64 c-5 0 -8 -3 -8 -7 c0 -4 4 -6 5 -10 c3 3 2 5 2 6 c1 
       : html`<svg width="18" height="18" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1 L12 7 L3 13 Z" fill="currentColor"></path></svg>`;
     if (!on) {
       const la = last ? this.artFor(last.title, last.artist) : "";
-      const sleeve = html`<span class="msleeve" aria-hidden="true"><svg viewBox="0 0 80 64">${svg`<circle cx="50" cy="32" r="27" fill="#1B1626" stroke="#fff" stroke-opacity=".22" stroke-width="1.2"></circle>${[23, 19, 15].map((r) => svg`<circle cx="50" cy="32" r=${r} fill="none" stroke="#fff" stroke-opacity=".08"></circle>`)}<circle cx="50" cy="32" r="8" fill="#C4703E"></circle><circle cx="50" cy="32" r="1.6" fill="#14111C"></circle><rect x="2" y="2" width="56" height="60" rx="7" fill="url(#msl)"></rect><defs><linearGradient id="msl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7A4F9E"></stop><stop offset="1" stop-color="#3B2A55"></stop></linearGradient></defs><path d="M12 46 C20 34 30 52 40 38 S52 28 52 28" fill="none" stroke="#F3D9FF" stroke-opacity=".35" stroke-width="2"></path>`}</svg></span>`;
-      return html`<div class=${"tile mtile idle" + (la ? " hasart" : " noart")}>
+      let hue = 280; for (const ch of last ? last.title + last.artist : "") hue = (hue * 31 + ch.charCodeAt(0)) % 360;
+      const rid = "rec" + hue;
+      const sleeve = html`<span class="mrec" aria-hidden="true"><svg viewBox="0 0 100 100">${svg`<defs><radialGradient id=${rid + "d"} cx="50%" cy="50%" r="50%"><stop offset=".3" stop-color="#26232B"></stop><stop offset="1" stop-color="#0C0B0F"></stop></radialGradient><linearGradient id=${rid + "s"} x1="0" y1="0" x2="1" y2="1"><stop offset=".25" stop-color="#fff" stop-opacity="0"></stop><stop offset=".5" stop-color="#fff" stop-opacity=".16"></stop><stop offset=".75" stop-color="#fff" stop-opacity="0"></stop></linearGradient><radialGradient id=${rid + "l"} cx="40%" cy="35%" r="70%"><stop offset="0" stop-color=${"hsl(" + hue + " 70% 68%)"}></stop><stop offset="1" stop-color=${"hsl(" + hue + " 55% 42%)"}></stop></radialGradient></defs>
+<circle cx="50" cy="50" r="49" fill=${"url(#" + rid + "d)"}></circle>${[45, 41, 37, 33, 29, 25].map((r) => svg`<circle cx="50" cy="50" r=${r} fill="none" stroke="#fff" stroke-opacity=".06" stroke-width=".6"></circle>`)}
+<circle cx="50" cy="50" r="49" fill=${"url(#" + rid + "s)"}></circle><circle cx="50" cy="50" r="17" fill=${"url(#" + rid + "l)"}></circle><circle cx="50" cy="50" r="11.5" fill="none" stroke="#fff" stroke-opacity=".25" stroke-width=".6"></circle><circle cx="50" cy="50" r="2.4" fill="#0C0B0F"></circle>`}</svg></span>`;
+      return html`<div class=${"tile mtile idle" + (la ? " hasart" : " noart")} style=${"--mh: " + hue}>
 ${la ? html`<img class="mfull" src=${la} alt="" referrerpolicy="no-referrer"><span class="mshade" aria-hidden="true"></span>` : nothing}
 <div class="mhead"><span class="eb">${last ? "Last played" : "Music"}</span></div>
 <button type="button" class="mmeta mrow2" @click=${() => this.open("music", () => this.moreInfo(id))} aria-label="Volume and more">
@@ -1426,12 +1433,11 @@ ${big ? html`<div class="hhero"><div class="hh1">${hs.length > 1 ? (today ? "Two
 <div class="hrows">${hs.map((h) => {
       const g = this.hikeGrade(h);
       return html`<div class=${"hrow " + (h.kind === "moderate" ? "mod" : "easy") + (h.done ? " done" : "")}><button type="button" class="hopen" @click=${() => this.openHike(h)} aria-label=${h.name + ", open in AllTrails"}>
-${this.hikeHill(h)}
+${big ? nothing : this.hikeHill(h)}
 <span class="hmain"><span class="hkind">${h.done ? html`Hiked${h.stars ? html` · <em class="hst5">${"★".repeat(h.stars)}<i>${"★".repeat(5 - h.stars)}</i></em>` : nothing}` : html`${h.kind === "moderate" ? "Moderate" : "Easier"}${g.word ? html` · <em>${g.word}</em>` : nothing}`}</span>
 <b>${h.name.replace(/\s+Trail$/i, "")}</b>
 <span class="hst">${h.miles ? stat("mi", h.miles + " mi") : nothing}${h.gain && (big || !h.drive) ? stat("up", h.gain.toLocaleString() + " ft") : nothing}${big && hours(h) ? stat("time", "≈ " + dur(hours(h))) : nothing}${h.drive && !big ? stat("car", h.drive + " min") : nothing}</span>
-${big && h.drive ? html`<span class="hst hdrv">${stat("car", h.drive + " min drive" + (h.driveMi ? " · " + Math.round(h.driveMi) + " mi" : ""))}</span>` : nothing}
-${big && today && !h.done && isFinite(set) && hours(h) && set - this.now < 14 * 3600e3 ? ((st) => html`<span class=${"hstart" + (st < this.now ? " late" : "")}>${st < this.now ? "Too late to finish before dark today" : (h.drive ? "Leave home by " : "Start by ") + hmA(new Date(st)) + " to finish before dark"}</span>`)(Math.floor((set - hours(h) * 3600e3 - 15 * 60e3 - (h.drive || 0) * 60e3) / 900e3) * 900e3) : nothing}
+${big && !h.done && (h.drive || (today && isFinite(set) && hours(h))) ? ((st: number) => html`<span class="hlog">${h.drive ? html`<span class="hchip">${stat("car", h.drive + " min drive" + (h.driveMi ? " · " + Math.round(h.driveMi) + " mi" : ""))}</span>` : nothing}${today && isFinite(set) && hours(h) && set - this.now < 14 * 3600e3 ? html`<span class=${"hchip go" + (st < this.now ? " late" : "")}>${st < this.now ? "Too late to finish before dark" : "Leave by " + hmA(new Date(st))}</span>` : nothing}</span>`)(Math.floor((set - hours(h) * 3600e3 - 15 * 60e3 - (h.drive || 0) * 60e3) / 900e3) * 900e3) : nothing}
 ${big && h.why && !h.done ? html`<span class="hwhy">${h.why}</span>` : nothing}</span></button>
 <button type="button" class="hdid" aria-label=${h.done ? "Change stars for " + h.name : "We did " + h.name} @click=${() => { this.rateHike = h.uid; this.requestUpdate(); }}>${h.done ? html`<span class="hbig">${h.stars || "✓"}</span><span>${h.stars ? "stars" : "done"}</span>` : html`<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5 L6.5 12 L13 4.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg><span>Did it</span>`}</button></div>`;
     })}</div>${this.hikeRater(hs)}</div>`;

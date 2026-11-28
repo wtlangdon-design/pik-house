@@ -25,10 +25,48 @@ export function bottleArt(w: Pick<Wine, "kind" | "name" | "vintage">, h: number)
 }
 
 /** One lit niche in the wine wall: the bottle photo (or drawing), its count and name. */
+/* Bottle photos come with very different margins. Measure where the bottle actually is in each photo (once, cached
+   on this screen) and crop to it, so every bottle stands the same height on the shelf. */
+const BOX_KEY = "pik_bottle_boxes_v1";
+let boxes: Record<string, number[]> = {};
+try { boxes = JSON.parse(localStorage.getItem(BOX_KEY) || "{}") as Record<string, number[]>; } catch { /* no storage */ }
+const measuring = new Set<string>();
+const boxWatchers = new Set<() => void>();
+export function onBottleBox(cb: () => void): () => void { boxWatchers.add(cb); return () => boxWatchers.delete(cb); }
+function measureBottle(u: string): void {
+  if (measuring.has(u)) return;
+  measuring.add(u);
+  const im = new Image();
+  im.crossOrigin = "anonymous";
+  const done = (b: number[]) => { boxes[u] = b; try { localStorage.setItem(BOX_KEY, JSON.stringify(boxes)); } catch { /* full */ } boxWatchers.forEach((f) => f()); };
+  im.onload = () => {
+    try {
+      const W = 160, H = Math.max(1, Math.round((W * im.naturalHeight) / im.naturalWidth));
+      const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+      const x = cv.getContext("2d")!; x.drawImage(im, 0, 0, W, H);
+      const d = x.getImageData(0, 0, W, H).data;
+      let l = W, t = H, r = -1, b = -1;
+      for (let y = 0; y < H; y++) for (let xx = 0; xx < W; xx++) {
+        const i = (y * W + xx) * 4;
+        if (d[i + 3] > 40 && Math.min(d[i], d[i + 1], d[i + 2]) < 232) { if (xx < l) l = xx; if (xx > r) r = xx; if (y < t) t = y; if (y > b) b = y; }
+      }
+      done(r > l && b > t ? [l / W, t / H, (r - l + 1) / W, (b - t + 1) / H] : []);
+    } catch { done([]); }
+  };
+  im.onerror = () => done([]);
+  im.src = u;
+}
+function bottleCrop(u: string): string {
+  const b = boxes[u];
+  if (!b) { measureBottle(u); return ""; }
+  if (b.length !== 4) return "";
+  const pc = (v: number) => (Math.max(0, v) * 100).toFixed(2) + "%";
+  return "object-view-box: inset(" + pc(b[1]) + " " + pc(1 - b[0] - b[2]) + " " + pc(1 - b[1] - b[3]) + " " + pc(b[0]) + ")";
+}
 export function niche(w: Wine, h: number, onTap?: () => void, hot = false): TemplateResult {
   return html`<button type="button" class=${"niche" + (hot ? " hot" : "")} style=${`height: ${h}px`} @click=${(e: Event) => { e.stopPropagation(); onTap && onTap(); }} aria-label=${w.name}>
 <span class="nlight"></span>
-${w.image ? html`<img src=${w.image} alt="" referrerpolicy="no-referrer" loading="lazy" @error=${(e: Event) => { const i = e.target as HTMLElement; i.style.display = "none"; const a = i.nextElementSibling as HTMLElement | null; if (a) a.style.display = "flex"; }}><span class="nart" style="display: none">${bottleArt(w, h - 30)}</span>` : html`<span class="nart">${bottleArt(w, h - 30)}</span>`}
+${w.image ? html`<img src=${w.image} alt="" referrerpolicy="no-referrer" loading="lazy" style=${bottleCrop(w.image)} @error=${(e: Event) => { const i = e.target as HTMLElement; i.style.display = "none"; const a = i.nextElementSibling as HTMLElement | null; if (a) a.style.display = "flex"; }}><span class="nart" style="display: none">${bottleArt(w, h - 30)}</span>` : html`<span class="nart">${bottleArt(w, h - 30)}</span>`}
 ${w.count > 1 ? html`<span class="ncount">×${w.count}</span>` : nothing}
 </button>`;
 }
