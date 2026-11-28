@@ -1591,6 +1591,9 @@ ${first ? html`<div style="color: #F0B25E">• Tomorrow ${/T/.test(first.start) 
     const small = shown.filter((c) => SMALL.includes(c.id)).slice(0, 2);
     let main = shown.filter((c) => c.id !== "inside" && !SMALL.includes(c.id));
     main = main.slice(0, main.length >= 6 && !BIG.includes(main[0].id) ? 6 : 5);
+    // the big tall spot suits a picture-like tile (hikes, a trip, the smoker…), not a list
+    const bi = main.findIndex((c) => BIG.includes(c.id));
+    if (main.length <= 5 && bi > 0) main.unshift(main.splice(bi, 1)[0]);
     const AREAS: Record<number, string[]> = {
       1: ["1 / 1 / 7 / 5"],
       2: ["1 / 1 / 7 / 3", "1 / 3 / 7 / 5"],
