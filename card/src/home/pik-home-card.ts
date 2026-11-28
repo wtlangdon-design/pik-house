@@ -1719,6 +1719,9 @@ ${first ? html`<div style="color: #F0B25E">• Tomorrow ${/T/.test(first.start) 
     let main = shown.filter((c) => c.id !== "inside" && !SMALL.includes(c.id));
     main = main.slice(0, main.length >= 6 && !BIG.includes(main[0].id) ? 6 : 5);
     // the big tall spot suits a picture-like tile (hikes, a trip, the smoker…), not a list
+    // energy is how the house is doing right now: it sits at the bottom of the grid, under the plans and picks
+    const ei = main.findIndex((c) => c.id === "energy");
+    if (ei >= 0 && ei < main.length - 1) main.push(main.splice(ei, 1)[0]);
     const bi = main.findIndex((c) => BIG.includes(c.id));
     if (main.length <= 5 && bi > 0) main.unshift(main.splice(bi, 1)[0]);
     const AREAS: Record<number, string[]> = {
@@ -1931,10 +1934,13 @@ ${pic ? html`<img class="bimg" src=${pic} alt="Live view" @click=${() => this.mo
 
   /** Light groups with one tap each: off if anything's on, otherwise on. */
   private lightsTile(): TemplateResult {
+    const col = this.tsize === "S";
     const gs = (this.C.lights || []).map((g) => ({ name: g.name, on: g.entities.filter((id) => this.S(id)?.state === "on").length }));
+    // in the narrow right-hand column: one room per row, the ones with lights on first
+    if (col) gs.sort((a, b) => Number(b.on > 0) - Number(a.on > 0));
     const open = (room: string) => { this.log("inside", "open"); this.lightsRoom = room; this.sheet = "lights"; this.requestUpdate(); };
-    return html`<div class="tile lightsT">
-<button type="button" class="lhead" @click=${() => open("")}><span class="eb">Lights · ${gs.reduce((a, g) => a + g.on, 0)} on</span><span class="lall">All lights ›</span></button>
+    return html`<div class=${"tile lightsT" + (col ? " col" : "")}>
+<button type="button" class="lhead" @click=${() => open("")}><span class="eb">Lights · ${gs.reduce((a, g) => a + g.on, 0)} on</span><span class="lall">${col ? "All ›" : "All lights ›"}</span></button>
 <div class="lgrid">${gs.map((g) => html`<button type="button" class=${"lg" + (g.on ? " on" : "")} @click=${() => open(g.name)}><b>${g.name}</b><span>${g.on ? g.on + " on" : "off"}</span></button>`)}</div></div>`;
   }
 

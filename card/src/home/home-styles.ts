@@ -562,6 +562,7 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 .lall{font-size:12.5px;color:#F0C988;font-weight:600}
 .lightsT .lg{border-color:rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#F5ECE4}.lightsT .lg span{color:#CFC2B2}
 .lightsT .lg.on{background:rgba(240,178,94,.22);border-color:#F0B25E;box-shadow:0 0 12px rgba(240,178,94,.25)}
+.lightsT.col .lgrid{grid-template-columns:1fr;overflow:hidden;align-content:start;gap:5px}.lightsT.col .lg{min-height:29px;padding:3px 10px}.lightsT.col .lhead{min-height:24px}
 .lsheet{gap:10px}
 .lsheet .shtop{gap:10px}
 .lrooms{overflow-y:auto;min-height:0;flex:1;display:flex;flex-direction:column;gap:18px;padding-bottom:20px}
@@ -724,7 +725,7 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 @container (min-height: 330px){
 .ehero .enow{flex-direction:column;align-items:flex-start;gap:4px}.ehero{align-items:flex-start}.enow b{font-size:46px}.enow span{font-size:13px}
 .mflow,.esun{display:none}.echart.mini{flex:none;height:26%;margin-top:auto}.estats{display:grid}.tile.etile.mini{padding-bottom:6px}.enow span{font-size:13px}
-.mrow2{flex-direction:column;align-items:center;text-align:center;gap:18px;margin-top:14px}.mrow2 .mtxt{align-items:center;width:100%}.mart2{width:min(70%,180px);height:auto;aspect-ratio:1;margin-right:24%}.mart2 .mrec{width:94%;height:94%}.mrow2>.mrec{width:min(78%,180px);height:auto;aspect-ratio:1}.mtype{padding:16px;gap:6px}.mtype b{font-size:24px}.mtype i{font-size:10px}.mcov{border-radius:12px}.mtile.idle .midle{align-items:center}.mtile.idle .mpicks{justify-content:center}.mtile.idle .magain{align-self:center}
+.mrow2{flex-direction:column;align-items:flex-start;text-align:left;gap:16px;margin-top:12px}.mrow2 .mtxt{align-items:flex-start;width:100%}.mart2{width:min(70%,180px);height:auto;aspect-ratio:1;margin-right:24%}.mart2 .mrec{width:94%;height:94%}.mrow2>.mrec{width:min(78%,180px);height:auto;aspect-ratio:1}.mtype{padding:16px;gap:6px}.mtype b{font-size:24px}.mtype i{font-size:10px}.mcov{border-radius:12px}.mtile.idle .midle{align-items:flex-start}.mtile.idle .mpicks{justify-content:flex-start}.mtile.idle .magain{align-self:flex-start}
 .mtile.idle .mtitle{font-size:30px}.mtile.idle .msub{font-size:14px}.mpicks{height:30px}
 }
 @container (min-height: 420px){
