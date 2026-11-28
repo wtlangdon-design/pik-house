@@ -41,6 +41,7 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 .slot{position:relative;display:flex;min-height:0;min-width:0;border-radius:24px}
 .slot>.tile{flex:1;min-height:0}
 .tstack .slot{flex:1}.tstack .slot.sC{flex:none}
+.tstack .slot.sS:has(.wtile){flex:.85}.tstack .slot.sS:has(.lightsT){flex:.95}.tstack .slot.sS:has(.mtile){flex:1.45}
 .tstack .slot.sS{overflow:hidden;border-radius:24px}
 .slot>.zw{zoom:.8;width:100%;height:100%;flex:none;display:flex}.zw>.tile{flex:1;min-height:0;min-width:0}
 .slot.lift{z-index:16;transform:scale(1.02);box-shadow:0 0 0 4px #F6D49A,0 24px 60px rgba(0,0,0,.35);transition:transform .3s}
@@ -411,6 +412,7 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 
 /* ---------- Energy (live chart) & plants (no photos) ---------- */
 .tile.etile{position:relative;background:radial-gradient(120% 90% at 80% 0%,#22324A 0%,#121B2B 55%,#0C1320 100%);color:#F3EDE3;border:0;padding:13px 15px 0;gap:4px}
+.estats.wide{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:8px 0 2px}.estats.wide span{padding:7px 8px;font-size:10.5px}.estats.wide b{font-size:19px}
 .etop{display:flex;justify-content:space-between;gap:8px}
 .etile .eb{color:#9FB0C4}
 .enum{font-family:var(--serif);font-size:30px;line-height:1.02;color:#fff;white-space:nowrap}.enum small{font-family:var(--sans);font-size:12px;color:#C9D3DE}
@@ -561,6 +563,7 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 .lall{font-size:12.5px;color:#F0C988;font-weight:600}
 .lightsT .lg{border-color:rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#F5ECE4}.lightsT .lg span{color:#CFC2B2}
 .lightsT .lg.on{background:rgba(240,178,94,.22);border-color:#F0B25E;box-shadow:0 0 12px rgba(240,178,94,.25)}
+.lightsT.col .lgrid{display:flex;flex-flow:column wrap;overflow:hidden;gap:5px 24px;flex:1;min-height:0;align-content:flex-start}.lightsT.col .lg{width:100%;flex:none}.lightsT.col .lg{min-height:29px;padding:3px 10px}.lightsT.col .lhead{min-height:24px}
 .lsheet{gap:10px}
 .lsheet .shtop{gap:10px}
 .lrooms{overflow-y:auto;min-height:0;flex:1;display:flex;flex-direction:column;gap:18px;padding-bottom:20px}
@@ -720,10 +723,14 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 .minirack .wcell:nth-child(n+5){display:none}
 @container (max-aspect-ratio: 5/4){.minirack{grid-template-rows:1fr 1fr;row-gap:10px}.minirack .wcell:nth-child(n+5){display:flex}}
 @container (max-width: 270px){.ehero .enow{flex-direction:column;align-items:flex-start;gap:3px}.ehero{align-items:flex-start}}
+@container (min-height: 220px) and (max-height: 329.98px){
+.mtile.idle .mrow2{align-items:flex-start;margin-top:10px}.mtile.idle .mart2{width:min(46%,120px);height:auto;aspect-ratio:1;margin-right:14%}.mtile.idle .mart2 .mrec{width:94%;height:94%}.mtile.idle .mrow2>.mrec{width:min(46%,120px);height:auto;aspect-ratio:1}
+.mtile.idle .mrow2{flex-direction:column;gap:10px}.mtile.idle .mrow2 .mtxt{width:100%}.mtile.idle .mtitle{font-size:22px}.mtile.idle .midle{margin-top:auto}
+}
 @container (min-height: 330px){
 .ehero .enow{flex-direction:column;align-items:flex-start;gap:4px}.ehero{align-items:flex-start}.enow b{font-size:46px}.enow span{font-size:13px}
 .mflow,.esun{display:none}.echart.mini{flex:none;height:26%;margin-top:auto}.estats{display:grid}.tile.etile.mini{padding-bottom:6px}.enow span{font-size:13px}
-.mrow2{flex-direction:column;align-items:center;text-align:center;gap:18px;margin-top:14px}.mrow2 .mtxt{align-items:center;width:100%}.mart2{width:min(70%,180px);height:auto;aspect-ratio:1;margin-right:24%}.mart2 .mrec{width:94%;height:94%}.mrow2>.mrec{width:min(78%,180px);height:auto;aspect-ratio:1}.mtype{padding:16px;gap:6px}.mtype b{font-size:24px}.mtype i{font-size:10px}.mcov{border-radius:12px}.mtile.idle .midle{align-items:center}.mtile.idle .mpicks{justify-content:center}.mtile.idle .magain{align-self:center}
+.mrow2{flex-direction:column;align-items:flex-start;text-align:left;gap:16px;margin-top:12px}.mrow2 .mtxt{align-items:flex-start;width:100%}.mart2{width:min(70%,180px);height:auto;aspect-ratio:1;margin-right:24%}.mart2 .mrec{width:94%;height:94%}.mrow2>.mrec{width:min(78%,180px);height:auto;aspect-ratio:1}.mtype{padding:16px;gap:6px}.mtype b{font-size:24px}.mtype i{font-size:10px}.mcov{border-radius:12px}.mtile.idle .midle{align-items:flex-start}.mtile.idle .mpicks{justify-content:flex-start}.mtile.idle .magain{align-self:flex-start}
 .mtile.idle .mtitle{font-size:30px}.mtile.idle .msub{font-size:14px}.mpicks{height:30px}
 }
 @container (min-height: 420px){
