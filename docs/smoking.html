@@ -2153,8 +2153,7 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 .htile.big:has(.hmapw) .hwhy,.htile.big:has(.hmapw) .hsun{display:none}
 .htile.big .hmapw{min-height:150px}
 .htile:has(.hmapw) .hsun{display:none}
-.ph-card .htile .hmapw{margin:10px 0 8px;min-height:64px;flex:1 1 0}
-.ph-card .htile .hrows{flex:none}
+
 .hsmaps{display:grid;grid-template-columns:1fr;grid-template-rows:minmax(0,1fr);gap:22px;margin-top:6px;flex:1;min-height:180px}
 .hsml{position:absolute;left:14px;top:12px;font-size:12px;letter-spacing:1.2px;text-transform:uppercase;font-weight:700;color:#2B1A12;background:rgba(255,248,238,.85);padding:4px 10px;border-radius:99px}
 .hsmap{position:relative;min-height:0;border-radius:26px;overflow:hidden;box-shadow:0 14px 34px rgba(60,25,10,.28),inset 0 0 0 1px rgba(255,255,255,.3)}
@@ -2456,10 +2455,10 @@ ${s?c`<div class="dprep">For tomorrow: ${s}</div>`:m}
 <div class="hhead"><div style="min-width: 0"><span class="eb">${i}</span></div>${t[0]&&t[0].forecast&&!s?c`<span class="hfc">${t[0].forecast}</span>`:m}</div>
 ${s?c`<div class="hhero"><div class="hh1">${t.length>1?e?"Two hikes for today":"Two hikes this weekend":e?"A hike for today":"A hike this weekend"}</div>
 <div class="hh2">${[t[0]&&t[0].forecast,d].filter(Boolean).map((u,g)=>c`${g?c`<i aria-hidden="true">·</i>`:m}<span>${u}</span>`)}</div></div>`:m}
-${s||this.narrow?((u,g)=>u.length?c`<div class="hmapw" data-mapbox="tile">${g?Mi(u,g[0],g[1],{pad:30,bleed:0,homeEdge:this.homeEdge(t),flat:!0}):m}</div>`:m)(this.mapTrails(t),this._mapBox.tile):m}
+${s?((u,g)=>u.length?c`<div class="hmapw" data-mapbox="tile">${g?Mi(u,g[0],g[1],{pad:30,bleed:0,homeEdge:this.homeEdge(t),flat:!0}):m}</div>`:m)(this.mapTrails(t),this._mapBox.tile):m}
 <div class="hrows">${t.map(u=>{let g=this.hikeGrade(u);return c`<div class=${"hrow "+(u.kind==="moderate"?"mod":"easy")+(u.done?" done":"")}><button type="button" class="hopen" @click=${()=>this.openHike(u)} aria-label=${u.name+", open in AllTrails"}>
-${s||this.narrow?m:this.hikeHill(u)}
-<span class="hmain"><span class="hkind">${s||this.narrow?c`<i class=${"hpin "+(u.kind==="moderate"?"mod":"easy")}>${t.indexOf(u)+1}</i>`:m}${u.done?c`Hiked${u.stars?c` · <em class="hst5">${"\u2605".repeat(u.stars)}<i>${"\u2605".repeat(5-u.stars)}</i></em>`:m}`:c`${u.kind==="moderate"?"Moderate":"Easier"}${g.word?c` · <em>${g.word}</em>`:m}`}</span>
+${s?m:this.hikeHill(u)}
+<span class="hmain"><span class="hkind">${s?c`<i class=${"hpin "+(u.kind==="moderate"?"mod":"easy")}>${t.indexOf(u)+1}</i>`:m}${u.done?c`Hiked${u.stars?c` · <em class="hst5">${"\u2605".repeat(u.stars)}<i>${"\u2605".repeat(5-u.stars)}</i></em>`:m}`:c`${u.kind==="moderate"?"Moderate":"Easier"}${g.word?c` · <em>${g.word}</em>`:m}`}</span>
 <b>${u.name.replace(/\s+Trail$/i,"")}</b>
 <span class="hst">${u.miles?h("mi",u.miles+" mi"):m}${u.gain&&(s||!u.drive)?h("up",u.gain.toLocaleString()+" ft"):m}${s&&n(u)?h("time","\u2248 "+r(n(u))):m}${u.drive&&!s?h("car",u.drive+" min"):m}</span>
 ${s&&!u.done&&(u.drive||e&&isFinite(o)&&n(u))?(b=>c`<span class="hlog">${u.drive?c`<span class="hchip">${h("car",u.drive+" min drive"+(u.driveMi?" \xB7 "+Math.round(u.driveMi)+" mi":""))}</span>`:m}${e&&isFinite(o)&&n(u)&&o-this.now<14*36e5?c`<span class=${"hchip go"+(b<this.now?" late":"")}>${b<this.now?"Too late to finish before dark":b-this.now<15*6e4?"Leave now to finish by dark":"Leave by "+N(new Date(Math.floor(b/9e5)*9e5))}</span>`:m}</span>`)(o-n(u)*36e5-15*6e4-(u.drive||0)*6e4):m}
