@@ -420,6 +420,14 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 .esub{font-size:12.5px;color:#C9D3DE;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .egauge{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;color:#A8E6A0;font-weight:600;flex:none}
 .echart{flex:1;min-height:0;margin:0 -15px;position:relative}
+.echw{position:relative;display:block;width:100%;height:100%}
+/* the "now" dot sits over the chart as a real circle, so stretching the chart can't squash it */
+.edot{position:absolute;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:#FFF3CF;box-shadow:0 0 0 2px #FFB25A;pointer-events:none}
+.edot::before{content:"";position:absolute;left:50%;top:50%;width:24px;height:24px;margin:-12px 0 0 -12px;border-radius:50%;background:#FFD27A;animation:edot 2.4s ease-in-out infinite}
+.edot.big{width:11px;height:11px;margin:-5.5px 0 0 -5.5px}.edot.big::before{width:36px;height:36px;margin:-18px 0 0 -18px}
+@keyframes edot{0%,100%{transform:scale(.4);opacity:.55}50%{transform:scale(1);opacity:0}}
+@media (prefers-reduced-motion: reduce){.edot::before{animation:none;opacity:.25}}
+.mtile.idle .magain{min-height:0}
 .ebig{display:flex;flex-direction:column;gap:16px;height:100%;min-height:0;color:#F3EDE3}
 .ebhead{display:flex;align-items:flex-start;gap:16px}
 .ebchart{flex:1;min-height:180px;position:relative;background:linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,0));border:1px solid rgba(255,255,255,.07);border-radius:22px;padding:14px 8px 4px}
@@ -746,5 +754,6 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 .mtile.idle .midle{margin-top:12px;align-items:flex-start}
 .mtile.idle .mtitle{font-size:24px}
 .mtile.idle .mpicks{display:none}
+.mtile.idle .midle{align-items:stretch}.mtile.idle .magain{align-self:stretch;justify-content:center;position:relative;padding:4px 18px}.mtile.idle .magain .mplay{position:absolute;left:4px;top:50%;transform:translateY(-50%)}.mtile.idle .magain{min-height:42px}
 }
 `;

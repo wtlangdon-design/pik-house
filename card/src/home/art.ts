@@ -125,7 +125,7 @@ export function energyChart(h: DayHist | null, now: number, w: number, ht: numbe
   const nx = X(end), ny = sp.length ? sp[sp.length - 1][1] : ht - padB;
   const showNow = now >= a && now <= b;
   const ticks = [6, 9, 12, 15, 18, 21];
-  return html`<svg viewBox=${`0 0 ${w} ${ht}`} width="100%" height="100%" preserveAspectRatio="none" aria-hidden="true" style="display: block; overflow: visible">${svg`
+  return html`<span class="echw"><svg viewBox=${`0 0 ${w} ${ht}`} width="100%" height="100%" preserveAspectRatio="none" aria-hidden="true" style="display: block; overflow: visible">${svg`
 <defs>
 <linearGradient id=${id + "a"} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFC861" stop-opacity=".85"></stop><stop offset=".55" stop-color="#F59A3C" stop-opacity=".35"></stop><stop offset="1" stop-color="#F59A3C" stop-opacity="0"></stop></linearGradient>
 <linearGradient id=${id + "s"} x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFB25A"></stop><stop offset=".5" stop-color="#FFE08A"></stop><stop offset="1" stop-color="#FFB25A"></stop></linearGradient>
@@ -143,10 +143,8 @@ ${opts.big && pp.length ? svg`
 ${[0, 50, 100].map((v) => svg`<text x=${w - padR + 6} y=${YP(v) + 4} font-family="Instrument Sans, sans-serif" font-size="11" fill="#8EDB9A" fill-opacity=".8">${v}%</text>`)}
 ${[0, peak / 1.15 / 2, peak / 1.15].map((v) => svg`<text x=${padL - 6} y=${Y(v) + 4} text-anchor="end" font-family="Instrument Sans, sans-serif" font-size="11" fill="#9FB0C4">${v.toFixed(v < 10 ? 1 : 0)}</text>`)}
 <text x=${padL - 6} y=${padT - 4} text-anchor="end" font-family="Instrument Sans, sans-serif" font-size="10" fill="#9FB0C4">kW</text>` : nothing}
-${showNow ? svg`<line x1=${nx} x2=${nx} y1=${padT} y2=${ht - padB} stroke="#fff" stroke-opacity=".35" stroke-dasharray="2 3"></line>
-<circle cx=${nx} cy=${ny} r=${opts.big ? 14 : 9} fill="#FFD27A" opacity=".35"><animate attributeName="r" values=${opts.big ? "8;18;8" : "5;12;5"} dur="2.4s" repeatCount="indefinite"></animate><animate attributeName="opacity" values=".55;0;.55" dur="2.4s" repeatCount="indefinite"></animate></circle>
-<circle cx=${nx} cy=${ny} r=${opts.big ? 5.5 : 4} fill="#FFF3CF" stroke="#FFB25A" stroke-width="2"></circle>` : nothing}
-`}</svg>`;
+${showNow ? svg`<line x1=${nx} x2=${nx} y1=${padT} y2=${ht - padB} stroke="#fff" stroke-opacity=".35" stroke-dasharray="2 3"></line>` : nothing}
+`}</svg>${showNow ? html`<span class=${"edot" + (opts.big ? " big" : "")} style=${`left: ${((nx / w) * 100).toFixed(2)}%; top: ${((ny / ht) * 100).toFixed(2)}%`} aria-hidden="true"></span>` : nothing}</span>`;
 }
 
 /** A vertical battery gauge with a slow shimmer while it charges. */
