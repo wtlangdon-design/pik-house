@@ -12,6 +12,7 @@
 import { LitElement, html, nothing, svg, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { homeStyles } from "./home-styles";
+import { onTrailGeo, trailGeo, trailMap, type LL, type MapTrail } from "./trailmap";
 import { batteryGauge, energyChart, groupRing, niche, onBottleBox, plantIcon, type DayHist, type Pt, type Wine } from "./art";
 import { pikStyles } from "../styles";
 import { pikArt } from "../pik-art";
@@ -183,9 +184,17 @@ export class PikHomeCard extends LitElement {
   private S(id?: string): HState | undefined { return id && this.H ? this.H.states[id] : undefined; }
 
   private _unBox?: () => void;
+  private _unTrail?: () => void;
+  private homeLL(): LL | null { const z = this.S("zone.home"); const a = z && (z.attributes as Record<string, unknown>); return a && isFinite(Number(a.latitude)) ? [Number(a.latitude), Number(a.longitude)] : null; }
+  /** The weekend's trails that have a path on the map, colored like their cards. */
+  private mapTrails(hs: Hike[]): MapTrail[] {
+    const home = this.homeLL();
+    return hs.map((h, i) => { const g = trailGeo(h.name, home); return g ? { geo: g, color: h.kind === "moderate" ? "#E2703A" : "#3F8F58", label: String(i + 1) } : null; }).filter((x): x is MapTrail => !!x);
+  }
   connectedCallback(): void {
     super.connectedCallback();
     this._unBox = onBottleBox(() => this.requestUpdate());
+    this._unTrail = onTrailGeo(() => this.requestUpdate());
     loadFonts();
     this.measure();
     window.addEventListener("resize", this.onResize);
@@ -196,6 +205,7 @@ export class PikHomeCard extends LitElement {
   }
   disconnectedCallback(): void {
     if (this._unBox) this._unBox();
+    if (this._unTrail) this._unTrail();
     super.disconnectedCallback();
     window.removeEventListener("resize", this.onResize);
     if (this._ro) { this._ro.disconnect(); this._ro = undefined; }
@@ -1464,11 +1474,12 @@ ${prep ? html`<div class="dprep">For tomorrow: ${prep}</div>` : nothing}
 <div class="hhead"><div style="min-width: 0"><span class="eb">${wkend}</span></div>${hs[0] && hs[0].forecast && !big ? html`<span class="hfc">${hs[0].forecast}</span>` : nothing}</div>
 ${big ? html`<div class="hhero"><div class="hh1">${hs.length > 1 ? (today ? "Two hikes for today" : "Two hikes this weekend") : today ? "A hike for today" : "A hike this weekend"}</div>
 <div class="hh2">${[hs[0] && hs[0].forecast, sunset].filter(Boolean).map((x, i) => html`${i ? html`<i aria-hidden="true">·</i>` : nothing}<span>${x}</span>`)}</div></div>` : nothing}
+${big ? ((mt) => (mt.length ? html`<div class="hmapw">${trailMap(mt, 300, 110, { pad: 18 })}</div>` : nothing))(this.mapTrails(hs)) : nothing}
 <div class="hrows">${hs.map((h) => {
       const g = this.hikeGrade(h);
       return html`<div class=${"hrow " + (h.kind === "moderate" ? "mod" : "easy") + (h.done ? " done" : "")}><button type="button" class="hopen" @click=${() => this.openHike(h)} aria-label=${h.name + ", open in AllTrails"}>
 ${big ? nothing : this.hikeHill(h)}
-<span class="hmain"><span class="hkind">${h.done ? html`Hiked${h.stars ? html` · <em class="hst5">${"★".repeat(h.stars)}<i>${"★".repeat(5 - h.stars)}</i></em>` : nothing}` : html`${h.kind === "moderate" ? "Moderate" : "Easier"}${g.word ? html` · <em>${g.word}</em>` : nothing}`}</span>
+<span class="hmain"><span class="hkind">${big ? html`<i class=${"hpin " + (h.kind === "moderate" ? "mod" : "easy")}>${hs.indexOf(h) + 1}</i>` : nothing}${h.done ? html`Hiked${h.stars ? html` · <em class="hst5">${"★".repeat(h.stars)}<i>${"★".repeat(5 - h.stars)}</i></em>` : nothing}` : html`${h.kind === "moderate" ? "Moderate" : "Easier"}${g.word ? html` · <em>${g.word}</em>` : nothing}`}</span>
 <b>${h.name.replace(/\s+Trail$/i, "")}</b>
 <span class="hst">${h.miles ? stat("mi", h.miles + " mi") : nothing}${h.gain && (big || !h.drive) ? stat("up", h.gain.toLocaleString() + " ft") : nothing}${big && hours(h) ? stat("time", "≈ " + dur(hours(h))) : nothing}${h.drive && !big ? stat("car", h.drive + " min") : nothing}</span>
 ${big && !h.done && (h.drive || (today && isFinite(set) && hours(h))) ? ((st: number) => html`<span class="hlog">${h.drive ? html`<span class="hchip">${stat("car", h.drive + " min drive" + (h.driveMi ? " · " + Math.round(h.driveMi) + " mi" : ""))}</span>` : nothing}${today && isFinite(set) && hours(h) && set - this.now < 14 * 3600e3 ? html`<span class=${"hchip go" + (st < this.now ? " late" : "")}>${st < this.now ? "Too late to finish before dark" : "Leave by " + hmA(new Date(st))}</span>` : nothing}</span>`)(Math.floor((set - hours(h) * 3600e3 - 15 * 60e3 - (h.drive || 0) * 60e3) / 900e3) * 900e3) : nothing}
@@ -1507,7 +1518,7 @@ ${big && h.why && !h.done ? html`<span class="hwhy">${h.why}</span>` : nothing}<
 <div class="kicker" style="color: #8A4320">This weekend · AllTrails${fc ? " · " + fc : ""}</div>
 <div class="h1" style="font-size: 54px; color: #2B1A12">${hs.length > 1 ? "Two hikes to try" : "A hike to try"}</div>
 <div class="hcards">${hs.map((h) => html`<button type="button" class="hcard" @click=${(ev: Event) => { ev.stopPropagation(); this.openHike(h); }}>
-<span class="hkind">${h.kind === "moderate" ? "Moderate" : "Easier"}</span><div class="hname">${h.name}</div><div class="hst">${this.hikeStats(h)}</div>${h.why ? html`<div class="hwhy">${h.why}</div>` : nothing}<span class="hgo">Open in AllTrails ›</span></button>`)}</div></div>`;
+<span class="hkind"><i class=${"hpin " + (h.kind === "moderate" ? "mod" : "easy")}>${hs.indexOf(h) + 1}</i>${h.kind === "moderate" ? "Moderate" : "Easier"}</span><div class="hname">${h.name}</div><div class="hst">${this.hikeStats(h)}</div>${h.why ? html`<div class="hwhy">${h.why}</div>` : nothing}<span class="hgo">Open in AllTrails ›</span></button>`)}</div>${((mt) => (mt.length ? html`<div class="hsmap">${trailMap(mt, 1000, 230, { home: this.homeLL(), pad: 30 })}</div>` : nothing))(this.mapTrails(hs))}</div>`;
   }
 
   private energyStory(): TemplateResult {

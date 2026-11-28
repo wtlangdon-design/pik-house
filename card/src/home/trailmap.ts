@@ -1,0 +1,126 @@
+// Trail maps for the hikes tile and story: each trail's path from OpenStreetMap (Overpass), drawn over
+// OpenTopoMap terrain tiles, with a pin at the trailhead and, on the regional view, the house.
+// Paths are looked up once per screen and kept for a month (Overpass is slow and shared).
+import { html, nothing, svg, type TemplateResult } from "lit";
+
+export type LL = [number, number]; // [lat, lng]
+export interface TrailGeo { lines: LL[][]; head: LL }
+
+const KEY = "pik_trail_geo_v1";
+type Cache = Record<string, { at: number; geo: TrailGeo | null }>;
+let cache: Cache = {};
+try { cache = JSON.parse(localStorage.getItem(KEY) || "{}") as Cache; } catch { /* no storage */ }
+const pending = new Set<string>();
+const watchers = new Set<() => void>();
+export function onTrailGeo(cb: () => void): () => void { watchers.add(cb); return () => watchers.delete(cb); }
+
+const R = 6371000;
+function dist(a: LL, b: LL): number {
+  const dLat = ((b[0] - a[0]) * Math.PI) / 180, dLng = ((b[1] - a[1]) * Math.PI) / 180;
+  const x = Math.sin(dLat / 2) ** 2 + Math.cos((a[0] * Math.PI) / 180) * Math.cos((b[0] * Math.PI) / 180) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(x));
+}
+const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\"]/g, "\\$&");
+
+/** The parts of a trail's name to look for: "Tom Cooke and Steamboat Ditch Loop" → Tom Cooke, Steamboat Ditch. */
+function parts(name: string): string[] {
+  return name.replace(/\b(trail|loop|path|hike|trailhead|out and back)\b/gi, " ").split(/\s+(?:and|&|to|via)\s+/i).map((p) => p.replace(/\s+/g, " ").trim()).filter((p) => p.length > 2);
+}
+
+/** What's known about a trail now (null = looked and found nothing, undefined = still looking). */
+export function trailGeo(name: string, home: LL | null): TrailGeo | null | undefined {
+  const c = cache[name];
+  const fresh = c && Date.now() - c.at < (c.geo ? 30 : 1) * 864e5;
+  if (fresh) return c.geo;
+  if (home) void look(name, home);
+  return c ? c.geo : undefined;
+}
+
+async function look(name: string, home: LL): Promise<void> {
+  if (pending.has(name)) return;
+  pending.add(name);
+  const save = (geo: TrailGeo | null) => { cache[name] = { at: Date.now(), geo }; try { localStorage.setItem(KEY, JSON.stringify(cache)); } catch { /* full */ } watchers.forEach((f) => f()); };
+  try {
+    const ps = parts(name);
+    if (!ps.length) { save(null); return; }
+    const d = 0.6, bb = [home[0] - d, home[1] - d, home[0] + d, home[1] + d].map((x) => x.toFixed(4)).join(",");
+    const q = `[out:json][timeout:40];way["highway"~"path|footway|track|bridleway|cycleway"]["name"~"^(${ps.map(esc).join("|")})",i](${bb});out geom;`;
+    let r: Response | null = null;
+    for (let i = 0; i < 3; i++) {
+      r = await fetch("https://overpass-api.de/api/interpreter", { method: "POST", body: "data=" + encodeURIComponent(q) });
+      if (r.status !== 429 && r.status !== 504) break;
+      await new Promise((res) => setTimeout(res, 4000 * (i + 1)));
+    }
+    if (!r || !r.ok) { pending.delete(name); return; }
+    const j = await r.json() as { elements?: Array<{ tags?: { name?: string }; geometry?: Array<{ lat: number; lon: number }> }> };
+    const ways = (j.elements || []).filter((e) => e.geometry && e.geometry.length > 1).map((e) => ({ n: (e.tags && e.tags.name) || "", pts: e.geometry!.map((g) => [g.lat, g.lon] as LL) }));
+    const isPart = (w: { n: string }, p: string) => w.n.toLowerCase().startsWith(p.toLowerCase());
+    let anchors = ways.filter((w) => isPart(w, ps[0]));
+    if (!anchors.length) { save(null); return; }
+    // the stretch of that name nearest the house, and its pieces within 3 km of it
+    const near = anchors.slice().sort((a, b) => dist(a.pts[0], home) - dist(b.pts[0], home))[0];
+    anchors = anchors.filter((w) => w.pts.some((p) => dist(p, near.pts[0]) < 3000));
+    const all = anchors.flatMap((w) => w.pts);
+    const mid: LL = [all.reduce((s, p) => s + p[0], 0) / all.length, all.reduce((s, p) => s + p[1], 0) / all.length];
+    const lines: LL[][] = anchors.map((w) => w.pts);
+    // the other named parts of a loop: only the bits close to the anchor (a ditch trail can run for miles)
+    ps.slice(1).forEach((p) => ways.filter((w) => isPart(w, p)).forEach((w) => {
+      let run: LL[] = [];
+      w.pts.forEach((pt) => { if (dist(pt, mid) < 2500) run.push(pt); else { if (run.length > 1) lines.push(run); run = []; } });
+      if (run.length > 1) lines.push(run);
+    }));
+    // trailhead: the end of the anchor nearest the house
+    const ends = anchors.flatMap((w) => [w.pts[0], w.pts[w.pts.length - 1]]);
+    const head = ends.sort((a, b) => dist(a, home) - dist(b, home))[0];
+    // keep it light: drop points closer than ~15 m to the last kept one
+    const thin = lines.map((l) => l.filter((p, i) => i === 0 || i === l.length - 1 || dist(p, l[i - 1]) > 15)).filter((l) => l.length > 1);
+    save({ lines: thin, head });
+  } catch { pending.delete(name); }
+}
+
+// ---- drawing: web-mercator tiles under an SVG overlay ----
+const TS = 256;
+function px(ll: LL, z: number): [number, number] {
+  const s = TS * 2 ** z, sin = Math.sin((ll[0] * Math.PI) / 180);
+  return [((ll[1] + 180) / 360) * s, (0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI)) * s];
+}
+
+export interface MapTrail { geo: TrailGeo; color: string; label: string }
+
+/** A map w×h (design px) fitting the given trails (and the house, if given). */
+export function trailMap(trails: MapTrail[], w: number, h: number, opts: { home?: LL | null; pad?: number; maxZ?: number; bleed?: number } = {}): TemplateResult {
+  const pts: LL[] = trails.flatMap((t) => t.geo.lines.flat().concat([t.geo.head]));
+  if (opts.home) pts.push(opts.home);
+  if (!pts.length) return html``;
+  const pad = opts.pad ?? 28;
+  let z = opts.maxZ ?? 15;
+  for (; z > 6; z--) {
+    const xy = pts.map((p) => px(p, z));
+    const wx = Math.max(...xy.map((p) => p[0])) - Math.min(...xy.map((p) => p[0])), hy = Math.max(...xy.map((p) => p[1])) - Math.min(...xy.map((p) => p[1]));
+    if (wx <= w - 2 * pad && hy <= h - 2 * pad) break;
+  }
+  const xy = pts.map((p) => px(p, z));
+  const cx = (Math.max(...xy.map((p) => p[0])) + Math.min(...xy.map((p) => p[0]))) / 2;
+  const cy = (Math.max(...xy.map((p) => p[1])) + Math.min(...xy.map((p) => p[1]))) / 2;
+  // fit to w×h, but draw a margin around it so a bigger box shows more terrain instead of blank edges
+  const b = opts.bleed ?? 160;
+  w += 2 * b; h += 2 * b;
+  const x0 = cx - w / 2, y0 = cy - h / 2;
+  const tiles: TemplateResult[] = [];
+  for (let tx = Math.floor(x0 / TS); tx <= Math.floor((x0 + w) / TS); tx++) {
+    for (let ty = Math.floor(y0 / TS); ty <= Math.floor((y0 + h) / TS); ty++) {
+      const sub = "abc"[(tx + ty) % 3];
+      tiles.push(html`<img class="tmt" alt="" loading="lazy" referrerpolicy="no-referrer" style=${`left: ${tx * TS - x0}px; top: ${ty * TS - y0}px`} src=${`https://${sub}.tile.opentopomap.org/${z}/${tx}/${ty}.png`}>`);
+    }
+  }
+  const P = (ll: LL) => { const p = px(ll, z); return [p[0] - x0, p[1] - y0]; };
+  const path = (l: LL[]) => l.map((p, i) => (i ? "L" : "M") + P(p).map((v) => v.toFixed(1)).join(" ")).join(" ");
+  const home = opts.home ? P(opts.home) : null;
+  return html`<div class="tmap" style=${`width: ${w}px; height: ${h}px`}>${tiles}
+<svg class="tmo" viewBox=${`0 0 ${w} ${h}`} width=${w} height=${h} aria-hidden="true">${svg`
+${trails.map((t) => t.geo.lines.map((l) => svg`<path d=${path(l)} fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" stroke-opacity=".9"></path><path d=${path(l)} fill="none" stroke=${t.color} stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"></path>`))}
+${home ? svg`<g transform=${`translate(${home[0]} ${home[1]})`}><circle r="11" fill="#2B1A12" stroke="#fff" stroke-width="2.5"></circle><path d="M-5 1 L0 -4 L5 1 V5 H-5Z" fill="#fff"></path></g>` : nothing}
+${trails.map((t) => { const q = P(t.geo.head); return svg`<g transform=${`translate(${q[0]} ${q[1]})`}><path d="M0 0 C-7 -9 -11 -14 -11 -20 A11 11 0 0 1 11 -20 C11 -14 7 -9 0 0Z" fill=${t.color} stroke="#fff" stroke-width="2.5"></path><text x="0" y="-16" text-anchor="middle" font-family="Instrument Sans, sans-serif" font-size="11" font-weight="700" fill="#fff">${t.label}</text></g>`; })}
+`}</svg>
+<span class="tmattr">© OpenStreetMap · OpenTopoMap</span></div>`;
+}
