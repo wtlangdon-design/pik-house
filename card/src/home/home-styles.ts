@@ -418,7 +418,7 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 .flink.on.rev{animation-direction:reverse}
 @keyframes flowx{from{background-position:0 0}to{background-position:60px 0}}
 .sheet.esheet{padding:26px 34px}
-.tile.ptile{position:relative;gap:5px;padding:11px 14px;border:0;color:#EAF3E4;background:radial-gradient(120% 100% at 100% 100%,#3E6B3C 0%,#22402A 45%,#152A1C 100%)}
+.tile.ptile{position:relative;gap:10px;padding:13px 16px;border:0;color:#EAF3E4;background:radial-gradient(120% 100% at 100% 100%,#3E6B3C 0%,#22402A 45%,#152A1C 100%)}
 .leaves{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .ptile .prows{position:relative}
 .prows{display:flex;flex-direction:column;gap:1px;flex:1;justify-content:space-between;min-height:0}
