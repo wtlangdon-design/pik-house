@@ -274,6 +274,9 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 @keyframes mlf{from{background-position:0 0}to{background-position:12px 0}}
 .echart.mini{flex:1;min-height:36px;margin:0 -14px}
 .eaxis{position:relative;height:16px;margin:0 -14px}
+.estats{display:none;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
+.estats span{display:flex;flex-direction:column;font-size:10.5px;color:#9FB0C2;line-height:1.2;padding:8px 9px;border-radius:12px;background:rgba(255,255,255,.05)}
+.estats b{font-family:var(--serif);font-weight:400;font-size:21px;color:#fff;line-height:1.05}
 .eaxis span{position:absolute;top:1px;transform:translateX(-50%);font-size:10px;color:#6F7F93;letter-spacing:.3px}
 .eaxis span:first-child{transform:none;padding-left:8px}
 @media (prefers-reduced-motion: reduce){.ml.on::after{animation:none}}
@@ -656,7 +659,7 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 @container (max-width: 270px){.ehero .enow{flex-direction:column;align-items:flex-start;gap:3px}.ehero{align-items:flex-start}}
 @container (min-height: 330px){
 .ehero .enow{flex-direction:column;align-items:flex-start;gap:4px}.ehero{align-items:flex-start}.enow b{font-size:46px}.enow span{font-size:13px}
-.mflow{margin:6px 0 4px}.echart.mini{min-height:120px}
+.mflow{margin:6px 0 4px}.echart.mini{flex:none;height:34%;margin-top:auto}.estats{display:grid}
 .mrow2{flex-direction:column;align-items:flex-start;gap:16px;margin-top:10px}.msleeve{width:min(100%,200px);height:auto;aspect-ratio:80/64}
 .mtile.idle .mtitle{font-size:30px}.mtile.idle .msub{font-size:14px}.mpicks{height:auto;max-height:66px}
 }
