@@ -1300,7 +1300,7 @@ ${ds.map((f) => html`<div class="drow"><b>${f.title}</b>${f.detail ? html`<span 
     const left = keys.filter((k) => !this.isChecked(k)).length;
     return html`<div class=${"tile otile " + top.kind}><span class="eb">${top.eb}</span>
 <div class="big">${top.big}</div>${top.line ? html`<div class="sub">${top.line}</div>` : nothing}
-${spots.length ? html`<div class="olbl">${left ? "Cover or bring in" : "All covered ✓"}</div><div class="ochk">${spots.map((sp, i) => html`<button type="button" class=${"ock" + (this.isChecked(keys[i]) ? " on" : "")} @click=${() => this.toggleCheck(keys[i])}><span class="box" aria-hidden="true"></span><span class="otx">${sp}</span></button>`)}</div>` : nothing}
+${spots.length ? html`<div class="olbl">${left ? "Cover or bring in" : "All covered ✓"}</div><div class="ochk">${spots.map((sp, i) => html`<button type="button" class=${"ock" + (this.isChecked(keys[i]) ? " on" : "")} @click=${() => this.toggleCheck(keys[i])}><span class="box" aria-hidden="true"></span><span class="otx" title=${sp}>${sp.replace(/\s*\(.*?\)/g, "")}</span></button>`)}</div>` : nothing}
 ${xs.slice(1, 3).map((x) => html`<div class="oxtra"><b>${x.eb}:</b> ${x.big}</div>`)}</div>`;
   }
   private dinnersTile(): TemplateResult {
