@@ -223,12 +223,11 @@ export class PikHomeCard extends LitElement {
     if (changed) this.requestUpdate();
   }
   private homeLL(): LL | null { const z = this.S("zone.home"); const a = z && (z.attributes as Record<string, unknown>); return a && isFinite(Number(a.latitude)) ? [Number(a.latitude), Number(a.longitude)] : null; }
-  /** Where home is from the trails, for the close-up maps: "Home · 28 min" (the shorter drive). */
+  /** Where home is from the trails, for the close-up maps (each hike card has its own drive time). */
   private homeEdge(hs: Hike[]): { ll: LL; label: string } | null {
     const ll = this.homeLL();
     if (!ll) return null;
-    const d = hs.map((h) => h.drive).filter((x) => x > 0);
-    return { ll, label: d.length ? "Home · " + Math.min(...d) + " min" : "Home" };
+    return hs.length ? { ll, label: "Home" } : null;
   }
   /** The weekend's trails that have a path on the map, colored like their cards. */
   private mapTrails(hs: Hike[]): MapTrail[] {
@@ -1053,7 +1052,11 @@ ${list.length > 1 ? html`<button type="button" class="skip" @click=${(ev: Event)
       .concat([{ name: "Both", color: "#5E8A5A", evs: evs.filter((e) => forWho(e) === "both") }]);
     const e = this.energy();
     const dry = this.groups().filter((g) => g.dry);
-    const nx = this.calEvents.find((ev) => startMs(ev) > this.now);
+    // all-day reminders for today (not yet ticked off) get their own row, and count as "next up"
+    const ymd = `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
+    const allDay = this.calEvents.filter((ev) => !/T/.test(ev.start) && ev.start <= ymd && String(ev.end || ev.start) > ymd && !this.isChecked(hkey(ev.start + ev.summary)));
+    const nxT = this.calEvents.find((ev) => /T/.test(ev.start) && startMs(ev) > this.now);
+    const nx = nxT || allDay[0];
     const greet = this.dayPart === "morning" ? "Good morning" : this.dayPart === "midday" ? "This afternoon" : "This evening";
     return html`<div class="story">
 <div class="shead"><div class="pik p-speak">${pikArt("Pik")}</div><div style="flex: 1; min-width: 0"><div class="kicker" style="color: var(--clay)">${greet} · ${d.toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" })} · ${hmA(d)}</div><div class="h1">${this.headline()}</div></div></div>
@@ -1062,13 +1065,14 @@ ${list.length > 1 ? html`<button type="button" class="skip" @click=${(ev: Event)
 <div class="lanes">${lanes.map((l) => html`<div class="lane"><b style=${"color: " + l.color}>${l.name}</b><div class="track" style=${"background: " + l.color + "14"}>
 ${l.evs.map((ev) => { const a = x(startMs(ev)), b = x(endMs(ev)); return html`<div class="ev" style=${"left: " + a + "%; width: " + Math.max(2.5, b - a) + "%; background: " + l.color}>${ev.summary}</div>`; })}
 <div class="nowline" style=${"left: " + x(this.now) + "%"}></div></div></div>`)}</div>
-${!evs.length ? html`<div class="empty" style="padding-bottom: 0">Nothing on the calendar today. Plans you send Pik land here.</div>` : nothing}
+${allDay.length ? html`<div class="allday"><span>All day</span>${allDay.map((ev) => html`<b style=${"--c: " + this.colorFor(forWho(ev))}>${ev.summary}</b>`)}</div>` : nothing}
+${!evs.length && !allDay.length ? html`<div class="empty" style="padding-bottom: 0">Nothing on the calendar today. Plans you send Pik land here.</div>` : nothing}
 </div>
 <div class="cards4">
 <div class="sc"><div class="eb">Outside</div><div class="big">${this.outTemp()}${this.hi !== null ? html` <span style="font-size: 22px; color: var(--mute)">→ ${this.hi}°</span>` : nothing}</div><div class="sub">${this.wxWord()}${this.low !== null ? ". Low " + this.low + "°" + (this.low <= 32 ? ", a freeze" : "") : ""}.</div></div>
-<div class="sc"><div class="eb" style="color: var(--green)">Water today</div><div class="big">${dry.length ? dry.map((g) => g.room).join(", ") : "Nobody"}</div><div class="sub">${dry.length ? dry.reduce((n, g) => n + g.plants, 0) + " plants. Start with the " + dry[0].ind + "." : "All 7 groups are fine."}</div></div>
+<div class="sc"><div class="eb" style="color: var(--green)">Water today</div><div class="big">${dry.length ? dry.map((g) => g.room).join(", ") : "Nobody"}</div><div class="sub">${dry.length ? dry.reduce((n, g) => n + g.plants, 0) + " plants. Start with the " + dry[0].ind + "." : "All " + this.groups().length + " groups are fine."}</div></div>
 <div class="sc"><div class="eb" style="color: var(--clay)">Energy</div><div class="big">${e ? e.pct + "%" : "—"}</div><div class="sub">${e ? e.main + "." : ""}</div></div>
-<div class="sc"><div class="eb" style="color: var(--blue)">Next up</div><div class="big" style="font-size: 28px">${nx ? nx.summary : "Nothing planned"}</div><div class="sub">${nx ? whenWord(nx.start) : "Send Pik a plan and it shows up here."}</div></div>
+<div class="sc"><div class="eb" style="color: var(--blue)">Next up</div><div class="big" style="font-size: 28px">${nx ? nx.summary : "Nothing planned"}</div><div class="sub">${nx ? (nx === nxT ? whenWord(nx.start) : "Today" + (allDay.length > 1 ? " · and " + (allDay.length - 1) + " more" : "")) : "Send Pik a plan and it shows up here."}</div></div>
 </div></div>`;
   }
 
@@ -1188,7 +1192,7 @@ ${t ? html`<div class="chips"><span class="echip"><b>${t.solar.toFixed(1)}</b> k
 
   private plantsTile(): TemplateResult {
     const gs = this.groups(), dry = gs.filter((g) => g.dry);
-    const total = gs.reduce((n, g) => n + (g.plants || 0), 0);
+    const total = this.plantItems.filter((p) => p.status !== "completed").length || gs.reduce((n, g) => n + (g.plants || 0), 0);
     const live = gs.filter((g) => g.live && !g.dry).sort((x, y) => (x.m - x.thr) - (y.m - y.thr));
     const next = live[0];
     const watered = (ev: Event) => {
@@ -1534,7 +1538,7 @@ ${big ? nothing : this.hikeHill(h)}
 <span class="hmain"><span class="hkind">${big ? html`<i class=${"hpin " + (h.kind === "moderate" ? "mod" : "easy")}>${hs.indexOf(h) + 1}</i>` : nothing}${h.done ? html`Hiked${h.stars ? html` · <em class="hst5">${"★".repeat(h.stars)}<i>${"★".repeat(5 - h.stars)}</i></em>` : nothing}` : html`${h.kind === "moderate" ? "Moderate" : "Easier"}${g.word ? html` · <em>${g.word}</em>` : nothing}`}</span>
 <b>${h.name.replace(/\s+Trail$/i, "")}</b>
 <span class="hst">${h.miles ? stat("mi", h.miles + " mi") : nothing}${h.gain && (big || !h.drive) ? stat("up", h.gain.toLocaleString() + " ft") : nothing}${big && hours(h) ? stat("time", "≈ " + dur(hours(h))) : nothing}${h.drive && !big ? stat("car", h.drive + " min") : nothing}</span>
-${big && !h.done && (h.drive || (today && isFinite(set) && hours(h))) ? ((st: number) => html`<span class="hlog">${h.drive ? html`<span class="hchip">${stat("car", h.drive + " min drive" + (h.driveMi ? " · " + Math.round(h.driveMi) + " mi" : ""))}</span>` : nothing}${today && isFinite(set) && hours(h) && set - this.now < 14 * 3600e3 ? html`<span class=${"hchip go" + (st < this.now ? " late" : "")}>${st < this.now ? "Too late to finish before dark" : "Leave by " + hmA(new Date(st))}</span>` : nothing}</span>`)(Math.floor((set - hours(h) * 3600e3 - 15 * 60e3 - (h.drive || 0) * 60e3) / 900e3) * 900e3) : nothing}
+${big && !h.done && (h.drive || (today && isFinite(set) && hours(h))) ? ((st: number) => html`<span class="hlog">${h.drive ? html`<span class="hchip">${stat("car", h.drive + " min drive" + (h.driveMi ? " · " + Math.round(h.driveMi) + " mi" : ""))}</span>` : nothing}${today && isFinite(set) && hours(h) && set - this.now < 14 * 3600e3 ? html`<span class=${"hchip go" + (st < this.now ? " late" : "")}>${st < this.now ? "Too late to finish before dark" : st - this.now < 15 * 60e3 ? "Leave now to finish by dark" : "Leave by " + hmA(new Date(Math.floor(st / 900e3) * 900e3))}</span>` : nothing}</span>`)(set - hours(h) * 3600e3 - 15 * 60e3 - (h.drive || 0) * 60e3) : nothing}
 ${big && h.why && !h.done ? html`<span class="hwhy">${h.why}</span>` : nothing}</span></button>
 <button type="button" class="hdid" aria-label=${h.done ? "Change stars for " + h.name : "We did " + h.name} @click=${() => { this.rateHike = h.uid; this.requestUpdate(); }}>${h.done ? html`<span class="hbig">${h.stars || "✓"}</span><span>${h.stars ? "stars" : "done"}</span>` : html`<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5 L6.5 12 L13 4.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg><span>Did it</span>`}</button></div>`;
     })}</div>${this.hikeRater(hs)}</div>`;
@@ -1569,9 +1573,8 @@ ${big && h.why && !h.done ? html`<span class="hwhy">${h.why}</span>` : nothing}<
     return html`<div class="story hikestory">${ridge(true)}
 <div class="kicker" style="color: #8A4320">This weekend · AllTrails${fc ? " · " + fc : ""}</div>
 <div class="h1" style="font-size: 54px; color: #2B1A12">${hs.length > 1 ? "Two hikes to try" : "A hike to try"}</div>
-<div class="hcards">${hs.map((h) => html`<button type="button" class="hcard" @click=${(ev: Event) => { ev.stopPropagation(); this.openHike(h); }}>
-<span class="hkind"><i class=${"hpin " + (h.kind === "moderate" ? "mod" : "easy")}>${hs.indexOf(h) + 1}</i>${h.kind === "moderate" ? "Moderate" : "Easier"}</span><div class="hname">${h.name}</div><div class="hst">${this.hikeStats(h)}</div>${h.why ? html`<div class="hwhy">${h.why}</div>` : nothing}<span class="hgo">Open in AllTrails ›</span></button>`)}</div>${((mt) => (mt.length ? html`<div class="hsmaps"><div class="hsmap" data-mapbox="story">${this._mapBox.story ? trailMap(mt, this._mapBox.story[0], this._mapBox.story[1], { pad: 40, bleed: 0, homeEdge: this.homeEdge(hs) }) : nothing}<span class="hsml">The trails</span></div>
-<div class="hsmap" data-mapbox="region">${this._mapBox.region ? trailMap(mt, this._mapBox.region[0], this._mapBox.region[1], { home: this.homeLL(), pad: 40, bleed: 0, flat: true }) : nothing}<span class="hsml">From home</span></div></div>` : nothing))(this.mapTrails(hs))}</div>`;
+<div class="hbody"><div class="hcards">${hs.map((h) => html`<button type="button" class="hcard" @click=${(ev: Event) => { ev.stopPropagation(); this.openHike(h); }}>
+<span class="hkind"><i class=${"hpin " + (h.kind === "moderate" ? "mod" : "easy")}>${hs.indexOf(h) + 1}</i>${h.kind === "moderate" ? "Moderate" : "Easier"}</span><div class="hname">${h.name}</div><div class="hst">${this.hikeStats(h)}</div>${h.why ? html`<div class="hwhy">${h.why}</div>` : nothing}<span class="hgo">Open in AllTrails ›</span></button>`)}</div>${((mt) => (mt.length ? html`<div class="hsmaps"><div class="hsmap" data-mapbox="story">${this._mapBox.story ? trailMap(mt, this._mapBox.story[0], this._mapBox.story[1], { home: this.homeLL(), pad: 34, bleed: 0, flat: true }) : nothing}<span class="hsml">The trails and home</span></div></div>` : nothing))(this.mapTrails(hs))}</div></div>`;
   }
 
   private energyStory(): TemplateResult {
@@ -1620,14 +1623,18 @@ ${focus && focus.dry && names.length ? html`<div class="namechips" style="margin
     const value = ws.reduce((a, w) => a + w.value * w.count, 0);
     const f = this.featured(ws);
     const df = this.drinkFirst();
+    const y = new Date(this.now).getFullYear();
+    const fb = f ? this.bottles().find((b) => b.name === f.name) : undefined;
+    const win = !fb || !fb.by ? "" : fb.by < y ? "Past its best, so drink it soon" : fb.from && fb.from > y ? "Hold until " + fb.from : fb.by === y ? "At its best this year" : "Ready now · best by " + fb.by;
     return html`<div class="story dark-s winestory">
 <div class="wfeat">${f ? html`<div class="wbig">${niche(f, 360, undefined, f.name === df)}</div>
 <div class="kicker" style="color: #E2A6A0">${f.name === df ? "Drink this one first" : "From your cellar"}</div>
 <div class="h1" style="font-size: 40px">${f.name}</div>
-<div class="wmeta">${[f.producer, f.region, f.grape].filter(Boolean).join(" · ")}${f.value ? html`<br><b>$${Math.round(f.value)}</b> a bottle` : nothing}${f.count > 1 ? " · " + f.count + " on hand" : ""}</div>` : nothing}</div>
+<div class="wmeta">${[f.producer, f.region, f.grape].filter(Boolean).join(" · ")}${f.value ? html`<br><b>$${Math.round(f.value)}</b> a bottle` : nothing}${f.count > 1 ? " · " + f.count + " on hand" : ""}</div>${win ? html`<div class="wwin">${win}</div>` : nothing}` : nothing}</div>
 <div class="wright">
 <div class="kicker" style="color: #E2A6A0">The cellar · ${n} bottles${value ? " · about $" + Math.round(value).toLocaleString() : ""}</div>
 <div class="rack">${ws.slice(0, 12).map((w) => niche(w, 250, undefined, w.name === df))}</div>
+${df && f && df !== f.name ? html`<div class="wglow"><i></i>Drink first: ${df}</div>` : nothing}
 </div></div>`;
   }
 
