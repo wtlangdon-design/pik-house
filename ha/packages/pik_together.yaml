@@ -3,7 +3,8 @@
 #
 #   script.calendar_add_both   Pik calls it with an event from a pasted text or screenshot
 #   script.pik_push            a notification to every phone with the Home Assistant app (not the Echos)
-#   automation "Pik: today's plans"   8 AM: today's events with a place, to both phones and the house feed
+#   automation "Pik: today's plans"   8 AM: everything on today's calendar (all-day reminders too), to both
+#                                     phones and the house feed; an event marked "No alert" is left out
 #   automation "Pik: time to leave"   every 5 min: live Google Maps drive time; 30 min before you need to
 #                                     leave, both phones get "Leave by …"
 #
@@ -72,6 +73,8 @@ script:
       2026-12-08 19:00:00; give start_date (and end_date, the day after) instead for an all-day event.
       Put the place's name and street address in location so the drive-time alert works. Put who it's
       with and Pik's suggestion ("Pik's pick: the burrata") in description; the morning heads-up reads it.
+      Every event, all-day ones included, is in the 8 AM heads-up to both phones; set alert to false only
+      when they say not to alert them about it.
     mode: queued
     max: 10
     fields:
@@ -109,6 +112,10 @@ script:
         description: "Whose plan it is: tyler, charlie or both (default both). A haircut is one person's; dinner out together is both."
         selector:
           select: { options: [both, tyler, charlie] }
+      alert:
+        description: "Include it in the 8 AM heads-up to both phones (default yes; no only when they say don't alert us)"
+        selector:
+          boolean:
       who:
         description: "Who asked Pik: tyler or charlie (Pik fills this in from whoever is talking to it)"
         selector:
@@ -123,7 +130,7 @@ script:
           fw: "{{ for_who | default('both', true) | lower if for_who | default('', true) | lower in ['tyler', 'charlie', 'both'] else 'both' }}"
           # The first line tells the screens whose plan it is and who sent it: "For: Charlie · from Tyler".
           desc_full: >-
-            For: {{ fw | capitalize }}{{ ' · from ' ~ (sender | trim | capitalize) if sender | trim else '' }}{{ '\n' ~ description if description | default('', true) else '' }}
+            For: {{ fw | capitalize }}{{ ' · from ' ~ (sender | trim | capitalize) if sender | trim else '' }}{{ ' · No alert' if alert is defined and alert in [false, 'false', 'off', 'no'] else '' }}{{ '\n' ~ description if description | default('', true) else '' }}
           cals: >-
             {{ (states('input_text.pik_calendars') | replace(' ', '') | lower).split(',') | select('match', '^calendar\.') | list }}
           all_day: "{{ start_date | default('', true) != '' and start_date_time | default('', true) == '' }}"
@@ -181,7 +188,7 @@ automation:
             {% set ns = namespace(seen=[], out=[]) %}
             {% for cal in got %}{% for e in got[cal].events %}
               {% set key = (e.summary ~ e.start) | lower %}
-              {% if key not in ns.seen and (e.location | default('', true) or 'T' in e.start) %}
+              {% if key not in ns.seen and not (e.description | default('', true) is search("(?i)\\bno alert\\b|don'?t alert")) %}
                 {% set ns.seen = ns.seen + [key] %}
                 {% set when = as_datetime(e.start).strftime('%-I:%M %p') if 'T' in e.start else 'All day' %}
                 {% set pick = (e.description | default('', true) | regex_findall("(?i)pik'?s pick:\s*([^\n]+)") | first) | default('') %}
