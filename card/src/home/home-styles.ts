@@ -631,7 +631,8 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 .htile.big:has(.hmapw) .hwhy,.htile.big:has(.hmapw) .hsun{display:none}
 .htile.big .hmapw{min-height:150px}
 .htile:has(.hmapw) .hsun{display:none}
-.ph-card .htile .hmapw{margin:10px 0 8px;min-height:80px}
+.ph-card .htile .hmapw{margin:10px 0 8px;min-height:64px;flex:1 1 0}
+.ph-card .htile .hrows{flex:none}
 .hsmaps{display:grid;grid-template-columns:1fr;grid-template-rows:minmax(0,1fr);gap:22px;margin-top:6px;flex:1;min-height:180px}
 .hsml{position:absolute;left:14px;top:12px;font-size:12px;letter-spacing:1.2px;text-transform:uppercase;font-weight:700;color:#2B1A12;background:rgba(255,248,238,.85);padding:4px 10px;border-radius:99px}
 .hsmap{position:relative;min-height:0;border-radius:26px;overflow:hidden;box-shadow:0 14px 34px rgba(60,25,10,.28),inset 0 0 0 1px rgba(255,255,255,.3)}

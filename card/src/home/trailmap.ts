@@ -154,7 +154,7 @@ export function trailMap(trails: MapTrail[], w: number, h: number, opts: { home?
     return svg`<g transform=${`translate(${x} ${y})`}><rect width=${pw} height=${ph} rx="12" fill="#2B1A12" stroke="#fff" stroke-width="2"></rect>
 <g transform="translate(14 12)">${HOUSE}</g>
 <text x="25" y="16.2" font-family="Instrument Sans, sans-serif" font-size="11.5" font-weight="700" fill="#fff">${label}</text>
-${ang === null ? nothing : svg`<g transform=${`translate(${pw - 14} 12) rotate(${ang})`}><path d="M4.5 0 L-3 -4.2 L-1.2 0 L-3 4.2Z" fill="#FFD9A8"></path></g>`}</g>`;
+${ang === null ? nothing : svg`<g transform=${`translate(${pw - 14} 12) rotate(${ang})`}><path d="M6 0 L-4 -5.5 L-1.6 0 L-4 5.5Z" fill="#FFD9A8"></path></g>`}</g>`;
   };
   // home off the edge of a close-up map: the pill sits on the border, its arrow pointing the way
   let edge: TemplateResult | typeof nothing = nothing;
