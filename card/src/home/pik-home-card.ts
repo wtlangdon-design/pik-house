@@ -58,7 +58,7 @@ interface FeedRow { uid: string; fid: string; expires: boolean; open: string; do
 interface TodayRow { ck?: string; key: string; t: string; tsub?: string; color: string; what: string; note: string; past?: boolean; tap?: () => void }
 interface Moment { key: string; kind: "timer" | "doorbell" | "leave" | "storm" | "cooking"; topic: Topic; body: () => TemplateResult }
 interface Slot { id: string; topic: Topic; area: string; size: "L" | "W" | "S" | "C"; cols: [number, number]; body: () => TemplateResult }
-interface Hike { uid: string; done: boolean; stars: number; raw: Record<string, unknown>; name: string; kind: string; miles: number; gain: number; drive: number; why: string; url: string; forecast: string; until: number }
+interface Hike { driveMi: number; uid: string; done: boolean; stars: number; raw: Record<string, unknown>; name: string; kind: string; miles: number; gain: number; drive: number; why: string; url: string; forecast: string; until: number }
 interface Story { id: string; topic: Topic; score: number; render: () => TemplateResult; theme: string }
 
 const CAT_TOPIC: Record<string, Topic> = { plant: "plants", water: "plants", weather: "weather", air: "weather", bill: "calendar", reminder: "calendar", home: "inside", light: "inside", package: "deliveries", energy: "energy", door: "doorbell" };
@@ -528,7 +528,7 @@ export class PikHomeCard extends LitElement {
       const j = parseDesc(i.description) as Record<string, unknown>;
       const n = (k: string) => (typeof j[k] === "number" ? (j[k] as number) : Number(j[k]) || 0);
       const url = String(j.url || "");
-      return { uid: i.uid, done: i.status === "completed", stars: n("rating"), raw: j, name: i.summary, kind: String(j.kind || ""), miles: n("miles"), gain: n("gain_ft"), drive: n("drive_min"), why: String(j.why || ""), url: /^https:\/\/(www\.)?alltrails\.com\//.test(url) ? url : "", forecast: String(j.forecast || ""), until: j.until ? Date.parse(String(j.until)) : 0 };
+      return { driveMi: n("drive_mi"), uid: i.uid, done: i.status === "completed", stars: n("rating"), raw: j, name: i.summary, kind: String(j.kind || ""), miles: n("miles"), gain: n("gain_ft"), drive: n("drive_min"), why: String(j.why || ""), url: /^https:\/\/(www\.)?alltrails\.com\//.test(url) ? url : "", forecast: String(j.forecast || ""), until: j.until ? Date.parse(String(j.until)) : 0 };
     }).filter((h) => (h.until ? h.until > now : !h.done)).sort((a, b) => (a.kind === b.kind ? 0 : a.kind === "moderate" ? -1 : 1)).slice(0, 2);
   }
   /** Friday evening and weekend mornings are when a hike idea is worth the space. */
@@ -1429,8 +1429,8 @@ ${big ? html`<div class="hhero"><div class="hh1">${hs.length > 1 ? (today ? "Two
 ${this.hikeHill(h)}
 <span class="hmain"><span class="hkind">${h.done ? html`Hiked${h.stars ? html` · <em class="hst5">${"★".repeat(h.stars)}<i>${"★".repeat(5 - h.stars)}</i></em>` : nothing}` : html`${h.kind === "moderate" ? "Moderate" : "Easier"}${g.word ? html` · <em>${g.word}</em>` : nothing}`}</span>
 <b>${h.name.replace(/\s+Trail$/i, "")}</b>
-<span class="hst">${h.miles ? stat("mi", h.miles + " mi") : nothing}${h.gain ? stat("up", h.gain.toLocaleString() + " ft") : nothing}${big && hours(h) ? stat("time", "≈ " + dur(hours(h))) : nothing}${h.drive ? stat("car", h.drive + " min") : nothing}</span>
-${big && today && !h.done && isFinite(set) && hours(h) && set - this.now < 14 * 3600e3 ? ((st) => html`<span class=${"hstart" + (st < this.now ? " late" : "")}>${st < this.now ? "Too late to finish before dark today" : "Start by " + hmA(new Date(st)) + " to finish before dark"}</span>`)(Math.floor((set - hours(h) * 3600e3 - 15 * 60e3) / 900e3) * 900e3) : nothing}
+<span class="hst">${h.miles ? stat("mi", h.miles + " mi") : nothing}${h.gain ? stat("up", h.gain.toLocaleString() + " ft") : nothing}${big && hours(h) ? stat("time", "≈ " + dur(hours(h))) : nothing}${h.drive ? stat("car", h.drive + " min" + (big && h.driveMi ? " · " + Math.round(h.driveMi) + " mi" : "")) : nothing}</span>
+${big && today && !h.done && isFinite(set) && hours(h) && set - this.now < 14 * 3600e3 ? ((st) => html`<span class=${"hstart" + (st < this.now ? " late" : "")}>${st < this.now ? "Too late to finish before dark today" : (h.drive ? "Leave home by " : "Start by ") + hmA(new Date(st)) + " to finish before dark"}</span>`)(Math.floor((set - hours(h) * 3600e3 - 15 * 60e3 - (h.drive || 0) * 60e3) / 900e3) * 900e3) : nothing}
 ${big && h.why && !h.done ? html`<span class="hwhy">${h.why}</span>` : nothing}</span></button>
 <button type="button" class="hdid" aria-label=${h.done ? "Change stars for " + h.name : "We did " + h.name} @click=${() => { this.rateHike = h.uid; this.requestUpdate(); }}>${h.done ? html`<span class="hbig">${h.stars || "✓"}</span><span>${h.stars ? "stars" : "done"}</span>` : html`<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5 L6.5 12 L13 4.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg><span>Did it</span>`}</button></div>`;
     })}</div>${this.hikeRater(hs)}</div>`;
