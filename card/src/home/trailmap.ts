@@ -149,12 +149,12 @@ export function trailMap(trails: MapTrail[], w: number, h: number, opts: { home?
   // the house as one dark pill, "⌂ Home", so it reads as a single marker
   const HOUSE = svg`<path d="M-4.5 1 L0 -3.5 L4.5 1 V4.5 H-4.5Z" fill="#fff"></path>`;
   const pill = (cx: number, cy: number, label: string, ang: number | null): TemplateResult => {
-    const pw = 30 + 6.6 * label.length + (ang === null ? 0 : 16), ph = 24;
+    const pw = 32 + 7.2 * label.length + (ang === null ? 0 : 20), ph = 24;
     const x = Math.max(6, Math.min(w - pw - 6, cx - pw / 2)), y = Math.max(6, Math.min(h - ph - 6, cy - ph / 2));
     return svg`<g transform=${`translate(${x} ${y})`}><rect width=${pw} height=${ph} rx="12" fill="#2B1A12" stroke="#fff" stroke-width="2"></rect>
 <g transform="translate(14 12)">${HOUSE}</g>
 <text x="25" y="16.2" font-family="Instrument Sans, sans-serif" font-size="11.5" font-weight="700" fill="#fff">${label}</text>
-${ang === null ? nothing : svg`<g transform=${`translate(${pw - 13} 12) rotate(${ang})`}><path d="M4.5 0 L-3 -4.2 L-1.2 0 L-3 4.2Z" fill="#FFD9A8"></path></g>`}</g>`;
+${ang === null ? nothing : svg`<g transform=${`translate(${pw - 14} 12) rotate(${ang})`}><path d="M4.5 0 L-3 -4.2 L-1.2 0 L-3 4.2Z" fill="#FFD9A8"></path></g>`}</g>`;
   };
   // home off the edge of a close-up map: the pill sits on the border, its arrow pointing the way
   let edge: TemplateResult | typeof nothing = nothing;
