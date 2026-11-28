@@ -1076,6 +1076,7 @@ ${!evs.length ? html`<div class="empty" style="padding-bottom: 0">Nothing on the
 <i class=${"ml k-grid" + (buying ? " on in" : selling ? " on" : "")}></i>
 <span class=${"mf k-grid" + (buying || selling ? " on" : "")}>${I("grid")}${g === null ? "down" : Math.abs(g).toFixed(1)}</span>
 </div>
+${t ? html`<div class="estats"><span><b>${t.usage.toFixed(1)}</b>kWh used today</span><span><b>${t.imported.toFixed(1)}</b>from the grid</span><span><b>${t.solar.toFixed(1)}</b>from the sun</span><span><b>${t.self}%</b>self-powered</span></div>` : nothing}
 <div class="echart mini">${energyChart(this.hist, this.now, 300, 64, { noLoad: true, pctLine: true })}</div>
 <div class="eaxis"><span style=${"left: " + at(6) + "%"}>6a</span><span style=${"left: " + at(12) + "%"}>noon</span><span style=${"left: " + at(18) + "%"}>6p</span></div></button>`;
     }
