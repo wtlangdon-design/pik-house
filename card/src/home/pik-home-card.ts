@@ -1319,7 +1319,7 @@ ${ring(t)}<div class="tl"><b>${t.rang ? "Done" : this.left(t)}</b><span>${t.labe
     const df = dfi ? dfi.name : "";
     const ws = all.filter((w) => w.name === df).concat(all.filter((w) => w.name !== df));
     return html`<button type="button" class="tile wall" @click=${() => this.open("cellar", () => this.C.cellar && this.C.cellar.path && this.navigate(this.C.cellar.path))}>
-<div class="minirack">${ws.slice(0, 4).map((w) => {
+<div class="minirack">${ws.slice(0, 8).map((w) => {
       const grape = (w.grape || "").replace(/^Cabernet Sauvignon$/i, "Cabernet").replace(/^Sauvignon Blanc$/i, "Sauv Blanc").replace(/\s*blend$/i, " blend");
       const yr = /\d{4}/.test(String(w.vintage)) ? "’" + String(w.vintage).slice(-2) : "";
       const who = (w.producer || w.name.replace(/^(19|20)\d\d\s+/, "")).replace(/\s+(Winery|Vineyards?|Wines|Cellars|Estate)$/i, "");
