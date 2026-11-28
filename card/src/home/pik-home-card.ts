@@ -117,6 +117,7 @@ export class PikHomeCard extends LitElement {
   private _lastAt = 0;
   private _artFor = "";
   private _lookFor = "";
+  private _lookAt = 0;
   private _lookArt: { title: string; url: string } | null = null;
   private ruleItems: TodoItem[] = [];
   private hikeItems: TodoItem[] = [];
@@ -1253,8 +1254,14 @@ ${on ? html`<div class="mprog"><div class="mbar2"><i style=${"width: " + frac * 
   }
   private artFor(title: string, artist = ""): string {
     try { const j = JSON.parse(localStorage.getItem("pik_last_art") || "null") as { title: string; d: string } | null; if (j && j.title === title) return j.d; } catch { /* no storage */ }
-    if (this._lookFor !== title) { this._lookFor = title; void this.lookUpArt(title, artist); }
+    try { const m = JSON.parse(localStorage.getItem("pik_cover_urls") || "{}") as Record<string, string>; if (m[title + "|" + artist]) return m[title + "|" + artist]; } catch { /* no storage */ }
+    if (this._lookFor !== title || Date.now() - this._lookAt > 600000) { this._lookFor = title; this._lookAt = Date.now(); void this.lookUpArt(title, artist); }
     return this._lookArt && this._lookArt.title === title ? this._lookArt.url : "";
+  }
+  private foundArt(title: string, artist: string, url: string): void {
+    this._lookArt = { title, url };
+    try { const m = JSON.parse(localStorage.getItem("pik_cover_urls") || "{}") as Record<string, string>; m[title + "|" + artist] = url; localStorage.setItem("pik_cover_urls", JSON.stringify(m)); } catch { /* no storage */ }
+    this.requestUpdate();
   }
   /** No saved art: ask Apple's public music search for that exact song and artist (nothing shown unless both match). */
   private async lookUpArt(title: string, artist: string): Promise<void> {
@@ -1263,14 +1270,16 @@ ${on ? html`<div class="mprog"><div class="mbar2"><i style=${"width: " + frac * 
     const want = norm(title), who = norm(artist);
     try {
       const q = 'recording:"' + title.replace(/["\\]/g, " ") + '" AND artist:"' + artist.replace(/["\\]/g, " ") + '"';
-      const mb = await fetch("https://musicbrainz.org/ws/2/recording?fmt=json&limit=8&query=" + encodeURIComponent(q)).then((x) => x.json()) as { recordings?: Array<{ title?: string; "artist-credit"?: Array<{ name?: string }>; releases?: Array<{ "release-group"?: { id?: string } }> }> };
+      let resp: Response | null = null;
+      for (let i = 0; i < 4; i++) { resp = await fetch("https://musicbrainz.org/ws/2/recording?fmt=json&limit=8&query=" + encodeURIComponent(q)); if (resp.status !== 503) break; await new Promise((r) => setTimeout(r, 1500 + i * 1500)); }
+      const mb = await resp!.json() as { recordings?: Array<{ title?: string; "artist-credit"?: Array<{ name?: string }>; releases?: Array<{ "release-group"?: { id?: string } }> }> };
       for (const rec of mb.recordings || []) {
         if (norm(rec.title || "") !== want || !norm((rec["artist-credit"] || []).map((c) => c.name || "").join(" ")).includes(who)) continue;
         for (const rel of rec.releases || []) {
           const rg = rel["release-group"] && rel["release-group"].id;
           if (!rg) continue;
           const ok = await fetch("https://coverartarchive.org/release-group/" + rg + "/front-250").then((x) => x.ok).catch(() => false);
-          if (ok) { this._lookArt = { title, url: "https://coverartarchive.org/release-group/" + rg + "/front-500" }; this.requestUpdate(); return; }
+          if (ok) { this.foundArt(title, artist, "https://coverartarchive.org/release-group/" + rg + "/front-500"); return; }
         }
       }
     } catch { /* try Apple next */ }
@@ -1278,7 +1287,7 @@ ${on ? html`<div class="mprog"><div class="mbar2"><i style=${"width: " + frac * 
       try {
         const r = await fetch("https://itunes.apple.com/search?entity=song&limit=25&term=" + encodeURIComponent(q)).then((x) => x.json()) as { results?: Array<{ trackName?: string; artistName?: string; artworkUrl100?: string }> };
         const hit = (r.results || []).find((x) => norm(x.trackName || "") === want && norm(x.artistName || "").includes(who) && x.artworkUrl100);
-        if (hit) { this._lookArt = { title, url: hit.artworkUrl100!.replace("100x100bb", "600x600bb") }; this.requestUpdate(); return; }
+        if (hit) { this.foundArt(title, artist, hit.artworkUrl100!.replace("100x100bb", "600x600bb")); return; }
       } catch { return; }
     }
   }
