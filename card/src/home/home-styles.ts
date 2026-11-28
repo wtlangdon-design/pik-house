@@ -621,10 +621,13 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 .hsmaps{display:grid;grid-template-columns:3fr 2fr;gap:22px;margin-top:22px}
 .hsml{position:absolute;left:14px;top:12px;font-size:12px;letter-spacing:1.2px;text-transform:uppercase;font-weight:700;color:#2B1A12;background:rgba(255,248,238,.85);padding:4px 10px;border-radius:99px}
 .hsmap{position:relative;height:300px;border-radius:26px;overflow:hidden;box-shadow:0 14px 34px rgba(60,25,10,.28),inset 0 0 0 1px rgba(255,255,255,.3)}
-.tmap{overflow:hidden}.tmt{position:absolute;width:256px;height:256px;filter:saturate(.7) brightness(1.06) contrast(.95)}
+.tmap{overflow:hidden}.tmt{position:absolute;width:257px;height:257px;filter:saturate(.7) brightness(1.06) contrast(.95)}
+.tmt.flat{filter:sepia(.35) saturate(1.3) brightness(1.03)}
+.tmt.lbl{filter:none;opacity:.85}
 .tmo{position:absolute;left:0;top:0}
 .tmattr{position:absolute;right:50%;bottom:50%;transform:translate(calc(var(--tw,0px)),0);display:none}
-.hmapw::after,.hsmap::after{content:"© OpenStreetMap · OpenTopoMap · CARTO";position:absolute;right:8px;top:6px;font-size:9px;color:#5B4A3E;background:rgba(255,255,255,.7);padding:1px 5px;border-radius:4px}
+.hsmap::after{content:"© OpenStreetMap · OpenTopoMap · Esri"!important}
+.hmapw::after,.hsmap::after{content:"© Esri · OpenStreetMap";position:absolute;right:8px;top:6px;font-size:9px;color:#5B4A3E;background:rgba(255,255,255,.7);padding:1px 5px;border-radius:4px}
 .hpin{display:inline-grid;place-items:center;width:15px;height:15px;border-radius:50%;margin-right:6px;font-style:normal;font-size:9.5px;font-weight:700;color:#fff;vertical-align:1px;letter-spacing:0}
 .hpin.mod{background:#E2703A}.hpin.easy{background:#3F8F58}
 .hlog{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}

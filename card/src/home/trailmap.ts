@@ -103,15 +103,17 @@ function retryTile(e: Event): void {
   const n = Number(im.dataset.tries || 0);
   if (n >= 3) return;
   im.dataset.tries = String(n + 1);
-  // the topo servers can't draw this one: fill the gap from CARTO's OpenStreetMap tiles
-  if (n === 2) { const m = /\/(\d+)\/(\d+)\/(\d+)\.png$/.exec(im.src); if (m) im.src = "https://a.basemaps.cartocdn.com/rastertiles/voyager/" + m[1] + "/" + m[2] + "/" + m[3] + ".png"; return; }
+  // the topo servers can't draw this one: fill the gap from Esri's light gray map
+  if (n === 2 && /opentopomap/.test(im.src)) { const m = /\/(\d+)\/(\d+)\/(\d+)\.png$/.exec(im.src); if (m) im.src = "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/" + m[1] + "/" + m[3] + "/" + m[2]; return; }
+  if (!/opentopomap/.test(im.src)) return;
+  if (n === 2) return;
   setTimeout(() => { im.src = im.src.replace(/https:\/\/([abc])\./, (_m, c: string) => "https://" + "abc"[("abc".indexOf(c) + 1) % 3] + "."); }, 1200 * (n + 1));
 }
 
 export interface MapTrail { geo: TrailGeo; color: string; label: string }
 
 /** A map w×h (design px) fitting the given trails (and the house, if given). */
-export function trailMap(trails: MapTrail[], w: number, h: number, opts: { home?: LL | null; pad?: number; maxZ?: number; bleed?: number; homeEdge?: { ll: LL; label: string } | null } = {}): TemplateResult {
+export function trailMap(trails: MapTrail[], w: number, h: number, opts: { home?: LL | null; pad?: number; maxZ?: number; bleed?: number; homeEdge?: { ll: LL; label: string } | null; flat?: boolean } = {}): TemplateResult {
   const pts: LL[] = trails.flatMap((t) => t.geo.lines.flat().concat([t.geo.head]));
   if (opts.home) pts.push(opts.home);
   if (!pts.length) return html``;
@@ -133,7 +135,12 @@ export function trailMap(trails: MapTrail[], w: number, h: number, opts: { home?
   for (let tx = Math.floor(x0 / TS); tx <= Math.floor((x0 + w) / TS); tx++) {
     for (let ty = Math.floor(y0 / TS); ty <= Math.floor((y0 + h) / TS); ty++) {
       const sub = "abc"[(tx + ty) % 3];
-      tiles.push(html`<img class="tmt" alt="" referrerpolicy="no-referrer" style=${`left: ${tx * TS - x0}px; top: ${ty * TS - y0}px`} src=${`https://${sub}.tile.opentopomap.org/${z}/${tx}/${ty}.png`} @error=${retryTile}>`);
+      // flat: Esri's light gray canvas (quiet streets, no terrain); otherwise OpenTopoMap's terrain
+      const src = opts.flat ? `https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/${z}/${ty}/${tx}` : `https://${sub}.tile.opentopomap.org/${z}/${tx}/${ty}.png`;
+      const pos = `left: ${Math.floor(tx * TS - x0)}px; top: ${Math.floor(ty * TS - y0)}px`;
+      tiles.push(html`<img class=${"tmt" + (opts.flat ? " flat" : "")} alt="" referrerpolicy="no-referrer" style=${pos} src=${src} @error=${retryTile}>`);
+      // place names over the flat map, so there's a town to read
+      if (opts.flat) tiles.push(html`<img class="tmt lbl" alt="" referrerpolicy="no-referrer" style=${pos} src=${`https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/${z}/${ty}/${tx}`}>`);
     }
   }
   const P = (ll: LL) => { const p = px(ll, z); return [p[0] - x0, p[1] - y0]; };
