@@ -1406,23 +1406,31 @@ ${prep ? html`<div class="dprep">For tomorrow: ${prep}</div>` : nothing}
   }
   private hikesTile(): TemplateResult {
     const hs = this.hikes();
-    const wkend = this.hikeBoost() >= 5 ? "Today's hikes" : "Weekend hikes";
+    const today = this.hikeBoost() >= 5;
+    const wkend = today ? "Today's hikes" : "Weekend hikes";
     const big = this.tsize === "L";
+    // about how long each takes: 2.5 mph plus half an hour per 1,000 ft of climb
+    const hours = (h: Hike) => (h.miles ? h.miles / 2.5 : 0) + (h.gain ? (h.gain / 1000) * 0.5 : 0);
+    const dur = (x: number) => { const m = Math.round((x * 60) / 15) * 15; return m < 60 ? m + " min" : Math.floor(m / 60) + (m % 60 ? ":" + p2(m % 60) : "") + " hr"; };
     const set = Date.parse(String(this.S(this.C.sun)?.attributes.next_setting || ""));
     const sunset = isFinite(set) && set - this.now < 20 * 3600e3 ? "Sunset " + hmA(new Date(set)) : "";
     const ico = (k: string) => k === "mi" ? svg`<path d="M1 9 C4 3 8 11 11 5 S15 3 15 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path>`
       : k === "up" ? svg`<path d="M1 13 L6 6 L9 9 L15 2 M10 2 H15 V7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path>`
+      : k === "time" ? svg`<circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.6"></circle><path d="M8 4.6 V8 L10.4 9.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path>`
       : svg`<path d="M2 10 L3.5 5.5 C3.8 4.6 4.5 4 5.5 4 H10.5 C11.5 4 12.2 4.6 12.5 5.5 L14 10 V13 H2 Z M4.5 13 V14.5 M11.5 13 V14.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"></path>`;
     const stat = (k: string, v: string) => html`<span class="hs"><svg viewBox="0 0 16 16" aria-hidden="true">${ico(k)}</svg>${v}</span>`;
     return html`<div class=${"tile htile" + (big ? " big" : "")}>${ridge()}<span class="hsun" aria-hidden="true"></span>
-<div class="hhead"><div style="min-width: 0"><span class="eb">${wkend}</span>${big && sunset ? html`<div class="hset">${sunset}</div>` : nothing}</div>${hs[0] && hs[0].forecast ? html`<span class="hfc">${hs[0].forecast}</span>` : nothing}</div>
+<div class="hhead"><div style="min-width: 0"><span class="eb">${wkend}</span></div>${hs[0] && hs[0].forecast && !big ? html`<span class="hfc">${hs[0].forecast}</span>` : nothing}</div>
+${big ? html`<div class="hhero"><div class="hh1">${hs.length > 1 ? (today ? "Two hikes for today" : "Two hikes this weekend") : today ? "A hike for today" : "A hike this weekend"}</div>
+<div class="hh2">${[hs[0] && hs[0].forecast, sunset].filter(Boolean).map((x, i) => html`${i ? html`<i aria-hidden="true">·</i>` : nothing}<span>${x}</span>`)}</div></div>` : nothing}
 <div class="hrows">${hs.map((h) => {
       const g = this.hikeGrade(h);
       return html`<div class=${"hrow " + (h.kind === "moderate" ? "mod" : "easy") + (h.done ? " done" : "")}><button type="button" class="hopen" @click=${() => this.openHike(h)} aria-label=${h.name + ", open in AllTrails"}>
 ${this.hikeHill(h)}
 <span class="hmain"><span class="hkind">${h.done ? html`Hiked${h.stars ? html` · <em class="hst5">${"★".repeat(h.stars)}<i>${"★".repeat(5 - h.stars)}</i></em>` : nothing}` : html`${h.kind === "moderate" ? "Moderate" : "Easier"}${g.word ? html` · <em>${g.word}</em>` : nothing}`}</span>
 <b>${h.name.replace(/\s+Trail$/i, "")}</b>
-<span class="hst">${h.miles ? stat("mi", h.miles + " mi") : nothing}${h.gain ? stat("up", h.gain.toLocaleString() + " ft") : nothing}${h.drive ? stat("car", h.drive + " min") : nothing}</span>
+<span class="hst">${h.miles ? stat("mi", h.miles + " mi") : nothing}${h.gain ? stat("up", h.gain.toLocaleString() + " ft") : nothing}${big && hours(h) ? stat("time", "≈ " + dur(hours(h))) : nothing}${h.drive ? stat("car", h.drive + " min") : nothing}</span>
+${big && today && !h.done && isFinite(set) && hours(h) && set - this.now < 14 * 3600e3 ? ((st) => html`<span class=${"hstart" + (st < this.now ? " late" : "")}>${st < this.now ? "Too late to finish before dark today" : "Start by " + hmA(new Date(st)) + " to finish before dark"}</span>`)(Math.floor((set - hours(h) * 3600e3 - 15 * 60e3) / 900e3) * 900e3) : nothing}
 ${big && h.why && !h.done ? html`<span class="hwhy">${h.why}</span>` : nothing}</span></button>
 <button type="button" class="hdid" aria-label=${h.done ? "Change stars for " + h.name : "We did " + h.name} @click=${() => { this.rateHike = h.uid; this.requestUpdate(); }}>${h.done ? html`<span class="hbig">${h.stars || "✓"}</span><span>${h.stars ? "stars" : "done"}</span>` : html`<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5 L6.5 12 L13 4.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg><span>Did it</span>`}</button></div>`;
     })}</div>${this.hikeRater(hs)}</div>`;
