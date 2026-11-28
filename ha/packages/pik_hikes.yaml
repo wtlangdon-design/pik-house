@@ -11,10 +11,38 @@
 #     "why": "Waterfall at the end; low enough to stay mild.", "url": "https://www.alltrails.com/trail/…",
 #     "forecast": "Sat 58° / Sun 50°, dry", "until": "2026-11-29T20:00:00-08:00", "at": "…" }
 #
+# "Did it" on a trail ticks it off with stars (rating) and the day (hiked) added to its JSON; ticked trails
+# stay in the list as the history, and script.hikes_history hands them to whoever picks next weekend's.
+#
 # Needs a Local To-do list named "Weekend hikes" (Settings → Devices & services → Add integration →
 # Local To-do), and script.hikes_set exposed to Assist so the Claude connector can call it.
 
 script:
+  hikes_history:
+    alias: "Hikes: the ones we've done"
+    description: >-
+      The trails Tyler and Charlie have hiked from the Weekend hikes tile, newest first, with the day
+      and their stars (1 to 5; 0 means they didn't rate it). Check it before picking the weekend's trails:
+      skip trails rated 1 or 2, don't repeat one hiked in the last two months, and lean toward trails like
+      the ones rated 4 or 5. Also answers "what hikes have we done?" and "which did we like best?".
+    mode: parallel
+    sequence:
+      - action: todo.get_items
+        target: { entity_id: todo.weekend_hikes }
+        data: { status: completed }
+        response_variable: got
+      - variables:
+          result: >-
+            {% set ns = namespace(out=[]) %}
+            {% for i in got['todo.weekend_hikes']['items'] %}
+              {% set d = i.description | default('{}', true) %}
+              {% set d = d | from_json if d is match('^\\s*\\{') else {} %}
+              {% set ns.out = ns.out + [{'trail': i.summary, 'hiked': d.get('hiked', ''), 'stars': d.get('rating', 0) | int(0), 'kind': d.get('kind', ''), 'miles': d.get('miles', 0)}] %}
+            {% endfor %}
+            {{ {'hikes': ns.out | sort(attribute='hiked', reverse=true)} }}
+      - stop: "Done"
+        response_variable: result
+
   hikes_set:
     alias: "Hikes: set this weekend's trails"
     description: >-
@@ -25,6 +53,8 @@ script:
       why is one short sentence in plain words (what's there and why it suits this weekend's weather).
       url is the trail's AllTrails page (https://www.alltrails.com/trail/..., no tracking parameters).
       forecast is one short line for the weekend at the trailheads, e.g. "Sat 58°, Sun 50°, dry".
+      Call script.hikes_history first: skip trails they rated 1 or 2 stars, don't repeat one hiked in the
+      last two months, and lean toward trails like the ones they rated 4 or 5.
     mode: single
     fields:
       forecast:
@@ -120,7 +150,8 @@ script:
         data: { status: [needs_action, completed] }
         response_variable: got
       - variables:
-          old: "{{ got['todo.weekend_hikes']['items'] | map(attribute='uid') | list }}"
+          # only this weekend's open picks; hikes we did (ticked "Did it", with stars) stay as the history
+          old: "{{ got['todo.weekend_hikes']['items'] | selectattr('status', 'eq', 'needs_action') | map(attribute='uid') | list }}"
       - if: "{{ old | count > 0 }}"
         then:
           - action: todo.remove_item

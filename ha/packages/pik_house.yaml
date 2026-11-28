@@ -14,6 +14,8 @@
 
 input_text:
   pik_plants_quiet: { name: "Plants: groups watered or snoozed (group:until)", max: 255 }
+  # things ticked off on the house screen (Now list to-dos, the freeze checklist), shared by every screen
+  pik_checked: { name: "House screen: checked off", max: 255 }
 
 # Each watering group's thirst line (%): its sensor plant reading at or below this means water the group.
 # The Plants page and the house screen both read these; adjust with − / + on the Plants page.
@@ -246,11 +248,13 @@ automation:
         response_variable: fc
       - variables:
           low: "{{ (fc['weather.hallway_thermostat'].forecast[0].templow | default(99)) | round(0) | int }}"
-      - condition: "{{ low <= 32 }}"
+          # mid-November to mid-March freezing is normal, so only a deep cold snap (15° or colder) is worth a card
+          winter: "{{ (now().month * 100 + now().day) >= 1115 or (now().month * 100 + now().day) <= 315 }}"
+      - condition: "{{ low <= (15 if winter else 32) }}"
       - action: script.feed_post
         data:
           id: freeze
-          title: "{{ 'Hard freeze' if low <= 25 else 'Freeze' }} tonight. Low of {{ low }}°"
+          title: "{{ 'Deep freeze' if winter else ('Hard freeze' if low <= 25 else 'Freeze') }} tonight. Low of {{ low }}°"
           category: weather
           label: "Weather · tonight"
           detail: >-
