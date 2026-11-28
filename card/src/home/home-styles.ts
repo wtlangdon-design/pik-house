@@ -275,7 +275,8 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 .echart.mini{flex:1;min-height:36px;margin:0 -14px}
 .eaxis{position:relative;height:16px;margin:0 -14px}
 .estats{display:none;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
-.estats span{display:flex;flex-direction:column;font-size:10.5px;color:#9FB0C2;line-height:1.2;padding:8px 9px;border-radius:12px;background:rgba(255,255,255,.05)}
+.estats span{display:flex;flex-direction:column;gap:2px;font-size:11.5px;color:#A9B8C9;line-height:1.2;padding:9px 10px;border-radius:12px;background:rgba(255,255,255,.06);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.estats b small{font-family:var(--sans);font-size:10.5px;color:#9FB0C2}
 .estats b{font-family:var(--serif);font-weight:400;font-size:21px;color:#fff;line-height:1.05}
 .eaxis span{position:absolute;top:1px;transform:translateX(-50%);font-size:10px;color:#6F7F93;letter-spacing:.3px}
 .eaxis span:first-child{transform:none;padding-left:8px}

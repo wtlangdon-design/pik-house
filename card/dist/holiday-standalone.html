@@ -1797,7 +1797,8 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 .echart.mini{flex:1;min-height:36px;margin:0 -14px}
 .eaxis{position:relative;height:16px;margin:0 -14px}
 .estats{display:none;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
-.estats span{display:flex;flex-direction:column;font-size:10.5px;color:#9FB0C2;line-height:1.2;padding:8px 9px;border-radius:12px;background:rgba(255,255,255,.05)}
+.estats span{display:flex;flex-direction:column;gap:2px;font-size:11.5px;color:#A9B8C9;line-height:1.2;padding:9px 10px;border-radius:12px;background:rgba(255,255,255,.06);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.estats b small{font-family:var(--sans);font-size:10.5px;color:#9FB0C2}
 .estats b{font-family:var(--serif);font-weight:400;font-size:21px;color:#fff;line-height:1.05}
 .eaxis span{position:absolute;top:1px;transform:translateX(-50%);font-size:10px;color:#6F7F93;letter-spacing:.3px}
 .eaxis span:first-child{transform:none;padding-left:8px}
@@ -2295,7 +2296,7 @@ ${d.length?m:c`<div class="empty" style="padding-bottom: 0">Nothing on the calen
 <i class=${"ml k-grid"+(p?" on in":u?" on":"")}></i>
 <span class=${"mf k-grid"+(p||u?" on":"")}>${o("grid")}${n===null?"down":Math.abs(n).toFixed(1)}</span>
 </div>
-${e?c`<div class="estats"><span><b>${e.usage.toFixed(1)}</b>kWh used today</span><span><b>${e.imported.toFixed(1)}</b>from the grid</span><span><b>${e.solar.toFixed(1)}</b>from the sun</span><span><b>${e.self}%</b>self-powered</span></div>`:m}
+${e?c`<div class="estats"><span><b>${e.usage.toFixed(1)}<small> kWh</small></b>used today</span><span><b>${e.imported.toFixed(1)}<small> kWh</small></b>from the grid</span><span><b>${e.solar.toFixed(1)}<small> kWh</small></b>from the sun</span><span><b>${e.self}%</b>self-powered</span></div>`:m}
 <div class="echart mini">${Pe(this.hist,this.now,300,64,{noLoad:!0,pctLine:!0})}</div>
 <div class="eaxis"><span style=${"left: "+g(6)+"%"}>6a</span><span style=${"left: "+g(12)+"%"}>noon</span><span style=${"left: "+g(18)+"%"}>6p</span></div></button>`}let i=t.solar>.1?t.solar.toFixed(1)+" kW":t.out?"Grid down":t.pct+"%",s=t.solar>.1?"from the sun":t.out?"on the Powerwall":"in the Powerwall";return c`<button type="button" class="tile etile" @click=${()=>this.open("energy",()=>{this.sheet="energy"})}>
 <div class="etop"><div style="min-width: 0"><span class="eb">Energy${e?" \xB7 "+e.solar.toFixed(1)+" kWh today":""}</span><div class="enum">${i} <small>${s}</small></div><div class="esub">${t.main}</div></div>
