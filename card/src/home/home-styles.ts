@@ -906,4 +906,6 @@ button:focus-visible,[role=button]:focus-visible,a:focus-visible{outline:2px sol
 .lhead{display:flex;align-items:center;gap:14px}.lhtx{min-width:0;display:flex;flex-direction:column;gap:8px}
 .halo.sm{width:96px;height:96px;margin:0}.halo.sm .pikbtn svg{width:84px;height:84px}
 .home.busy .clock b{font-size:50px}
+.phead{display:none;position:relative;flex-direction:column;gap:6px;margin-top:10px}.phead b{font-family:var(--serif);font-weight:400;font-size:38px;line-height:1.05;color:#F4F8EE}.phead span{font-size:15px;color:#B9CDB0;line-height:1.35}
+@container (min-height: 560px){.ptile .phead{display:flex}.ptile .prows{justify-content:flex-end;padding-bottom:6px}}
 `;
