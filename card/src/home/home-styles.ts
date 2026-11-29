@@ -1076,4 +1076,5 @@ button:focus-visible,[role=button]:focus-visible,a:focus-visible{outline:2px sol
 .hyf>.f-hikes{flex:2.6 1 0}.hyf>.f-cellar{flex:1 1 0}.hyf>.f-trip{flex:1.1 1 0}.hyf>.f-plants{flex:1 1 0}.hyf>.f-smoker,.hyf>.f-del,.hyf>.f-din{flex:1 1 0}
 .hym>.m-plants,.hym>.m-energy{flex:0 0 calc((100% - 28px) * .375)}.hym>.m-week,.hym>.m-ahead{flex:1 1 0}
 .hystrips{display:flex;gap:14px;flex:none}.hystrips>.ed{flex:1}
+.hyed>.ed,.hystrips>.ed{flex:1 1 auto;width:100%}.hystrips>.ed{width:auto}
 `;

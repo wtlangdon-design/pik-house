@@ -2640,11 +2640,15 @@ ${hrs.length ? html`<div class="edrule"></div><div class="edhrs">${hrs.map((x) =
     const id = this.C.echo!.media_player!;
     const st = this.S(id);
     if (st && st.state === "playing") return this.musicTile();
+    // idle: the last thing played, its cover as the cue (same sources as the music tile)
+    if (Date.now() - this._lastAt > 600000) { this._lastAt = Date.now(); void this.loadLast(id); }
+    const last = this.C.music_device ? this.lastPlayed : null;
     const a = (st ? st.attributes : {}) as Record<string, unknown>;
-    const pic = String(a.entity_picture || "");
-    const title = String(a.media_title || "");
-    return html`<button type="button" class="ed edmusic" @click=${() => this.svc("media_player", "media_play", {}, { entity_id: id })}><span class="edlb">Recently played</span>
-<div class="edrow">${pic ? html`<img src=${pic} alt="" referrerpolicy="no-referrer">` : html`<span class="edcover"></span>`}<span class="edmt"><b class="edserif">${title.replace(/\s*\(feat\..*?\)/i, "") || "Music"}</b><span>Play again ›</span></span></div></button>`;
+    const title = last ? last.title : String(a.media_title || "");
+    const pic = last ? this.artFor(last.title, last.artist) : st && st.state === "paused" && a.entity_picture ? String(a.entity_picture) : "";
+    const go = () => { this.log("music", "tap"); if (last) this.playAgain(last); else this.svc("media_player", "media_play", {}, { entity_id: id }); };
+    return html`<button type="button" class="ed edmusic" @click=${go}><span class="edlb">${title ? "Recently played" : "Music"}</span>
+<div class="edrow">${pic ? html`<img src=${pic} alt="" referrerpolicy="no-referrer">` : html`<span class="edcover"></span>`}<span class="edmt"><b class="edserif">${title.replace(/\s*\(feat\..*?\)/i, "") || "Nothing yet"}</b><span>${title ? "Play again ›" : "Say “Hey Luna, play…”"}</span></span></div></button>`;
   }
   /** A low-relevance subject as a small editorial strip, still recognisable by its artwork. */
   private edStrip(id: string): TemplateResult {
