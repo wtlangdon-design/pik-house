@@ -1192,4 +1192,5 @@ button.edlink{all:unset;cursor:pointer;font-size:13px;font-weight:700;text-decor
 .edmtitle{font-size:18px;line-height:1.1;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .edmusic .edrow{align-items:center}.edmusic img,.edmusic .edcover{width:36px;height:36px}.edmt{flex:1}
 .edstats b{font-size:20px}
+.hyf>.f-ahead,.hyf>.f-week{flex:.8 1 0}.f-ahead .edahead b{font-size:40px}
 `;

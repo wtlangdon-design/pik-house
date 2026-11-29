@@ -2346,7 +2346,12 @@ ${dimmable(e) && isOn ? html`<input class="ldim" type="range" min="1" max="100" 
       feat = acts.slice().sort((a, b) => later(a) - later(b)).slice(0, 2);
       if (feat.length < 2 && edit.length) feat.push(edit[0]);
     }
-    else { feat = edit.slice(0, 2); if (!feat.length && acts.length) feat = acts.slice(0, 1); }
+    else {
+      feat = edit.slice(0, 2);
+      if (!feat.length && acts.length) feat = acts.slice(0, 1);
+      // never a lone, forced hero on a quiet day: the next trip or the week shares the space instead
+      if (feat.length === 1 && !acts.length) feat.push(this.tripAhead() ? "ahead" : "week");
+    }
     // the middle column: plants and energy, unless plants moved up; whatever's left becomes a recognisable strip
     const mid = [!feat.includes("plants") && this.groups().length ? "plants" : "", e ? "energy" : ""].filter(Boolean);
     // a busy day: the week at a glance fills the middle column under energy
@@ -2382,10 +2387,13 @@ ${dimmable(e) && isOn ? html`<input class="ldim" type="range" min="1" max="100" 
       if (id === "smoker") return this.edWrap(id, lift, this.smokeTile(), "f-smoker");
       if (id === "deliveries") return this.edWrap(id, lift, this.deliveriesTile(), "f-del");
       if (id === "dinners") return this.edWrap(id, lift, this.dinnersTile(), "f-din");
+      if (id === "ahead") return this.edWrap(id, lift, this.edAhead(), "f-ahead");
+      if (id === "week") return this.edWrap(id, lift, this.edWeek(), "f-week");
       return html``;
     };
     // the middle column: plants and energy at steady sizes, then the week (busy or travelling) or the next trip ahead
-    const third = pl.mode === "quiet" ? (this.tripAhead() ? "ahead" : this.week() ? "week" : "") : this.week() || this.calEvents.length ? "week" : "";
+    const third0 = pl.mode === "quiet" ? (this.tripAhead() ? "ahead" : this.week() ? "week" : "") : this.week() || this.calEvents.length ? "week" : "";
+    const third = pl.feat.includes(third0) ? (third0 === "ahead" ? "week" : "") : third0;
     const mids = pl.mid.filter((x) => x !== "week" && x !== "ahead").concat(third ? [third] : []);
     const mid = (id: string): TemplateResult => {
       if (id === "plants") return this.edWrap(id, lift, this.edPlants(), "m-plants");
