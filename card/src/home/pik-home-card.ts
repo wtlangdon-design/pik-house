@@ -13,7 +13,7 @@ import { LitElement, html, nothing, svg, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { homeStyles } from "./home-styles";
 import { onTrailGeo, trailGeo, trailMap, type LL, type MapTrail } from "./trailmap";
-import { city, destWx, legs, onDay, onDestWx, rough, stops, wxWord as wmoWord, type Leg, type Stop } from "./destwx";
+import { city, destWx, legs, onDay, onDestWx, rough, stops, wxWord as wmoWord, type Leg, type Stop, tzAbbr } from "./destwx";
 import { batteryGauge, bottleArt, bottleCrop, energyChart, groupRing, ico, niche, onBottleBox, plantIcon, type DayHist, type Pt, type Wine } from "./art";
 import { pikStyles } from "../styles";
 import { pikArt } from "../pik-art";
@@ -748,6 +748,17 @@ export class PikHomeCard extends LitElement {
     } else {
       pts.push({ code: (this.C.airport && this.C.airport.name) || "RNO", time: hmA(new Date(t.dep)), what: "Departs" });
       stops(t.e.summary + "\n" + (t.e.description || "")).forEach((st) => pts.push({ code: st.code, time: st.at || "", what: st.final ? "Arrives" : "Connect" }));
+    }
+    // the hero: the itinerary as artwork (a dashed arc over the ridgeline), each airport in its own local time
+    if (this.hy && this.tsize === "L" && pts.length >= 2) {
+      const n = pts.length, X = (i: number) => 8 + (84 * i) / (n - 1), Y = (i: number) => (i % 2 ? 62 : 52);
+      const d = pts.map((_, i) => (i ? `Q ${(X(i - 1) + X(i)) / 2} ${i % 2 ? 8 : 92} ${X(i)} ${Y(i)}` : `M ${X(0)} ${Y(0)}`)).join(" ");
+      const art = html`<div class="trart"><svg class="trsky" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${svg`
+<path d="M0 78 L8 70 L15 74 L24 62 L33 72 L41 66 L50 74 L60 64 L70 72 L79 60 L88 70 L100 64 L100 100 L0 100Z" fill="rgba(255,255,255,.05)"></path>
+<path d="M0 88 L12 80 L22 86 L35 78 L47 86 L58 80 L71 88 L84 79 L100 86 L100 100 L0 100Z" fill="rgba(0,0,0,.14)"></path>
+<path d=${d} fill="none" stroke="#F5C48A" stroke-width="1.6" stroke-dasharray="3 4" stroke-linecap="round" vector-effect="non-scaling-stroke"></path>`}</svg>
+${pts.map((p, i) => html`<div class=${"trpt" + (i === 0 ? " first" : i === n - 1 ? " last" : "")} style=${"left: " + X(i) + "%; top: " + Y(i) + "%"}><i></i><b>${p.code}</b><span>${p.time}${((z) => (z ? " " + z : ""))(tzAbbr(p.code, t.dep))}</span><small>${p.what}</small></div>`)}</div>`;
+      return { ls, strip: art };
     }
     const strip = html`<div class="troute">${pts.map((p, i) => html`${i ? html`<span class="trline" aria-hidden="true">${ico("trip", 14)}</span>` : nothing}<div class="trstop"><b>${p.code}</b><span>${p.time}</span><small>${p.what}</small></div>`)}</div>`;
     return { ls, strip };
@@ -1658,7 +1669,7 @@ ${ring(t)}<div class="tl"><b>${t.rang ? "Done" : this.left(t)}</b><span>${t.labe
     return html`<button type="button" class="tile trtile" @click=${() => this.openStory("trip")}>
 <div class="hhead"><span class="eb">${ico("trip")}Flight · ${whenWord(t.e.start, this.now)}</span>${t.delays.length ? html`<span class="tchip">${(this.C.airport && this.C.airport.name) || "Airport"}: ${t.delays[0].toLowerCase()}</span>` : nothing}</div>
 <div class="tleave">Leave at ${hmA(leave)}</div>
-<div class="sub">One hour before takeoff${t.drive ? " · " + t.drive + " drive now" : ""}</div>
+<div class="sub">One hour before takeoff${this.hy && this.tsize === "L" ? " · " + new Date(t.dep).toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" }) : ""}${t.drive ? " · " + t.drive + " drive now" : ""}</div>
 ${strip}
 ${t.change ? html`<div class="tchg">${t.change.title}</div>` : nothing}
 ${wx.length && this.tsize !== "L" ? html`<div class="twx">${wx.map((w) => html`<span class=${rough(w.code ?? 0) ? "rough" : ""}><b>${w.s.city}${w.s.final ? "" : " · layover"}</b>${w.temp ?? w.hi}° ${wmoWord(w.code ?? 0).toLowerCase()}</span>`)}</div>` : nothing}

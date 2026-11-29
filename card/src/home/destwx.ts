@@ -110,3 +110,19 @@ export function legs(text: string): Leg[] {
   return out;
 }
 export function city(code: string): string { return AIRPORTS[code] ? AIRPORTS[code][0] : code; }
+
+const TZ: Record<string, string> = {};
+([["America/Los_Angeles", "RNO SFO OAK SJC SMF LAX BUR SAN PSP LAS PDX SEA"], ["America/Phoenix", "PHX"], ["America/Denver", "SLC BOI DEN ABQ"],
+  ["America/Anchorage", "ANC"], ["Pacific/Honolulu", "HNL OGG"], ["America/Chicago", "DFW DAL IAH HOU AUS SAT MCI ICT MSP ORD MDW STL BNA MSY"],
+  ["America/New_York", "DTW ATL SAV CLT RDU MCO MIA FLL TPA IAD DCA BWI PHL EWR JFK LGA BOS"], ["America/Bahia_Banderas", "PVR"], ["America/Mazatlan", "SJD"],
+  ["America/Cancun", "CUN"], ["America/Mexico_City", "MEX GDL OAX ZIH"], ["America/Merida", "MID"], ["America/Vancouver", "YVR"], ["Europe/London", "LHR"], ["Europe/Paris", "CDG"]] as const)
+  .forEach(([z, cs]) => cs.split(" ").forEach((c) => { TZ[c] = z; }));
+/** The airport's local zone as people write it ("PST", "MST", "EST") on a given day, or "" if we don't know it. */
+export function tzAbbr(code: string, at: number): string {
+  const z = TZ[code];
+  if (!z) return "";
+  try {
+    const p = new Intl.DateTimeFormat("en-US", { timeZone: z, timeZoneName: "short" }).formatToParts(new Date(at)).find((x) => x.type === "timeZoneName");
+    return p && !/^GMT/.test(p.value) ? p.value : "";
+  } catch (_) { return ""; }
+}
