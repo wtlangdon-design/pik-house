@@ -931,5 +931,5 @@ button:focus-visible,[role=button]:focus-visible,a:focus-visible{outline:2px sol
 .s-ahead{background:linear-gradient(120deg,#2F416A 0%,#253451 55%,#1C2741 100%)}
 .s-dinners{background:linear-gradient(120deg,#7A5A34,#4D3E2A)}
 .home.hy .ptile .plhead{display:flex}.home.hy .hym .ptile .plhead b{font-size:32px}.home.hy .hym .ptile .plhead span{font-size:14px}
-.home.hy .hym .ptile .prows{justify-content:flex-end}
+.home.hy .hym .ptile .prows{justify-content:space-evenly;gap:0}.home.hy .hym .ptile .pfoot{display:none}.home.hy .hym .ptile .plhead{margin-top:2px;gap:2px}.home.hy .hym .ptile .prow2{font-size:15px;line-height:20px}
 `;

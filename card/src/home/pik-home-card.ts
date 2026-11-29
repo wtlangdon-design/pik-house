@@ -1403,7 +1403,7 @@ ${t ? html`<div class="edaily col"><div><b>${t.solar.toFixed(1)}<small> kWh</sma
     return html`<div class="tile ptile" role="button" tabindex="0" @click=${() => this.open("plants", () => this.C.plants_path && this.navigate(this.C.plants_path))}>
 <svg class="leaves" viewBox="0 0 200 200" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">${svg`<g fill="#9FD18B" fill-opacity=".07"><path d="M200 60 C150 70 120 110 130 170 C170 160 200 120 200 60Z"></path><path d="M170 200 C160 150 180 110 230 95 C235 140 215 180 170 200Z"></path><path d="M120 200 C105 165 120 130 160 120 C165 155 150 185 120 200Z"></path></g>`}</svg>
 ${((pl) => html`<span class="eb" style=${"position: relative; color: " + (pl.tone === "dry" ? "#FFB27A" : pl.tone === "quiet" ? "#C9D6C2" : "#A8D99A")}>${ico("plants")}${pl.text}</span>`)(this.plantsLine())}
-<div class="plhead"><b>${dry.length ? "Check the " + dry.map((g) => g.room.toLowerCase()).join(" and ") + "." : gs.length && gs.every((g) => g.state === "offline") ? "The sensors aren't reporting." : "No watering due today."}</b><span>${dry.length ? (dry.length > 1 ? "Their sensors are" : "Its sensor is") + " below the watering line. Check the soil; water if it's dry." : next ? next.room + " is closest to its line, " + (next.m - next.thr) + " points to spare." : ""}</span></div>
+<div class="plhead"><b>${dry.length ? "Check the " + dry.map((g) => g.room.toLowerCase()).join(" and ") + "." : gs.length && gs.every((g) => g.state === "offline") ? "The sensors aren't reporting." : "No watering due today."}</b><span>${dry.length ? (dry.length > 1 ? "Their sensors are" : "Its sensor is") + " below the watering line. Check the soil; water if it's dry." : next ? "First to check: " + next.room + "." : ""}</span></div>
 <div class="prows">${gs.map((g) => html`<div class=${"prow2" + (g.dry ? " dry" : "")}><span class="pi">${plantIcon(g.room, 15, g.dry ? "#FFB27A" : "#A8D99A")}</span><span class="pn">${g.room}</span><span class="pb"><i style=${"width: " + (g.live ? Math.min(100, (g.m / 60) * 100) : 0) + "%"}></i><u style=${"left: " + Math.min(100, (g.thr / 60) * 100) + "%"}></u></span><b>${g.live ? g.m + "%" : "—"}</b></div>`)}</div><div class="pfoot"><span>${total ? total + " plants · " : ""}${dry.length ? (dry.length > 1 ? dry.length + " groups need water" : "below its line") : next ? "next up: " + next.room + ", " + (next.m - next.thr) + " pts to spare" : gs.length + " groups"}</span>${dry.length && this.C.plants_quiet ? html`<button type="button" class="pwater" @click=${watered}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 C5.5 5 4 7.2 4 9.6 a4 4 0 0 0 8 0 C12 7.2 10.5 5 8 1.5Z" fill="currentColor"></path></svg>Watered</button>` : nothing}</div></div>`;
   }
 
@@ -2039,7 +2039,7 @@ ${first ? html`<div style="color: #F0B25E">• Tomorrow ${/T/.test(first.start) 
     // a busy day: Pik moves up beside the clock so Up next gets the room (Pik keeps full size while talking)
     const busy = !talking && today.filter((r) => !r.past).length > 2;
     // hybrid: on an empty day Pik gets room to breathe and Up next shrinks to what it holds
-    const idle = this.hy && !talking && !today.filter((r) => !r.past).length && !this.nowFeed(feed, []).length;
+    const idle = this.hy && !talking && !today.filter((r) => !r.past).length && !this.nowFeed(feed, ["outside", "weather", "hikes", "dinners", "trip", "deliveries"]).length;
     const halo = html`<div class=${"halo" + (busy ? " sm" : idle ? " lg" : "")}><button type="button" class=${"pikbtn pik " + pikCls} aria-label="Talk to Pik" @click=${() => this.tapPik()}>${pikArt("Pik")}</button></div>`;
     const chips = html`<div class="uschips">${people.map((p) => {
       const st = this.S(p.person);
@@ -2349,7 +2349,7 @@ ${dimmable(e) && isOn ? html`<input class="ldim" type="range" min="1" max="100" 
     };
     const TOPIC: Record<string, Topic> = { trip: "trip", smoker: "smoker", deliveries: "deliveries", plants: "plants", dinners: "dinners", hikes: "hikes", cellar: "cellar", energy: "energy" };
     // feature sizes: a hero takes everything; two shared cards split by weight (a map or a hero-ish trip gets more)
-    const W: Record<string, number> = { hikes: 1.35, trip: 1.1, smoker: 1.2, plants: 1, cellar: 0.8, dinners: 0.8, deliveries: 0.8 };
+    const W: Record<string, number> = { hikes: 1.75, trip: 1.1, smoker: 1.2, plants: 1, cellar: 0.8, dinners: 0.8, deliveries: 0.8 };
     const fslot = (id: string) => {
       const big = pl.mode === "priority" || (id === "hikes" && pl.feat.length === 1);
       const s: Slot = { id, topic: TOPIC[id] || "calendar", area: "", size: id === "hikes" || big ? "L" : "W", cols: [1, 3], body: body(id) };
@@ -2394,7 +2394,7 @@ ${dimmable(e) && isOn ? html`<input class="ldim" type="range" min="1" max="100" 
     const st = stops(t.e.summary + "\n" + (t.e.description || "")).slice(-1)[0];
     return html`<button type="button" class="hys s-ahead" @click=${() => this.flash((st ? st.city + " · " : "") + hmA(new Date(t.dep)) + " departure")}>
 <span class="hyart plane">${ico("trip", 24)}</span>
-<span class="hytx"><span class="eb">Looking ahead</span><b>${this.tripAheadWord()}${st ? " · " + st.city : ""} · leave at ${hmA(new Date(t.dep - 3600e3))}</b></span>${chev}</button>`;
+<span class="hytx"><span class="eb">Looking ahead${st ? " · " + st.city : ""}</span><b>${this.tripAheadWord()} · leave at ${hmA(new Date(t.dep - 3600e3))}</b></span>${chev}</button>`;
   }
   private houseTile(id: string, e: Energy | null, timers: PoolTimer[]): TemplateResult {
     if (id === "timers") return this.timersTile(timers);
