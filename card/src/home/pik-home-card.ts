@@ -1210,7 +1210,7 @@ ${t ? html`<div class="chips"><span class="echip"><b>${t.solar.toFixed(1)}</b> k
     };
     return html`<div class="tile ptile" role="button" tabindex="0" @click=${() => this.open("plants", () => this.C.plants_path && this.navigate(this.C.plants_path))}>
 <svg class="leaves" viewBox="0 0 200 200" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">${svg`<g fill="#9FD18B" fill-opacity=".07"><path d="M200 60 C150 70 120 110 130 170 C170 160 200 120 200 60Z"></path><path d="M170 200 C160 150 180 110 230 95 C235 140 215 180 170 200Z"></path><path d="M120 200 C105 165 120 130 160 120 C165 155 150 185 120 200Z"></path></g>`}</svg>
-<span class="eb" style=${"position: relative; color: " + (dry.length ? "#FFB27A" : "#A8D99A")}>${dry.length ? "Water: " + dry.map((g) => g.room).join(", ") : "Plants · all happy"}</span>
+<span class="eb" style=${"position: relative; color: " + (dry.length ? "#FFB27A" : "#A8D99A")}>${dry.length ? "Water: " + dry.map((g) => g.room).join(", ") : gs.some((g) => g.m !== null && g.m !== undefined) ? "Plants · all happy" : "Plants · waiting on the sensors"}</span>
 <div class="prows">${gs.map((g) => html`<div class=${"prow2" + (g.dry ? " dry" : "")}><span class="pi">${plantIcon(g.room, 15, g.dry ? "#FFB27A" : "#A8D99A")}</span><span class="pn">${g.room}</span><span class="pb"><i style=${"width: " + (g.live ? Math.min(100, (g.m / 60) * 100) : 0) + "%"}></i><u style=${"left: " + Math.min(100, (g.thr / 60) * 100) + "%"}></u></span><b>${g.live ? g.m + "%" : "—"}</b></div>`)}</div><div class="pfoot"><span>${total ? total + " plants · " : ""}${dry.length ? (dry.length > 1 ? dry.length + " groups need water" : "below its line") : next ? "next up: " + next.room + ", " + (next.m - next.thr) + " pts to spare" : gs.length + " groups"}</span>${dry.length && this.C.plants_quiet ? html`<button type="button" class="pwater" @click=${watered}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 C5.5 5 4 7.2 4 9.6 a4 4 0 0 0 8 0 C12 7.2 10.5 5 8 1.5Z" fill="currentColor"></path></svg>Watered</button>` : nothing}</div></div>`;
   }
 
@@ -1498,10 +1498,12 @@ ${tonight ? html`<button type="button" class="dtonight" @click=${() => { this.lo
 ${prep ? html`<div class="dprep">For tomorrow: ${prep}</div>` : nothing}
 <div class="dlist">${rest.map((d) => html`<span><i>${this.dayWord(d.day)}</i>${d.title}</span>`)}</div></div>`;
   }
-  private weekTile(): TemplateResult {
-    const w = this.week()!;
-    return html`<button type="button" class="tile wktile" @click=${() => this.openWeekStory()}><span class="eb">This week · from Pik</span>
-<div class="wkhead">${w.head}</div>${w.lines.slice(0, 2).map((l) => html`<div class="wkline">${l}</div>`)}</button>`;
+  /** Pik's weekly note, as a line in Pik's own bubble (Sunday and Monday); tap for the full week. */
+  private weekNote(): TemplateResult | typeof nothing {
+    const w = this.week();
+    const wd = new Date(this.now).getDay();
+    if (!w || !(wd === 0 || wd === 1)) return nothing;
+    return html`<button type="button" class="wknote" @click=${() => this.openWeekStory()}><span>This week</span><b>${w.head}</b><i aria-hidden="true">›</i></button>`;
   }
   private weekStory(): TemplateResult {
     const w = this.week()!;
@@ -1724,7 +1726,6 @@ ${first ? html`<div style="color: #F0B25E">• Tomorrow ${/T/.test(first.start) 
       { id: "outside", topic: "weather" as Topic, score: this.outsideScore(), fr: "1.2fr", body: () => this.outsideTile() },
       { id: "weather", topic: "weather" as Topic, score: this.S(this.C.weather) && !this.outside().length ? this.rank("weather", 0.8) : -99, fr: "1fr", body: () => this.weatherTile() },
       { id: "dinners", topic: "dinners" as Topic, score: this.dinnersScore(), fr: "1.4fr", body: () => this.dinnersTile() },
-      { id: "week", topic: "week" as Topic, score: this.week() ? this.rank("week", this.weekBoost()) : -99, fr: "1.6fr", body: () => this.weekTile() },
     ];
     const shown = cand.filter((c) => c.score > -50).sort((x, y) => y.score - x.score);
     // the right-hand column is the house right now; the big grid is plans and picks, plus anything urgent
@@ -1817,6 +1818,7 @@ ${first ? html`<div style="color: #F0B25E">• Tomorrow ${/T/.test(first.start) 
 <div class="bubble" aria-live=${talking ? "off" : "polite"}>
 <div class="who"><span>Pik</span></div>
 <div class=${"line" + (this.headline().length > 110 ? " s3" : this.headline().length > 70 ? " s2" : "")}>${this.headline()}</div>
+${this.weekNote()}
 </div>
 ${this.nowPanel(today, feed, main.concat(stack).map((t) => t.id))}
 <div class="leftfoot">
@@ -2053,7 +2055,6 @@ ${hrs.length ? html`<div class="whrs">${hrs.map((x) => html`<span><small>${new D
       { id: "hikes", score: this.hikes().length ? this.rank("hikes", 0.9 + this.hikeBoost()) : -99, body: () => this.hikesTile() },
       { id: "plants", score: this.groups().length ? this.rank("plants", 1.5 + (this.groups().some((g) => g.dry) ? 3 : 0)) : -99, body: () => this.plantsTile() },
       { id: "cellar", score: this.cellarItems.length ? this.rank("cellar", 1 + (this.dayPart === "evening" ? 1 : 0)) : -99, body: () => this.cellarTile() },
-      { id: "week", score: this.week() ? this.rank("week", this.weekBoost()) : -99, body: () => this.weekTile() },
     ];
     const houseRow = house.filter((h) => h.show).map((h) => h.id);
     const pickRow = picks.filter((c) => c.score > -50).sort((a, b) => b.score - a.score);
@@ -2065,7 +2066,7 @@ ${hrs.length ? html`<div class="whrs">${hrs.map((x) => html`<span><small>${new D
 <div style="min-width: 0"><div class="ph-clock">${hm(d)} <span>${d.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })}</span></div>
 <div class="wxl">${this.outTemp()} ${this.wxWord().toLowerCase()}${this.hi !== null ? ", high " + this.hi : ""}${this.S(this.C.thermostat) ? " · " + Math.round(Number(this.S(this.C.thermostat)!.attributes.current_temperature || 0)) + "° inside" : ""}</div></div>
 </div>
-<div class="bubble ph-bub"><div class="who"><span>Pik</span></div><div class="line">${this.headline()}</div></div>
+<div class="bubble ph-bub"><div class="who"><span>Pik</span></div><div class="line">${this.headline()}</div>${this.weekNote()}</div>
 ${moms.map((m) => this.banner(m))}
 <div class="uschips">${people.map((p) => {
       const st = this.S(p.person);

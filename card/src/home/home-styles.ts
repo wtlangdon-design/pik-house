@@ -74,6 +74,10 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 .pikbtn svg{width:184px;height:184px}
 .mini{display:block}.mini svg{width:100%!important;height:100%!important}
 .bubble{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:15px 18px;display:flex;flex-direction:column;gap:6px;min-height:0;overflow:hidden}
+.wknote{display:flex;align-items:baseline;gap:10px;width:100%;margin-top:6px;padding:10px 0 0;border:0;border-top:1px solid var(--line);background:none;text-align:left;font:inherit;color:var(--ink);cursor:pointer}
+.wknote span{flex:none;font-size:11px;letter-spacing:1.3px;text-transform:uppercase;font-weight:700;color:var(--clay)}
+.wknote b{flex:1;min-width:0;font-size:14px;font-weight:500;line-height:1.35;color:var(--mute2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.wknote i{flex:none;font-style:normal;font-size:18px;color:var(--clay)}
 .bubble .who{font-size:12px;letter-spacing:1.5px;text-transform:uppercase;color:var(--clay);font-weight:600;display:flex;justify-content:space-between;align-items:center}
 .bubble .line{font-family:var(--serif);font-size:23px;line-height:1.16}
 .bubble .line.s2{font-size:20px}.bubble .line.s3{font-size:18px}
