@@ -2711,6 +2711,7 @@ ${e(i)}<div class="tl"><b>${i.rang?"Done":this.left(i)}</b><span>${i.label}</spa
 <div class="sub">One hour before takeoff${this.hy&&this.tsize==="L"?" \xB7 "+new Date(t.dep).toLocaleDateString([],{weekday:"long",month:"short",day:"numeric"}):""}${t.drive?" \xB7 "+t.drive+" drive now":""}</div>
 ${r}
 ${t.change?c`<div class="tchg">${t.change.title}</div>`:f}
+${this.hy&&this.tsize!=="L"?(l=>l.length?c`<div class="tpack"><b>Pik's packing note</b>${l.join(" ")}</div>`:f)(this.packNotes(t)):f}
 ${s.length&&this.tsize!=="L"?c`<div class="twx">${s.map(l=>c`<span class=${ge(l.code??0)?"rough":""}><b>${l.s.city}${l.s.final?"":" \xB7 layover"}</b>${l.temp??l.hi}° ${vt(l.code??0).toLowerCase()}</span>`)}</div>`:f}
 ${s.length&&this.tsize==="L"?(l=>c`<div class="twxl">${s.map(u=>c`<div class=${"twxs"+(ge(u.code??0)?" rough":"")}><span class="eb">${this.hy?u.s.city+(u.s.final?" arrival":" layover"):c`${u.s.final?"Landing in":"Connecting in"} ${u.s.city}${u.s.at?" \xB7 "+u.s.at:""}`}</span>
 <div class="twxt">${u.temp??u.hi}°<small>${vt(u.code??0)}</small></div><div class="twxhl">High ${u.hi}° · low ${u.lo}°${(u.rain??0)>=30?" \xB7 "+u.rain+"% rain/snow":""}</div></div>`)}
