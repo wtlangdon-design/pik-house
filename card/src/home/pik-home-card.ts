@@ -271,7 +271,7 @@ export class PikHomeCard extends LitElement {
       if (!el) return;
       const hk = (k + "H") as "midH" | "railH";
       if (el.clientHeight !== this._tight[hk]) { this._tight[hk] = el.clientHeight; if (this._tight[k]) { this._tight[k] = false; changed = true; return; } }
-      const over = [...el.children].some((c) => { const r = (c as HTMLElement).getBoundingClientRect(), b = el.getBoundingClientRect(); return r.bottom > b.bottom + 2; }) || [...el.querySelectorAll(".ed, .tile")].some((e) => (e as HTMLElement).scrollHeight > (e as HTMLElement).clientHeight + 2);
+      const over = [...el.children].some((c) => { const r = (c as HTMLElement).getBoundingClientRect(), b = el.getBoundingClientRect(); return r.bottom > b.bottom + 2; }) || [...el.querySelectorAll(".ed, .tile")].some((e) => (e as HTMLElement).scrollHeight > (e as HTMLElement).clientHeight + 12);
       if (over && !this._tight[k]) { this._tight[k] = true; this._tightAt = Date.now(); changed = true; }
     });
     if (changed) this.requestUpdate();
