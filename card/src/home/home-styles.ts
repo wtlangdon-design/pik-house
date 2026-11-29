@@ -1356,4 +1356,11 @@ button[disabled]{cursor:not-allowed}
 .edmusic{background:linear-gradient(150deg,#6B6E4D,#4C513D)}
 .av{filter:brightness(.85)}
 .hyg .hyr>.r-out{flex:0 0 auto}
+.hym.tight .edweek .edh.wk{display:none}
+.hym.tight .edweek .edwlist>span:nth-child(n+3),.hym.tight .edweek .edwlist .more{display:none}
+.hym.tight .edplant .eds{display:none}
+.hym.tight>.m-energy{min-height:0}
+.hyr.tight .edhrs{display:none}
+.hyr.tight .edrooms .edroom:nth-child(n+3){display:none}
+.hyr.tight .edmusic .edmtitle{font-size:18px}
 `;

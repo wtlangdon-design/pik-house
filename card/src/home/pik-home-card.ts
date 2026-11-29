@@ -253,7 +253,25 @@ export class PikHomeCard extends LitElement {
   private _nowBoxH = 0;
   private _nowCeil = 99;
   private _nowCeilAt = 0;
+  /** Columns whose content doesn't fit go compact (fewer list rows, no week headline) instead of clipping. Once
+   *  compact at a given column height they stay compact until that height changes, so it can't flip back and forth. */
+  private _tight = { mid: false, rail: false, midH: 0, railH: 0 };
+  private fitColumns(): void {
+    const root = this.shadowRoot;
+    if (!root || !this.hy || this.narrow) return;
+    let changed = false;
+    ([["mid", ".hym"], ["rail", ".hyr"]] as const).forEach(([k, sel]) => {
+      const el = root.querySelector(sel) as HTMLElement | null;
+      if (!el) return;
+      const hk = (k + "H") as "midH" | "railH";
+      if (el.clientHeight !== this._tight[hk]) { this._tight[hk] = el.clientHeight; if (this._tight[k]) { this._tight[k] = false; changed = true; return; } }
+      const over = [...el.children].some((c) => { const r = (c as HTMLElement).getBoundingClientRect(), b = el.getBoundingClientRect(); return r.bottom > b.bottom + 2; }) || [...el.querySelectorAll(".ed")].some((e) => (e as HTMLElement).scrollHeight > (e as HTMLElement).clientHeight + 2);
+      if (over && !this._tight[k]) { this._tight[k] = true; changed = true; }
+    });
+    if (changed) this.requestUpdate();
+  }
   protected updated(): void {
+    this.fitColumns();
     if (!this.narrow) {
       const box = this.shadowRoot?.querySelector(".now .rows") as HTMLElement | null;
       const rows = box ? ([...box.querySelectorAll(".nrow")] as HTMLElement[]) : [];
@@ -2554,8 +2572,8 @@ ${this.cmdNote("light:" + id, "sheet")}
     const strips = pl.mode === "busy" ? pl.strips.filter((x) => x !== "ahead").slice(0, 1) : [];
     return html`<div class=${"hyg ed-on mode-" + pl.mode + (playing ? " playing" : "")}>
 <div class="hyf">${pl.feat.map(feat)}${pl.under.length ? html`<div class="hystrips">${pl.under.map((id) => this.edStrip(id))}</div>` : nothing}</div>
-<div class=${"hym" + (mids.length < 3 && !strips.length ? " two" : "")}>${mids.map(mid)}${strips.map((id) => this.edStrip(id))}</div>
-<div class="hyr">${this.S(this.C.thermostat) ? this.edWrap("inside", lift, this.edInside(), "r-inside") : nothing}
+<div class=${"hym" + (mids.length < 3 && !strips.length ? " two" : "") + (this._tight.mid ? " tight" : "")}>${mids.map(mid)}${strips.map((id) => this.edStrip(id))}</div>
+<div class=${"hyr" + (this._tight.rail ? " tight" : "")}>${this.S(this.C.thermostat) ? this.edWrap("inside", lift, this.edInside(), "r-inside") : nothing}
 ${this.S(this.C.weather) ? this.edWrap("weather", lift, this.edOutside(), "r-out") : nothing}
 ${(this.C.lights || []).length ? this.edWrap("lights", lift, this.edLights(), "r-lights") : nothing}
 ${mp ? this.edWrap("music", lift, this.edMusic(), "r-music") : nothing}</div>
