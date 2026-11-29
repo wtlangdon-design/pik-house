@@ -14,7 +14,7 @@ import { repeat } from "lit/directives/repeat.js";
 import { homeStyles } from "./home-styles";
 import { onTrailGeo, trailGeo, trailMap, type LL, type MapTrail } from "./trailmap";
 import { destWx, onDay, onDestWx, rough, stops, wxWord as wmoWord, type Stop } from "./destwx";
-import { batteryGauge, bottleArt, bottleCrop, energyChart, groupRing, niche, onBottleBox, plantIcon, type DayHist, type Pt, type Wine } from "./art";
+import { batteryGauge, bottleArt, bottleCrop, energyChart, groupRing, ico, niche, onBottleBox, plantIcon, type DayHist, type Pt, type Wine } from "./art";
 import { pikStyles } from "../styles";
 import { pikArt } from "../pik-art";
 import { condWord, fetchEvents, liveGroups, num, parseDesc, parseQuiet, poolTimers, whenWord, writeQuiet, type CalEvent, type Hass, type HState, type LiveConfig, type PoolTimer, type TodoItem } from "../live";
@@ -1264,7 +1264,7 @@ ${!evs.length && !allDay.length ? html`<div class="empty" style="padding-bottom:
       const d0 = new Date(this.now); d0.setHours(0, 0, 0, 0);
       const at = (hh: number) => ((hh - 6) / 15) * 100;
       return html`<button type="button" class="tile etile mini" @click=${() => this.open("energy", () => { this.sheet = "energy"; })}>
-<div class="ehead"><span class="eb">Energy</span><span class=${"epill " + src}>${src === "sun" ? "On solar" : src === "bat" ? "On Powerwall" : "On grid"}</span></div>
+<div class="ehead"><span class="eb">${ico("solar")}Energy</span><span class=${"epill " + src}>${src === "sun" ? "On solar" : src === "bat" ? "On Powerwall" : "On grid"}</span></div>
 <div class="ehero"><div class="enow"><b>${e.house.toFixed(1)}<small> kW</small></b><span>the house is using${t ? html`<em class="esun"><br>${t.solar.toFixed(1)} kWh of sun today</em>` : nothing}</span></div>
 <div class="ebat">${batteryGauge(e.pct, e.bat > 0.05, 15, 38)}<span>${e.pct}%</span></div></div>
 <div class="mflow">
@@ -1274,18 +1274,37 @@ ${!evs.length && !allDay.length ? html`<div class="empty" style="padding-bottom:
 <i class=${"ml k-grid" + (buying ? " on in" : selling ? " on" : "")}></i>
 <span class=${"mf k-grid" + (buying || selling ? " on" : "")}>${I("grid")}${g === null ? "down" : Math.abs(g).toFixed(1)}</span>
 </div>
-${t ? html`<div class="estats"><span><b>${t.usage.toFixed(1)}<small> kWh</small></b>used today</span><span><b>${t.imported.toFixed(1)}<small> kWh</small></b>from the grid</span><span><b>${t.solar.toFixed(1)}<small> kWh</small></b>from the sun</span><span><b>${t.self}%</b>self-powered</span></div>` : nothing}
+${t ? html`<div class="estats"><span><b>${t.solar.toFixed(1)}<small> kWh</small></b>solar today</span><span><b>${t.usage.toFixed(1)}<small> kWh</small></b>used today</span><span><b>${t.self}%</b>self-powered</span></div>` : nothing}
 <div class="echart mini">${energyChart(this.hist, this.now, 300, 64, { noLoad: true, pctLine: true })}</div>
 <div class="eaxis"><span style=${"left: " + at(6) + "%"}>6a</span><span style=${"left: " + at(12) + "%"}>noon</span><span style=${"left: " + at(18) + "%"}>6p</span></div></button>`;
     }
-    const big = e.solar > 0.1 ? e.solar.toFixed(1) + " kW" : e.out ? "Grid down" : e.pct + "%";
-    const lbl = e.solar > 0.1 ? "from the sun" : e.out ? "on the Powerwall" : "in the Powerwall";
+    const big = e.house.toFixed(1) + " kW";
+    const lbl = "the house is using";
     return html`<button type="button" class="tile etile" @click=${() => this.open("energy", () => { this.sheet = "energy"; })}>
-<div class="etop"><div style="min-width: 0"><span class="eb">Energy${t ? " · " + t.solar.toFixed(1) + " kWh today" : ""}</span><div class="enum">${big} <small>${lbl}</small></div><div class="esub">${e.main}</div></div>
+<div class="etop"><div style="min-width: 0"><span class="eb">${ico("solar")}Energy · live</span><div class="enum">${big} <small>${lbl}</small></div><div class="esub">${e.main}</div></div>
 <div class="egauge">${batteryGauge(e.pct, e.bat > 0.05, 20, 54)}<span>${e.pct}%</span></div></div>
-<div class="estats wide"><span><b>${e.house.toFixed(1)}<small> kW</small></b>using now</span>${t ? html`<span><b>${t.usage.toFixed(1)}<small> kWh</small></b>used today</span><span><b>${t.imported.toFixed(1)}<small> kWh</small></b>from grid</span><span><b>${t.self}%</b>self-powered</span>` : nothing}</div>
+${t ? html`<div class="estats wide"><span><b>${t.solar.toFixed(1)}<small> kWh</small></b>solar today</span><span><b>${t.usage.toFixed(1)}<small> kWh</small></b>used today</span><span><b>${t.self}%</b>self-powered</span></div>` : nothing}
 <div class="echart">${energyChart(this.hist, this.now, 300, 86, { noLoad: true, pctLine: true })}</div>
 <div class="eaxis wide">${[[6, "6a"], [12, "noon"], [18, "6p"]].map(([hh, l]) => html`<span style=${"left: " + ((Number(hh) - 6) / 15) * 100 + "%"}>${l}</span>`)}</div></button>`;
+  }
+
+  /** The house in the middle, solar above, the Powerwall to the left and the grid to the right. A connector only
+   *  lights up (with its arrow pointing the way power is going) when that path is actually carrying power. */
+  private flowHouse(e: Energy): TemplateResult {
+    const g = e.grid, gOff = e.out || g === null;
+    const sun = e.solar > 0.05, chg = e.bat > 0.05, dis = e.bat < -0.05, buy = !!g && g < -0.05, sell = !!g && g > 0.05;
+    const node = (cls: string, icon: string, k: string, v: string, sub: string, dim: boolean) => html`<div class=${"hn " + cls + (dim ? " dim" : "")}>${ico(icon, 20)}<span class="hk">${k}</span><b>${v}</b><span class="hs">${sub}</span></div>`;
+    // dir: 1 = towards the house, -1 = away from it, 0 = idle
+    const link = (cls: string, dir: number, label: string) => html`<div class=${"hl " + cls + (dir ? " on" : "")} aria-label=${label}><i></i>${dir ? html`<em class=${dir > 0 ? "in" : "out"}>›</em>` : nothing}</div>`;
+    return html`<div class="hflow" role="img" aria-label=${e.main}>
+${node("h-sun", "solar", "Solar", e.solar.toFixed(1) + " kW", sun ? "generating" : "resting", !sun)}
+${link("l-sun", sun ? 1 : 0, sun ? "Solar into the house" : "No solar")}
+${node("h-bat", "battery", "Powerwall", e.pct + "%", chg ? "charging " + e.bat.toFixed(1) + " kW" : dis ? "powering " + (-e.bat).toFixed(1) + " kW" : "standby", !chg && !dis)}
+${link("l-bat", dis ? 1 : chg ? -1 : 0, dis ? "Powerwall into the house" : chg ? "Charging the Powerwall" : "Powerwall idle")}
+${node("h-home", "home", "House", e.house.toFixed(1) + " kW", "using now", false)}
+${link("l-grid", buy ? 1 : sell ? -1 : 0, buy ? "Buying from the grid" : sell ? "Selling to the grid" : "Grid idle")}
+${node("h-grid", "grid", "Grid", gOff ? (e.out ? "Down" : "—") : Math.abs(g!).toFixed(1) + " kW", e.out ? "outage" : g === null ? "no reading" : buy ? "importing" : sell ? "exporting" : "idle", !buy && !sell)}
+</div>`;
   }
 
   /** Sun → home ← Powerwall / grid, as live nodes with moving connectors. */
@@ -1312,11 +1331,11 @@ ${node("fn-grid", gridI, "Grid", g === null ? "Down" : Math.abs(g) < 0.05 ? "Idl
     const t = this.energyToday();
     return html`<div class="ebig">
 <div class="ebhead"><div style="flex: 1; min-width: 0"><div class="kicker" style="color: #9FB0C4">Energy · today</div><div class="h1" style="color: #fff; font-size: 48px">${e.main}.</div><div style="font-size: 18px; color: #C9D3DE; margin-top: 6px">${e.sub}.</div></div>
-${closeBtn ? html`<button type="button" class="done" style="color: #fff" @click=${() => { this.sheet = ""; }}>Done</button>` : nothing}</div>
+${closeBtn ? html`<button type="button" class="done" style="color: #fff" @click=${() => { this.sheet = ""; }}>Close</button>` : nothing}</div>
 <div class="ebchart">${energyChart(this.hist, this.now, 1100, 300, { big: true })}
 <div class="elegend"><span><i style="background: #FFC861"></i>Sun today</span><span><i class="ghost"></i>Yesterday</span><span><i class="dash"></i>House</span><span><i style="background: #8EDB9A"></i>Powerwall</span></div></div>
-${this.flowRow(e)}
-${t ? html`<div class="chips"><span class="echip"><b>${t.solar.toFixed(1)}</b> kWh from the sun</span><span class="echip"><b>${t.usage.toFixed(1)}</b> kWh used</span><span class="echip"><b>${t.self}%</b> on your own power</span><span class="echip"><b>${t.exported.toFixed(1)}</b> kWh sold back</span></div>` : nothing}
+${this.flowHouse(e)}
+${t ? html`<div class="edaily"><div><b>${t.solar.toFixed(1)}<small> kWh</small></b><span>Solar generated today</span></div><div><b>${t.usage.toFixed(1)}<small> kWh</small></b><span>Used today</span></div><div><b>${t.self}%</b><span>Self-powered today</span></div>${t.exported > 0.05 ? html`<div><b>${t.exported.toFixed(1)}<small> kWh</small></b><span>Sold back today</span></div>` : nothing}</div>` : nothing}
 </div>`;
   }
 
@@ -1336,7 +1355,7 @@ ${t ? html`<div class="chips"><span class="echip"><b>${t.solar.toFixed(1)}</b> k
     };
     return html`<div class="tile ptile" role="button" tabindex="0" @click=${() => this.open("plants", () => this.C.plants_path && this.navigate(this.C.plants_path))}>
 <svg class="leaves" viewBox="0 0 200 200" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">${svg`<g fill="#9FD18B" fill-opacity=".07"><path d="M200 60 C150 70 120 110 130 170 C170 160 200 120 200 60Z"></path><path d="M170 200 C160 150 180 110 230 95 C235 140 215 180 170 200Z"></path><path d="M120 200 C105 165 120 130 160 120 C165 155 150 185 120 200Z"></path></g>`}</svg>
-${((pl) => html`<span class="eb" style=${"position: relative; color: " + (pl.tone === "dry" ? "#FFB27A" : pl.tone === "quiet" ? "#C9D6C2" : "#A8D99A")}>${pl.text}</span>`)(this.plantsLine())}
+${((pl) => html`<span class="eb" style=${"position: relative; color: " + (pl.tone === "dry" ? "#FFB27A" : pl.tone === "quiet" ? "#C9D6C2" : "#A8D99A")}>${ico("plants")}${pl.text}</span>`)(this.plantsLine())}
 <div class="prows">${gs.map((g) => html`<div class=${"prow2" + (g.dry ? " dry" : "")}><span class="pi">${plantIcon(g.room, 15, g.dry ? "#FFB27A" : "#A8D99A")}</span><span class="pn">${g.room}</span><span class="pb"><i style=${"width: " + (g.live ? Math.min(100, (g.m / 60) * 100) : 0) + "%"}></i><u style=${"left: " + Math.min(100, (g.thr / 60) * 100) + "%"}></u></span><b>${g.live ? g.m + "%" : "—"}</b></div>`)}</div><div class="pfoot"><span>${total ? total + " plants · " : ""}${dry.length ? (dry.length > 1 ? dry.length + " groups need water" : "below its line") : next ? "next up: " + next.room + ", " + (next.m - next.thr) + " pts to spare" : gs.length + " groups"}</span>${dry.length && this.C.plants_quiet ? html`<button type="button" class="pwater" @click=${watered}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 C5.5 5 4 7.2 4 9.6 a4 4 0 0 0 8 0 C12 7.2 10.5 5 8 1.5Z" fill="currentColor"></path></svg>Watered</button>` : nothing}</div></div>`;
   }
 
@@ -1354,14 +1373,14 @@ ${((pl) => html`<span class="eb" style=${"position: relative; color: " + (pl.ton
     const nudge = (d: number) => { if (!isFinite(sp)) return; this.log("inside", "tap"); this.svc("climate", "set_temperature", { temperature: Math.round((sp + d) * 2) / 2 }, { entity_id: this.C.thermostat }); };
     const isNum = (x: number) => isFinite(x);
     if (this.tsize === "C") return html`<div class=${"tile itile compact" + (heat ? " heat" : cool ? " cool" : "")}>
-<span class="eb">Inside${heat ? " · heating" : cool ? " · cooling" : ""}</span>
+<span class="eb">${ico("inside")}Inside${heat ? " · heating" : cool ? " · cooling" : ""}</span>
 <div class="crow"><button type="button" class="nudge" aria-label="Cooler" @click=${() => nudge(-0.5)}>−</button>
 <button type="button" class="cnum" @click=${() => this.open("inside", () => this.moreInfo(this.C.thermostat!))} aria-label="Thermostat">${isNum(cur) ? Math.round(cur) + "°" : "—"}</button>
 <button type="button" class="nudge" aria-label="Warmer" @click=${() => nudge(0.5)}>+</button></div>
 <div class="isub">${heat ? "Heating to " + sp + "°" : cool ? "Cooling to " + sp + "°" : isNum(sp) ? "Set to " + sp + "°" : ""}</div>
 </div>`;
     return html`<div class=${"tile itile" + (heat ? " heat" : cool ? " cool" : "")}>
-<span class="eb">Inside${heat ? " · heating" : cool ? " · cooling" : ""}</span>
+<span class="eb">${ico("inside")}Inside${heat ? " · heating" : cool ? " · cooling" : ""}</span>
 <div class="dialrow">
 <button type="button" class="nudge" aria-label="Cooler" @click=${() => nudge(-0.5)}>−</button>
 <button type="button" class="dialbtn" @click=${() => this.open("inside", () => this.moreInfo(this.C.thermostat!))} aria-label="Thermostat">
@@ -1407,7 +1426,7 @@ ${heat ? svg`<path d="M44 64 c-5 0 -8 -3 -8 -7 c0 -4 4 -6 5 -10 c3 3 2 5 2 6 c1 
 <circle cx="50" cy="50" r="49" fill=${"url(#" + rid + "s)"}></circle><circle cx="50" cy="50" r="17" fill=${"url(#" + rid + "l)"}></circle><circle cx="50" cy="50" r="11.5" fill="none" stroke="#fff" stroke-opacity=".25" stroke-width=".6"></circle><circle cx="50" cy="50" r="2.4" fill="#0C0B0F"></circle>`}</svg></span>`;
       return html`<div class=${"tile mtile idle" + (la ? " hasart" : " noart")} style=${"--mh: " + hue}>
 ${la ? html`<img class="mfull" src=${la} alt="" referrerpolicy="no-referrer"><span class="mshade" aria-hidden="true"></span>` : nothing}
-<div class="mhead"><span class="eb">${last ? "Last played" : "Music"}</span></div>
+<div class="mhead"><span class="eb">${ico("music")}${last ? "Recently played" : "Music"}</span></div>
 <button type="button" class="mmeta mrow2" @click=${() => this.open("music", () => this.moreInfo(id))} aria-label="Volume and more">
 ${last ? html`<span class="mart2" aria-hidden="true">${sleeve}${la ? html`<img class="mcov" src=${la} alt="" referrerpolicy="no-referrer">` : html`<span class="mcov mtype"><b>${last.title}</b><i>${last.artist}</i></span>`}</span>` : sleeve}<span class="mtxt"><span class="mtitle">${last ? last.title : "Nothing on"}</span>
 <span class=${"msub" + (last ? "" : " wrap")}>${last ? last.artist : this.C.music_device ? "Pick something to start on the Echo" : "Say “Hey Luna, play…”"}</span></span></button>
@@ -1572,7 +1591,7 @@ ${ring(t)}<div class="tl"><b>${t.rang ? "Done" : this.left(t)}</b><span>${t.labe
     const kinds = (["red", "rose", "white"] as const).map((k) => ({ k, c: ws.filter((w) => w.kind === k).reduce((a, w) => a + w.count, 0) })).filter((x) => x.c);
     return html`<button type="button" class="tile wall vc" @click=${go}>
 <div class="varch">${f ? photo(f, "vimg") : nothing}</div>
-<div class="vside"><span class="eb">${df ? "Drink first" : "From the cellar"}</span>
+<div class="vside"><span class="eb">${ico("cellar")}${df ? "Open this one soon" : "From the cellar"}</span>
 <div class="vname">${f ? short(f.name) : "The cellar"}</div>
 <div class="vwhy">${[why, f && f.value ? "$" + Math.round(f.value) : ""].filter(Boolean).join(" · ")}</div>
 <div class="vbar">${kinds.map((x) => html`<i class=${x.k} style=${"flex: " + x.c}></i>`)}</div>
@@ -1588,7 +1607,7 @@ ${ring(t)}<div class="tl"><b>${t.rang ? "Done" : this.left(t)}</b><span>${t.labe
     const arrive = new Date(t.dep - 3600e3);
     const wx = this.tripWx(t).filter((w) => w.ready);
     return html`<button type="button" class="tile trtile" @click=${() => this.openStory("trip")}>
-<div class="hhead"><span class="eb">Flight · ${whenWord(t.e.start, this.now)}</span>${t.delays.length ? html`<span class="tchip">${(this.C.airport && this.C.airport.name) || "Airport"}: ${t.delays[0].toLowerCase()}</span>` : nothing}</div>
+<div class="hhead"><span class="eb">${ico("trip")}Flight · ${whenWord(t.e.start, this.now)}</span>${t.delays.length ? html`<span class="tchip">${(this.C.airport && this.C.airport.name) || "Airport"}: ${t.delays[0].toLowerCase()}</span>` : nothing}</div>
 <div class="big">${name || t.e.summary}</div>
 <div class="sub">${t.leave ? html`<b>Leave by ${hmA(new Date(t.leave))}</b> · ${t.drive} drive` : html`Departs ${hmA(dep)} · leave home by ${hmA(arrive)}`}</div>
 ${t.change ? html`<div class="tchg">${t.change.title}</div>` : nothing}
@@ -1678,7 +1697,7 @@ ${prep ? html`<div class="dprep">For tomorrow: ${prep}</div>` : nothing}
       : svg`<path d="M2 10 L3.5 5.5 C3.8 4.6 4.5 4 5.5 4 H10.5 C11.5 4 12.2 4.6 12.5 5.5 L14 10 V13 H2 Z M4.5 13 V14.5 M11.5 13 V14.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"></path>`;
     const stat = (k: string, v: string) => html`<span class="hs"><svg viewBox="0 0 16 16" aria-hidden="true">${ico(k)}</svg>${v}</span>`;
     return html`<div class=${"tile htile" + (big ? " big" : "")}>${ridge()}<span class="hsun" aria-hidden="true"></span>
-<div class="hhead"><div style="min-width: 0"><span class="eb">${wkend}</span></div>${hs[0] && hs[0].forecast && !big ? html`<span class="hfc">${hs[0].forecast}</span>` : nothing}</div>
+<div class="hhead"><div style="min-width: 0"><span class="eb">${ico("hikes")}${wkend}</span></div>${hs[0] && hs[0].forecast && !big ? html`<span class="hfc">${hs[0].forecast}</span>` : nothing}</div>
 ${big ? html`<div class="hhero"><div class="hh1">${hs.length > 1 ? (today ? "Two hikes for today" : "Two hikes this weekend") : today ? "A hike for today" : "A hike this weekend"}</div>
 <div class="hh2">${[hs[0] && hs[0].forecast, sunset].filter(Boolean).map((x, i) => html`${i ? html`<i aria-hidden="true">·</i>` : nothing}<span>${x}</span>`)}</div></div>` : nothing}
 ${big ? ((mt, bx) => (mt.length ? html`<div class="hmapw" data-mapbox="tile">${bx ? trailMap(mt, bx[0], bx[1], { pad: 30, bleed: 0, homeEdge: this.homeEdge(hs), flat: true }) : nothing}</div>` : nothing))(this.mapTrails(hs), this._mapBox.tile) : nothing}
@@ -1723,7 +1742,7 @@ ${big && h.why && !h.done ? html`<span class="hwhy">${h.why}</span>` : nothing}<
     const fc = hs[0] && hs[0].forecast;
     return html`<div class="story hikestory">${ridge(true)}
 <div class="kicker" style="color: #8A4320">This weekend · AllTrails${fc ? " · " + fc : ""}</div>
-<div class="h1" style="font-size: 54px; color: #2B1A12">${hs.length > 1 ? "Two hikes to try" : "A hike to try"}</div>
+<div class="h1" style="font-size: 54px; color: #2B1A12">${hs.length > 1 ? "Two ways to get outside" : "One way to get outside"}</div>
 <div class="hbody"><div class="hcards">${hs.map((h) => html`<button type="button" class="hcard" @click=${(ev: Event) => { ev.stopPropagation(); this.openHike(h); }}>
 <span class="hkind"><i class=${"hpin " + (h.kind === "moderate" ? "mod" : "easy")}>${hs.indexOf(h) + 1}</i>${h.kind === "moderate" ? "Moderate" : "Easier"}</span><div class="hname">${h.name}</div><div class="hst">${this.hikeStats(h)}</div>${h.why ? html`<div class="hwhy">${h.why}</div>` : nothing}<span class="hgo">Open in AllTrails ›</span></button>`)}</div>${((mt) => (mt.length ? html`<div class="hsmaps"><div class="hsmap" data-mapbox="story">${this._mapBox.story ? trailMap(mt, this._mapBox.story[0], this._mapBox.story[1], { home: this.homeLL(), pad: 34, bleed: 0, flat: true }) : nothing}<span class="hsml">The trails and home</span></div></div>` : nothing))(this.mapTrails(hs))}</div></div>`;
   }
@@ -1779,7 +1798,7 @@ ${focus && focus.dry && names.length ? html`<div class="namechips" style="margin
     const win = !fb || !fb.by ? "" : fb.by < y ? "Past its best, so drink it soon" : fb.from && fb.from > y ? "Hold until " + fb.from : fb.by === y ? "At its best this year" : "Ready now · best by " + fb.by;
     return html`<div class="story dark-s winestory">
 <div class="wfeat">${f ? html`<div class="wbig">${niche(f, 360, undefined, f.name === df)}</div>
-<div class="kicker" style="color: #E2A6A0">${f.name === df ? "Drink this one first" : "From your cellar"}</div>
+<div class="kicker" style="color: #E2A6A0">${f.name === df ? "Open this one soon" : "From your cellar"}</div>
 <div class="h1" style="font-size: 40px">${f.name}</div>
 <div class="wmeta">${[f.producer, f.region, f.grape].filter(Boolean).join(" · ")}${f.value ? html`<br><b>$${Math.round(f.value)}</b> a bottle` : nothing}${f.count > 1 ? " · " + f.count + " on hand" : ""}</div>${win ? html`<div class="wwin">${win}</div>` : nothing}` : nothing}</div>
 <div class="wright">
@@ -1993,7 +2012,7 @@ ${talking ? this.stage(pikCls, side) : nothing}
     const people = this.C.people || [];
     const feed = this.nowFeed(allFeed, shown);
     return html`<div class="panel now">
-<div class="phead"><span class="eb">Now</span><span class="legend">${people.map((p) => html`<i style=${"background: " + p.color}></i>${p.name}`)}<i style="background: #5E8A5A"></i>Both</span></div>
+<div class="phead"><span class="eb">${ico("plans")}Up next</span><span class="legend">${people.map((p) => html`<i style=${"background: " + p.color}></i>${p.name}`)}<i style="background: #5E8A5A"></i>Both</span></div>
 <div class="rows">${repeat(today.map((r, i) => ({ r, i, done: !!r.ck && this.isChecked(r.ck) })).sort((a, b) => (a.done === b.done ? a.i - b.i : a.done ? 1 : -1)).slice(0, this.nowCap(today.length, feed.length)), (x) => x.r.key, ({ r, done }) => html`<div class=${"nrow" + (r.past ? " past" : "") + (done ? " ticked" : "")}><button type="button" class="nmain" @click=${() => r.tap && r.tap()}>
 <span class="t">${r.t}${r.tsub ? html`<small>${r.tsub}</small>` : nothing}</span><span class="c" style=${"background: " + r.color}></span><span class="w"><b>${r.what}</b>${r.note ? html`<small>${r.note}</small>` : nothing}</span></button>${r.ck ? html`<button type="button" class=${"nck" + (done ? " on" : "")} aria-label=${done ? "Mark not done" : "Mark done"} @click=${() => this.toggleCheck(r.ck!)}></button>` : nothing}</div>`)}${repeat(feed, (f) => f.uid, (f) => {
       const p = this.person(f.who);
@@ -2037,7 +2056,7 @@ ${pages.length > 1 && this.talk !== "listen" && this.talk !== "think" ? html`<di
     const rm = (r: Rule) => { this.svc("todo", "remove_item", { item: r.uid }, { entity_id: this.C.rules }); this.flash("Okay, that rule's gone."); };
     const keep = (r: Rule) => { const j = Object.assign({}, parseDesc(this.ruleItems.find((i) => i.uid === r.uid)?.description) as Record<string, unknown>, { state: "on", by: this.whoHere() }); this.svc("todo", "update_item", { item: r.uid, description: JSON.stringify(j) }, { entity_id: this.C.rules }); this.flash("Done. The screen will follow that."); };
     return html`<div class="scrim" @click=${() => { this.sheet = ""; }}></div><div class="sheet">
-<div class="shtop"><h2>Pik's notes</h2><button type="button" class="done" @click=${() => { this.sheet = ""; }}>Done</button></div>
+<div class="shtop"><h2>Pik's notes</h2><button type="button" class="done" @click=${() => { this.sheet = ""; }}>Close</button></div>
 <div style="display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 34px; flex: 1; min-height: 0">
 <div style="overflow: auto; min-height: 0">
 ${sug.length ? html`<div class="eb" style="color: var(--clay)">Pik suggests</div>${sug.map((r) => html`<div class="rule"><div class="rw">${r.words}${r.why ? html`<small>${r.why}</small>` : nothing}</div><button type="button" class="chip on" @click=${() => keep(r)}>Yes</button><button type="button" class="chip" @click=${() => rm(r)}>No thanks</button></div>`)}<div style="height: 18px"></div>` : nothing}
@@ -2097,7 +2116,7 @@ ${pic ? html`<img class="bimg" src=${pic} alt="Live view" @click=${() => this.mo
     if (col) gs.sort((a, b) => Number(b.on > 0) - Number(a.on > 0));
     const open = (room: string) => { this.log("inside", "open"); this.lightsRoom = room; this.sheet = "lights"; this.requestUpdate(); };
     return html`<div class=${"tile lightsT" + (col ? " col" : "")}>
-<button type="button" class="lhead" @click=${() => open("")}><span class="eb">Lights · ${gs.reduce((a, g) => a + g.on, 0)} on</span><span class="lall">${col ? "All ›" : "All lights ›"}</span></button>
+<button type="button" class="lhead" @click=${() => open("")}><span class="eb">${ico("lights")}Lights · ${gs.reduce((a, g) => a + g.on, 0)} on</span><span class="lall">${col ? "All ›" : "All lights ›"}</span></button>
 <div class="lgrid">${gs.map((g) => html`<button type="button" class=${"lg" + (g.on ? " on" : "")} @click=${() => open(g.name)}><b>${g.name}</b>${g.on ? html`<span class="lcnt" aria-label=${g.on + (g.on > 1 ? " lights on" : " light on")}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5a4.6 4.6 0 0 0-2.7 8.3c.5.4.8.9.8 1.5v.7h3.8v-.7c0-.6.3-1.1.8-1.5A4.6 4.6 0 0 0 8 1.5z" fill="currentColor"></path><path d="M6.3 13.6h3.4M6.8 15h2.4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"></path></svg>${g.on}</span>` : nothing}</button>`)}</div></div>`;
   }
 
@@ -2160,7 +2179,7 @@ ${dimmable(e) && isOn ? html`<input class="ldim" type="range" min="1" max="100" 
     const hrs = this.hours(14).filter((x) => x.t > this.now).filter((_, i) => i % 2 === 1).slice(0, 5);
     return html`<button type="button" class=${"tile wtile " + kind + (night ? " dark" : "")} @click=${() => w && this.moreInfo(this.C.weather!)}>
 <svg class="wart" viewBox="0 0 120 90" aria-hidden="true">${kind === "sun" ? svg`<circle cx="86" cy="30" r="17" fill="#FFD48A"></circle><circle cx="86" cy="30" r="26" fill="#FFD48A" opacity=".22"></circle>` : kind === "night" ? svg`<path d="M92 14 a18 18 0 1 0 12 30 a14 14 0 1 1 -12 -30z" fill="#F3E7C6"></path><circle cx="40" cy="20" r="1.4" fill="#F3E7C6"></circle><circle cx="58" cy="10" r="1" fill="#F3E7C6"></circle><circle cx="22" cy="34" r="1.1" fill="#F3E7C6"></circle>` : svg`<ellipse cx="78" cy="34" rx="30" ry="14" fill="#FFFFFF" opacity=".85"></ellipse><ellipse cx="62" cy="40" rx="22" ry="11" fill="#FFFFFF" opacity=".7"></ellipse>${kind === "rain" ? svg`<path d="M60 56 l-4 10 M74 56 l-4 10 M88 56 l-4 10" stroke="#BFD8F2" stroke-width="2.4" stroke-linecap="round"></path>` : kind === "snow" ? svg`<circle cx="60" cy="60" r="2.2" fill="#fff"></circle><circle cx="74" cy="66" r="2.2" fill="#fff"></circle><circle cx="88" cy="60" r="2.2" fill="#fff"></circle>` : nothing}`}</svg>
-<span class="eb">Outside</span>
+<span class="eb">${ico("weather")}Outside</span>
 <div class="wbig">${this.outTemp()}</div>
 <div class="wsub">${this.S(this.C.sun)?.state === "below_horizon" && /^(sunny|clear-night)$/.test(st) ? "Clear" : condWord(st)}${this.hi !== null ? " · high " + this.hi + "°" : ""}${lo !== null ? " · low " + lo + "°" : ""}${typeof a.wind_speed === "number" && (a.wind_speed as number) >= 15 ? " · windy" : ""}</div>
 ${hrs.length ? html`<div class="whrs">${hrs.map((x) => html`<span><small>${new Date(x.t).toLocaleTimeString([], { hour: "numeric" }).replace(/\s/g, "").toLowerCase()}</small>${x.temp}°</span>`)}</div>` : nothing}

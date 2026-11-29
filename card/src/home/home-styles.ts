@@ -2,11 +2,15 @@
 import { css } from "lit";
 
 export const homeStyles = css`
-:host{display:block;--cream:#F1E8DA;--card:#FCF8F1;--ink:#2A221B;--mute:#7A6C5E;--mute2:#5E5145;--line:#E6DACB;--line2:#EFE5D8;--clay:#9A5530;--sun:#F0B25E;--green:#5E8A5A;--blue:#3F6E9A;--serif:'Instrument Serif',Georgia,serif;--sans:'Instrument Sans',system-ui,sans-serif;font-family:var(--sans);color:var(--ink)}
+:host{display:block;--cream:#F3EADD;--card:#FCF8F0;--ink:#3C3025;--mute:#7A6C5E;--attn:#B85E32;--r-card:24px;--r-inner:14px;--ok:#66845C;--warn:#C18B48;--urgent:#B54B35;--offline:#938B80;--mute2:#5E5145;--line:#E6DACB;--line2:#EFE5D8;--clay:#9A5530;--sun:#F0B25E;--green:#5E8A5A;--blue:#3F6E9A;--serif:'Instrument Serif',Georgia,serif;--sans:'Instrument Sans',system-ui,sans-serif;font-family:var(--sans);color:var(--ink)}
 *{box-sizing:border-box}
 button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .root{width:var(--pw,1280px);height:var(--ph,800px);position:relative;overflow:hidden;background:var(--cream)}
 .eb{font-size:12px;letter-spacing:1.5px;text-transform:uppercase;color:var(--mute);font-weight:600}
+.eb .ico{flex:none;width:1.2em;height:1.2em;margin:-2px .45em 0 0;vertical-align:middle;opacity:.9}
+button:focus-visible,[role=button]:focus-visible,a:focus-visible{outline:2px solid var(--clay);outline-offset:3px}
+.num,.enum,.big,.tdays b,.twxd b{font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion: reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 .serif{font-family:var(--serif);font-weight:400}
 
 /* ---------- Home ---------- */
@@ -814,4 +818,27 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 .nmore{display:block;width:100%;margin-top:6px;padding:9px 0 2px;border:0;border-top:1px solid var(--line);background:none;font:inherit;font-size:13.5px;font-weight:600;color:var(--clay);text-align:left;cursor:pointer}
 .now .empty small{display:block;margin-top:6px;font-size:13px;color:var(--mute)}
 .calstale{margin-top:6px;font-size:12px;color:var(--mute)}
+
+/* ---- energy: the house in the middle ---- */
+.hflow{display:grid;grid-template-columns:minmax(0,1fr) 72px minmax(0,1.1fr) 72px minmax(0,1fr);grid-template-rows:auto 44px auto;align-items:center;justify-items:center;color:#F3EDE3}
+.hn{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:150px;padding:14px 18px;border-radius:var(--r-inner);background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);text-align:center}
+.hn .ico{opacity:.9;margin-bottom:2px}.hn .hk{font-size:11px;letter-spacing:1.3px;text-transform:uppercase;font-weight:700;color:#A9B6C8}
+.hn b{font-family:var(--serif);font-weight:400;font-size:34px;line-height:1.05;color:#fff;font-variant-numeric:tabular-nums}.hn .hs{font-size:13px;color:#C9D3DE}
+.hn.dim{opacity:.55}
+.h-sun{grid-column:3;grid-row:1;background:rgba(255,200,97,.10);border-color:rgba(255,200,97,.25)}.h-sun .ico{color:#FFC861}
+.h-bat{grid-column:1;grid-row:3;background:rgba(142,219,154,.08);border-color:rgba(142,219,154,.22)}.h-bat .ico{color:#8EDB9A}
+.h-home{grid-column:3;grid-row:3;min-width:190px;padding:18px 22px;background:rgba(255,255,255,.11);border-color:rgba(255,255,255,.2)}.h-home b{font-size:42px}
+.h-grid{grid-column:5;grid-row:3;background:rgba(143,194,240,.08);border-color:rgba(143,194,240,.22)}.h-grid .ico{color:#8FC2F0}
+.hl{position:relative;display:flex;align-items:center;justify-content:center}
+.hl i{display:block;background-image:linear-gradient(90deg,rgba(255,255,255,.22) 50%,transparent 0);background-size:8px 2px;height:2px;width:100%}
+.l-sun{grid-column:3;grid-row:2;height:100%;width:2px}.l-sun i{width:2px;height:100%;background-image:linear-gradient(180deg,rgba(255,255,255,.22) 50%,transparent 0);background-size:2px 8px}
+.l-bat{grid-column:2;grid-row:3;width:100%}.l-grid{grid-column:4;grid-row:3;width:100%}
+.hl.on i{background-image:none;background:var(--hc);box-shadow:0 0 8px var(--hc)}
+.l-sun{--hc:#FFC861}.l-bat{--hc:#8EDB9A}.l-grid{--hc:#8FC2F0}
+.hl em{position:absolute;font-style:normal;font-size:22px;font-weight:700;line-height:1;color:var(--hc);text-shadow:0 0 6px rgba(0,0,0,.4)}
+/* arrows point toward the house (in) or away from it (out) */
+.l-bat em.in{transform:none}.l-bat em.out{transform:scaleX(-1)}.l-grid em.in{transform:scaleX(-1)}.l-grid em.out{transform:none}.l-sun em.in{transform:rotate(90deg)}
+.edaily{display:flex;gap:12px}.edaily div{flex:1;display:flex;flex-direction:column;gap:2px;padding:12px 16px;border-radius:var(--r-inner);background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08)}
+.edaily b{font-family:var(--serif);font-weight:400;font-size:28px;color:#fff;font-variant-numeric:tabular-nums}.edaily b small{font-family:var(--sans);font-size:13px;color:#C9D3DE}.edaily span{font-size:13px;color:#A9B6C8}
+.ebig{gap:14px!important}
 `;

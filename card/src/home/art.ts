@@ -196,3 +196,25 @@ export function groupRing(g: { room: string; m: number; thr: number; dry: boolea
 <line x1=${size / 2 + (r - 7) * Math.cos(tk)} y1=${size / 2 + (r - 7) * Math.sin(tk)} x2=${size / 2 + (r + 7) * Math.cos(tk)} y2=${size / 2 + (r + 7) * Math.sin(tk)} stroke="#E3893B" stroke-width="2.5" stroke-linecap="round"></line>`}</svg>
 <span class="gicon">${plantIcon(g.room, size * 0.5, col)}</span></div>`;
 }
+
+/** The house's line-icon family: 24-unit grid, 1.6 rounded stroke, drawn in the text colour. Icons sit beside a
+ *  label (eyebrows, buttons), never on their own to carry meaning. */
+const LINE_ICONS: Record<string, string> = {
+  trip: "M3 11l18-8-8 18-2-8-8-2zM11 13l5-5",
+  home: "M3 10l9-7 9 7v11h-7v-7h-4v7H3z",
+  plants: "M12 22v-9m0 3C5 16 3 9 4 5c5 0 8 3 8 8 0-6 3-9 8-10 1 7-1 11-8 13z",
+  cellar: "M7 3h10l1 6a6 6 0 0 1-12 0zM12 15v6m-5 0h10M6 9h12",
+  lights: "M9 18v-3a7 7 0 1 1 6 0v3zM9 21h6",
+  solar: "M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8zM12 2v2m0 16v2M2 12h2m16 0h2M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2",
+  plans: "M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM7 3v4m10-4v4M3 10h18",
+  hikes: "M2 20l8-15 5 9 3-5 4 11zM7 11l3 3 3-3",
+  weather: "M6 17a4 4 0 0 1-1-8 7 7 0 0 1 13 2 3 3 0 0 1 0 6z",
+  battery: "M4 6h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zM22 10v4M5 9h12v6H5z",
+  grid: "M12 2L4 22m8-20 8 20M7 10h10M5 16h14M3 7h18",
+  inside: "M9 14V5a3 3 0 0 1 6 0v9a5 5 0 1 1-6 0zM12 8v9",
+  music: "M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0a3 3 0 1 1 6 0zM20 16a3 3 0 1 1-6 0a3 3 0 1 1 6 0z",
+  check: "m5 12 5 5 9-10",
+};
+export function ico(name: string, size = 14): TemplateResult {
+  return html`<svg class="ico" width=${size} height=${size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${svg`<path d=${LINE_ICONS[name] || ""}></path>`}</svg>`;
+}
