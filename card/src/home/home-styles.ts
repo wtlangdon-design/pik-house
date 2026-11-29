@@ -1394,4 +1394,7 @@ button[disabled]{cursor:not-allowed}
 .edoffl{opacity:1!important;color:#E2E6D6}
 .av{filter:brightness(.78)}
 .edplant.act .edleaf{top:auto;bottom:-46px;right:-26px;opacity:.2}
+.edpot{top:14px!important;bottom:auto!important;right:14px;width:68px;opacity:.5}
+.eddin2 .edh{padding-right:66px}
+.eddel .edh{padding-right:96px}
 `;

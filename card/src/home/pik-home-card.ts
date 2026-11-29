@@ -1077,7 +1077,8 @@ ${pts.map((p, i) => html`<div class=${"trpt" + (i === 0 ? " first" : i === n - 1
       return { ck: allDay ? hkey(e.start + e.summary) : undefined, key: e.start + e.summary, t: allDay ? "All day" : hm(s), tsub: tom ? "Tomorrow" : undefined, color: this.colorFor(forWho(e)), who: forWho(e) || "?", what: this.hy && /\bflight\b/i.test(e.summary) ? this.edWhat(e).replace(/ · .*$/, "") : e.summary, note: this.hy && /\bflight\b/i.test(e.summary) ? ((ss) => (ss.length > 1 ? "via " + ss.slice(0, -1).map((x) => x.city).join(", ") + " · " : "") + ((this.C.airport && this.C.airport.name) || "RNO"))(stopsFrom(e.summary + "\n" + (e.description || ""))) : lv || (e.location ? e.location.split(",")[0] : from ? "from " + from : ""), tap: () => this.open("calendar", () => this.flash(e.summary + (e.location ? " · " + e.location : ""))) };
     };
     todays.forEach((e) => rows.push(evRow(e, false)));
-    this.feed().filter((f) => f.cat === "package").forEach((f) => rows.push({ key: f.uid, t: "Today", color: "#5E8A5A", what: f.title, note: f.label, tap: f.primary }));
+    // packages go in Up next only when no deliveries tile is showing them already
+    this.feed().filter((f) => f.cat === "package" && !(this.hy && this._hyShown.includes("deliveries") && this.isDelivery(f))).forEach((f) => rows.push({ key: f.uid, t: "Today", color: "#5E8A5A", what: f.title, note: f.label, tap: f.primary }));
     const fzt = this.freezeTonight();
     if (fzt && new Date(now).getHours() < (this.C.outside ? 12 : 22)) rows.push({ key: "freeze", t: "Tonight", color: "#6FA3C7", what: fzt.word + ", low of " + this.low + "°", note: "pots and hoses in" });
     if (rows.length < 4) tomorrow.slice(0, 4 - rows.length).forEach((e) => rows.push(evRow(e, true)));
@@ -3004,7 +3005,10 @@ ${p.reading && p.target ? html`<span class="edtrack" aria-hidden="true"><i style
     const one = ds[0];
     return html`<div class="ed eddel">${this.edParcel()}
 <span class="edeb">On the way${ds.length > 1 ? " · " + ds.length : ""}</span>
-${one ? this.edH(ds.length > 1 ? ds.length + " deliveries" : one.title.replace(/\.$/, "") + ".", ds.length > 1 ? "coming today." : "", "edh", ds.length > 1) : this.edH("Nothing on the way.", "", "edh sm")}
+${((done, coming) => !one ? this.edH("Nothing on the way.", "", "edh sm")
+      : ds.length === 1 ? this.edH(one.title.replace(/\.$/, "") + ".", "", "edh sm")
+      : done && coming ? this.edH(coming === 1 ? "One on the way," : coming + " on the way,", done === 1 ? "one delivered." : done + " delivered.", "edh", true)
+      : done ? this.edH(done + " deliveries", "delivered.", "edh", true) : this.edH(coming + " deliveries", "on the way.", "edh", true))(ds.filter((f) => /\bdelivered\b/i.test(f.detail || "")).length, ds.filter((f) => !/\bdelivered\b/i.test(f.detail || "")).length)}
 <div class="eddrows" role="list">${ds.map((f) => html`<div role="listitem" class="eddrow"><span class="edtx"><b title=${f.title}>${f.title}</b>${f.detail ? html`<span title=${f.detail}>${f.detail}</span>` : nothing}</span>
 <span class="edacts">${f.open ? html`<button type="button" class="edbtn2" @click=${() => { this.log("deliveries", "open"); window.open(f.open, "_blank", "noopener"); }}>Live map</button>` : nothing}<button type="button" class="edpill" ?disabled=${this.cmds.busy("g:feed")} @click=${() => { this.log("deliveries", "tap"); f.done(); }}>Got it</button></span></div>`)}</div>
 ${this.cmds.get("g:feed") ? this.cmdNote("g:feed") : nothing}</div>`;
