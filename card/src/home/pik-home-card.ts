@@ -59,7 +59,7 @@ type Talk = "listen" | "think" | "speak";
 interface Rule { uid: string; words: string; topic: string; effect: string; when: string; until: string; state: string; why?: string; by?: string }
 interface Energy { solar: number; house: number; bat: number; grid: number | null; pct: number; hours: number | null; main: string; sub: string; out: boolean }
 interface FeedRow { uid: string; fid: string; expires: boolean; open: string; done: () => void; title: string; label: string; detail: string; urgent: boolean; who: string; at: number; cat: string; topic: Topic; primary: () => void; secondary: () => void; secLabel: string }
-interface TodayRow { ck?: string; key: string; t: string; tsub?: string; color: string; what: string; note: string; past?: boolean; tap?: () => void }
+interface TodayRow { ck?: string; key: string; t: string; tsub?: string; color: string; who?: string; what: string; note: string; past?: boolean; tap?: () => void }
 interface Moment { key: string; kind: "timer" | "doorbell" | "leave" | "storm" | "cooking"; topic: Topic; body: () => TemplateResult }
 interface Slot { id: string; topic: Topic; area: string; size: "L" | "W" | "S" | "C"; cols: [number, number]; body: () => TemplateResult }
 interface Hike { driveMi: number; uid: string; done: boolean; stars: number; raw: Record<string, unknown>; name: string; kind: string; miles: number; gain: number; drive: number; why: string; url: string; forecast: string; until: number }
@@ -86,7 +86,8 @@ function ago(ms: number): string {
 }
 function forWho(e: CalEvent): string {
   const m = /^\s*For:\s*(Tyler|Charlie|Both)/im.exec(e.description || "");
-  return m ? m[1].toLowerCase() : "both";
+  // no "For:" line means nobody said whose it is: show it as unassigned, never guess "both"
+  return m ? m[1].toLowerCase() : "";
 }
 function fromWho(e: CalEvent): string {
   const m = /from\s+(Tyler|Charlie)/i.exec((e.description || "").split("\n")[0]);
@@ -592,7 +593,7 @@ export class PikHomeCard extends LitElement {
   // ---------------- view-model helpers ----------------
 
   private person(key: string): Person | undefined { return (this.C.people || []).find((p) => p.key === key); }
-  private colorFor(key: string): string { return key === "both" ? "#5E8A5A" : this.person(key)?.color || "#7A6C5E"; }
+  private colorFor(key: string): string { return key === "both" ? "#5E8A5A" : key ? this.person(key)?.color || "#A39686" : "#A39686"; }
 
   /** kW per unit of a power sensor, from its own unit (Teslemetry reports kW; some integrations report W). */
   private kwScale(id?: string): number {
@@ -918,7 +919,7 @@ ${pts.map((p, i) => html`<div class=${"trpt" + (i === 0 ? " first" : i === n - 1
 
   private nextFor(key: string): CalEvent | undefined {
     const now = this.now;
-    return this.calEvents.find((e) => endMs(e) > now && (forWho(e) === key || forWho(e) === "both"));
+    return this.calEvents.find((e) => endMs(e) > now && (forWho(e) === key || forWho(e) === "both" || forWho(e) === ""));
   }
 
   private today(): TodayRow[] {
@@ -940,7 +941,7 @@ ${pts.map((p, i) => html`<div class=${"trpt" + (i === 0 ? " first" : i === n - 1
       const allDay = !/T/.test(e.start), s = new Date(startMs(e));
       const lv = leave && leave.start && Math.abs(Date.parse(leave.start) - startMs(e)) < 60000 ? "leave " + hm(new Date(leave.at)) : "";
       const from = fromWho(e);
-      return { ck: allDay ? hkey(e.start + e.summary) : undefined, key: e.start + e.summary, t: allDay ? "All day" : hm(s), tsub: tom ? "Tomorrow" : undefined, color: this.colorFor(forWho(e)), what: e.summary, note: lv || (e.location ? e.location.split(",")[0] : from ? "from " + from : ""), tap: () => this.open("calendar", () => this.flash(e.summary + (e.location ? " · " + e.location : ""))) };
+      return { ck: allDay ? hkey(e.start + e.summary) : undefined, key: e.start + e.summary, t: allDay ? "All day" : hm(s), tsub: tom ? "Tomorrow" : undefined, color: this.colorFor(forWho(e)), who: forWho(e) || "?", what: this.hy && /\bflight\b/i.test(e.summary) ? this.edWhat(e).replace(/ · .*$/, "") : e.summary, note: this.hy && /\bflight\b/i.test(e.summary) ? ((ss) => (ss.length > 1 ? "via " + ss.slice(0, -1).map((x) => x.city).join(", ") + " · " : "") + ((this.C.airport && this.C.airport.name) || "RNO"))(stops(e.summary + "\n" + (e.description || ""))) : lv || (e.location ? e.location.split(",")[0] : from ? "from " + from : ""), tap: () => this.open("calendar", () => this.flash(e.summary + (e.location ? " · " + e.location : ""))) };
     };
     todays.forEach((e) => rows.push(evRow(e, false)));
     this.feed().filter((f) => f.cat === "package").forEach((f) => rows.push({ key: f.uid, t: "Today", color: "#5E8A5A", what: f.title, note: f.label, tap: f.primary }));
@@ -1236,7 +1237,8 @@ ${notes.length ? html`<div class="tnote"><b>Pik's packing note</b>${notes.join("
     const eod = base.getTime() + span;
     const evs = this.calEvents.filter((e) => /T/.test(e.start) && endMs(e) > base.getTime() && startMs(e) < eod);
     const lanes = (this.C.people || []).map((p) => ({ name: p.name, color: p.color, evs: evs.filter((e) => forWho(e) === p.key) }))
-      .concat([{ name: "Both", color: "#5E8A5A", evs: evs.filter((e) => forWho(e) === "both") }]);
+      .concat([{ name: "Both", color: "#5E8A5A", evs: evs.filter((e) => forWho(e) === "both") }])
+      .concat(evs.some((e) => forWho(e) === "") ? [{ name: "Unassigned", color: "#A39686", evs: evs.filter((e) => forWho(e) === "") }] : []);
     const e = this.energy();
     const dry = this.groups().filter((g) => g.dry);
     // all-day reminders for today (not yet ticked off) get their own row, and count as "next up"
@@ -1717,6 +1719,8 @@ ${prep ? html`<div class="dprep">For tomorrow: ${prep}</div>` : nothing}
     const w = this.week();
     const wd = new Date(this.now).getDay();
     if (!w || !(wd === 0 || wd === 1)) return nothing;
+    // the hybrid home already shows the week's headline in its own card: here, just the way in
+    if (this.hy) return html`<button type="button" class="wknote wklink" @click=${() => this.openWeekStory()}><b>View the week</b><i aria-hidden="true">›</i></button>`;
     return html`<button type="button" class="wknote" @click=${() => this.openWeekStory()}><span>This week</span><b>${w.head}</b><i aria-hidden="true">›</i></button>`;
   }
   /** The week at the house, as a small household newspaper: Pik's headline, the next seven days as a strip,
@@ -2117,7 +2121,7 @@ ${talking ? this.stage(pikCls, side) : nothing}
     return html`<div class="panel now">
 <div class="phead"><span class="eb">${ico("plans")}Up next</span><span class="legend">${people.map((p) => html`<i style=${"background: " + p.color}></i>${p.name}`)}<i style="background: #5E8A5A"></i>Both</span></div>
 <div class="rows">${repeat(today.map((r, i) => ({ r, i, done: !!r.ck && this.isChecked(r.ck) })).sort((a, b) => (a.done === b.done ? a.i - b.i : a.done ? 1 : -1)).slice(0, this.nowCap(today.length, feed.length)), (x) => x.r.key, ({ r, done }) => html`<div class=${"nrow" + (r.past ? " past" : "") + (done ? " ticked" : "") + (this.hy && !r.past && !done && r === today.find((q) => !q.past) ? " next" : "")}><button type="button" class="nmain" @click=${() => r.tap && r.tap()}>
-<span class="t">${r.t}${r.tsub ? html`<small>${r.tsub}</small>` : nothing}</span><span class="c" style=${"background: " + r.color}></span><span class="w"><b>${r.what}</b>${r.note ? html`<small>${r.note}</small>` : nothing}</span></button>${r.ck ? html`<button type="button" class=${"nck" + (done ? " on" : "")} aria-label=${done ? "Mark not done" : "Mark done"} @click=${() => this.toggleCheck(r.ck!)}></button>` : nothing}</div>`)}${repeat(feed, (f) => f.uid, (f) => {
+<span class="t">${r.t}${r.tsub ? html`<small>${r.tsub}</small>` : nothing}</span><span class=${"c" + (r.who === "?" ? " unk" : "")} style=${r.who === "?" ? "border-color: " + r.color : "background: " + r.color} role="img" aria-label=${r.who === "?" ? "no owner set" : r.who === "both" ? "for both" : "for " + ((this.person(r.who || "")?.name) || r.who)}></span><span class="w"><b>${r.what}</b>${r.note ? html`<small>${r.note}</small>` : nothing}</span></button>${r.ck ? html`<button type="button" class=${"nck" + (done ? " on" : "")} aria-label=${done ? "Mark not done" : "Mark done"} @click=${() => this.toggleCheck(r.ck!)}></button>` : nothing}</div>`)}${repeat(feed, (f) => f.uid, (f) => {
       const p = this.person(f.who);
       return html`<div class=${"nrow f" + (f.urgent ? " urgent" : "")}>
 <span class="t">${p ? p.name : "House"}</span>${p ? html`<span class="av xs" style=${"background: " + p.color}>${p.name[0]}</span>` : html`<span class="av xs house" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M3 11 12 4l9 7v9H3z"></path></svg></span>`}
@@ -2355,6 +2359,7 @@ ${dimmable(e) && isOn ? html`<input class="ldim" type="range" min="1" max="100" 
     return { mode, feat, mid, strips, under };
   }
   private hybridGrid(lift: string, busyCal: boolean): TemplateResult {
+    this._accents = 0;
     const e = this.energy();
     const pl = this.hyPlan(busyCal);
     const mp = this.C.echo && this.S(this.C.echo.media_player);
@@ -2401,10 +2406,13 @@ ${mp ? this.edWrap("music", lift, this.edMusic(), "r-music") : nothing}</div>
 <span class="eb">${ico("plans")}This week</span>${w ? html`<b class="wkmh">${w.head}</b>` : nothing}
 <div class="wkms">${days.map((d, i) => { const ev = on(d), fl = ev.some((e) => /\bflight\b/i.test(e.summary)); return html`<span class=${"wkmd" + (i === 0 ? " today" : "") + (fl ? " fl" : ev.length ? " on" : "")}><i>${d.toLocaleDateString([], { weekday: "narrow" })}</i><b>${d.getDate()}</b><em>${fl ? ico("trip", 12) : ev.length ? html`${[...Array(Math.min(3, ev.length))].map(() => html`<u></u>`)}` : nothing}</em></span>`; })}</div></button>`;
   }
-  // ------------------------------------------------------------------ editorial tiles (hybrid home, art direction 03)
-  /** An editorial headline: a roman line and, where it earns it, an italic second line. */
-  private edH(a: string, b = "", cls = "edh"): TemplateResult {
-    return html`<h2 class=${cls}>${a}${b ? html`<br><em>${b}</em>` : nothing}</h2>`;
+  // ------------------------------------------------------------------ editorial tiles (hybrid home, finish pass)
+  /** Italic is an accent, not a template: at most two headlines per screen get one (the feature and one supporting story). */
+  private _accents = 0;
+  private edH(a: string, b = "", cls = "edh", accent = false): TemplateResult {
+    const it = accent && !!b && this._accents < 2;
+    if (it) this._accents++;
+    return html`<h2 class=${cls}>${a}${b ? html` ${it ? html`<em>${b}</em>` : b}` : nothing}</h2>`;
   }
   private edWrap(id: string, lift: string, body: TemplateResult, cls = ""): TemplateResult {
     return html`<div class=${"slot hyed " + cls + (lift === id ? " lift" : "")}>${body}${lift === id ? html`<span class="liftbadge">Pik is talking about this</span>` : nothing}</div>`;
@@ -2412,78 +2420,117 @@ ${mp ? this.edWrap("music", lift, this.edMusic(), "r-music") : nothing}</div>
   private edLeaf(): TemplateResult {
     return html`<svg class="edleaf" viewBox="0 0 160 210" aria-hidden="true">${svg`<g fill="#e0e6b9"><path d="M74 205Q20 40 148 0Q175 138 74 205Z"></path><path d="M74 205Q-10 169 5 68Q91 91 74 205Z"></path></g><path d="M74 205Q102 78 144 12M74 205Q40 118 12 82" stroke="#eef0d4" stroke-width="1.5" fill="none"></path>`}</svg>`;
   }
-  /** Plants: seven botanical markers and one plain sentence when all is well; real bars and lines when a group needs a look. */
+  /** A small leaf for a plant group: its colour is never the only signal (the row says it in words too). */
+  private edSprig(state: "ok" | "next" | "dry" | "off"): TemplateResult {
+    const c = state === "off" ? "#A7AC9F" : state === "dry" ? "#F2B37A" : state === "next" ? "#EFCB93" : "#BFD6A8";
+    return html`<svg class="edsprig" viewBox="0 0 28 30" aria-hidden="true">${svg`<g fill=${state === "off" ? "none" : c} stroke=${c} stroke-width="1.6"><path d="M14 27Q-2 15 5 5Q17 10 14 27Z"></path><path d="M14 27Q30 12 23 2Q11 9 14 27Z"></path></g>`}</svg>`;
+  }
+  /** "Watered" is a promise about one group, so it says which, confirms what it did, and can be undone for a while. */
+  private _watered: { ids: string[]; names: string; at: number; prev: string } | null = null;
+  private markWatered(ev: Event, which: Array<{ id: string; room: string }>): void {
+    ev.stopPropagation();
+    if (!this.C.plants_quiet) return;
+    const prev = this.S(this.C.plants_quiet)?.state || "";
+    const q = parseQuiet(prev), until = Date.now() + 12 * 3600e3;
+    which.forEach((g) => { q[g.id] = until; });
+    this.log("plants", "tap");
+    this.svc("input_text", "set_value", { value: writeQuiet(q) }, { entity_id: this.C.plants_quiet });
+    this._watered = { ids: which.map((g) => g.id), names: which.map((g) => g.room.toLowerCase()).join(" and "), at: Date.now(), prev };
+    this.requestUpdate();
+  }
+  private undoWatered(ev: Event): void {
+    ev.stopPropagation();
+    const w = this._watered;
+    if (!w || !this.C.plants_quiet) return;
+    this.svc("input_text", "set_value", { value: w.prev }, { entity_id: this.C.plants_quiet });
+    this._watered = null;
+    this.flash("Undone. The " + w.names + " are back on the list.");
+    this.requestUpdate();
+  }
+  /** Plants. Calm: the plain fact and the next group to check, every group named. Attention: real readings against real lines. */
   private edPlants(feature = false): TemplateResult {
     const gs = this.groups(), dry = gs.filter((g) => g.dry), off = gs.filter((g) => g.state === "offline");
     const live = gs.filter((g) => g.live && !g.dry).sort((x, y) => (x.m - x.thr) - (y.m - y.thr));
     const next = live[0];
-    const go = () => this.open("plants", () => this.C.plants_path && this.navigate(this.C.plants_path));
-    const watered = (ev: Event, which: typeof gs) => {
-      ev.stopPropagation();
-      if (!this.C.plants_quiet) return;
-      const q = parseQuiet(this.S(this.C.plants_quiet)?.state), until = Date.now() + 12 * 3600e3;
-      which.forEach((g) => { q[g.id] = until; });
-      this.log("plants", "tap");
-      this.svc("input_text", "set_value", { value: writeQuiet(q) }, { entity_id: this.C.plants_quiet });
-      this.flash("Nice. " + which.map((g) => g.room).join(" and ") + (which.length > 1 ? " are" : " is") + " off the list for today.");
-    };
-    if (dry.length || feature) {
-      const names = dry.map((g) => g.room.toLowerCase());
-      return html`<div class="ed edplant act" role="button" tabindex="0" @click=${go}>${this.edLeaf()}
-<span class="edeb">The indoor garden</span>
-${dry.length ? this.edH("Check the", (names.length > 2 ? names.slice(0, -1).join(", ") + " and " + names.slice(-1) : names.join(" and ")) + ".") : this.edH("All is", "growing well.")}
-<p class="eds">${dry.length ? (dry.length > 1 ? "Their indicator sensors are" : "Its indicator sensor is") + " below the watering line. Check the soil; water if it's dry." : "No watering due today."}</p>
-<div class="edrule"></div>
-<div class="edbars">${gs.map((g) => html`<div class=${"edbar" + (g.dry ? " dry" : "") + (g.state === "offline" ? " off" : "")}><span>${g.room}</span><span class="edtrack"><i style=${"width: " + (g.live ? Math.min(100, (g.m / 60) * 100) : 0) + "%"}></i><b style=${"left: " + Math.min(100, (g.thr / 60) * 100) + "%"}></b></span><span class="num">${g.live ? g.m + "%" : "—"}</span>${g.dry && dry.length > 1 && this.C.plants_quiet ? html`<button type="button" class="edmini" @click=${(ev: Event) => watered(ev, [g])}>Watered</button>` : nothing}</div>`)}</div>
-<div class="edfoot"><span>${dry.length ? (dry.length > 1 ? dry.length + " groups" : "1 group") + " below its line" : gs.length + " groups"}${off.length ? " · " + off.length + " offline" : ""}</span>${dry.length === 1 && this.C.plants_quiet ? html`<button type="button" class="edpill" @click=${(ev: Event) => watered(ev, dry)}>Mark watered</button>` : nothing}</div></div>`;
-    }
     const allOff = gs.length > 0 && off.length === gs.length;
-    const sprig = (c: string) => svg`<g fill=${c}><path d="M14 32Q-4 18 5 7Q19 13 14 32M14 32Q32 12 23 3Q10 10 14 32"></path><circle cx="14" cy="38" r="2.5"></circle></g><path d="M14 19V34" stroke="#e2e7c8" fill="none"></path>`;
-    return html`<div class="ed edplant" role="button" tabindex="0" @click=${go}>${this.edLeaf()}
+    const go = () => this.open("plants", () => this.C.plants_path && this.navigate(this.C.plants_path));
+    const w = this._watered && Date.now() - this._watered.at < 10 * 60e3 ? this._watered : null;
+    const names = dry.map((g) => g.room.toLowerCase());
+    const list = names.length > 2 ? names.slice(0, -1).join(", ") + " and " + names.slice(-1) : names.join(" and ");
+    const ack = w ? html`<div class="edack" role="status"><span>Marked the ${w.names} watered · ${hmA(new Date(w.at))}</span><button type="button" class="edlink" @click=${(ev: Event) => this.undoWatered(ev)}>Undo</button></div>` : nothing;
+    const foot = html`<div class="edfoot"><span>${gs.length} groups · ${allOff ? "no sensors reporting" : off.length ? off.length + " not reporting" : "all reporting"}</span><span class="edlink">View garden ›</span></div>`;
+    if (dry.length) {
+      const bars = feature ? gs : dry.concat(off);
+      return html`<div class=${"ed edplant act" + (feature ? " feat" : "")} role="button" tabindex="0" aria-label="Plants: open the garden" @click=${go}>${this.edLeaf()}
+<span class="edeb">The indoor garden · Needs a look</span>
+${feature ? this.edH("Check the", list + ".", "edh", true) : this.edH("Check the " + list + ".", "", "edh sm")}
+<p class="eds">${dry.length > 1 ? "Their indicator sensors read" : "Its indicator sensor reads"} below the watering line. Check the soil; water if it's dry.</p>
+<div class="edbars" role="list">${bars.map((g) => html`<div role="listitem" class=${"edbar" + (g.dry ? " dry" : "") + (g.state === "offline" ? " off" : "")} aria-label=${g.room + ": " + (g.live ? g.m + "% moisture, line at " + g.thr + "%" : "sensor not reporting")}><span>${g.room}</span><span class="edtrack" aria-hidden="true"><i style=${"width: " + (g.live ? Math.min(100, (g.m / 60) * 100) : 0) + "%"}></i><b style=${"left: " + Math.min(100, (g.thr / 60) * 100) + "%"}></b></span><span class="num">${g.live ? g.m + "%" : "—"}</span></div>`)}</div>
+${feature ? html`<p class="edscale">Soil moisture, 0–60% · tick = watering line</p>` : nothing}
+${w ? ack : html`<div class="edfoot"><span>${dry.length === 1 ? "1 group" : dry.length + " groups"} below the line${off.length ? " · " + off.length + " not reporting" : ""}</span>${this.C.plants_quiet ? html`<span class="edacts">${dry.map((g) => html`<button type="button" class="edpill" @click=${(ev: Event) => this.markWatered(ev, [g])}>Mark ${g.room.toLowerCase()} watered</button>`)}</span>` : nothing}</div>`}</div>`;
+    }
+    return html`<div class="ed edplant" role="button" tabindex="0" aria-label="Plants: open the garden" @click=${go}>${this.edLeaf()}
 <span class="edeb">The indoor garden</span>
-${allOff ? this.edH("The sensors", "are quiet.") : this.edH("All is", "growing well.")}
-<p class="eds">${allOff ? "No plant readings right now." : html`No watering due today.${next ? html`<br>Check the ${next.room.toLowerCase()} next.` : nothing}`}</p>
-<div class="edsprigs">${gs.map((g) => { const st = g.state === "offline" ? "offline" : g === next ? "next to check" : "fine"; return html`<svg class="edsprig" viewBox="0 0 28 42" role="img" aria-label=${g.room + ": " + st}><title>${g.room}</title>${sprig(g.state === "offline" ? "#9DA596" : g === next ? "#EFC68C" : "#B9D0A4")}</svg>`; })}</div>
-<div class="edrule"></div>
-<div class="edfoot"><span>${gs.length} groups · ${off.length ? (allOff ? "sensors offline" : off.length + " offline") : "All reporting"}</span></div></div>`;
+${allOff ? this.edH("Garden readings unavailable.", "", "edh sm") : this.edH("No watering due today.", "", "edh sm")}
+<p class="eds">${allOff ? "The plant sensors aren't reporting, so nothing here can say whether they're dry." : next ? html`Next to check: <b>${next.room}</b>, ${next.m - next.thr} points above its line.` : "No readings close to a watering line."}</p>
+<div class="edgroups" role="list">${gs.map((g) => { const st = g.state === "offline" ? "off" : g === next ? "next" : "ok"; return html`<span role="listitem" class=${"edg " + st}>${this.edSprig(st)}<span>${g.room}</span>${st === "off" ? html`<i>offline</i>` : st === "next" ? html`<i>next</i>` : nothing}</span>`; })}</div>
+${w ? ack : foot}</div>`;
   }
   private edSrc(e: Energy): string {
     const buying = e.grid !== null && e.grid < -0.05, sunny = e.solar > 0.1, draining = e.bat < -0.05;
-    if (e.out) return "grid down · on the Powerwall";
-    if (sunny && buying) return "solar and grid";
-    if (sunny && draining) return "solar and Powerwall";
-    if (sunny) return "on solar";
-    if (draining && buying) return "Powerwall and grid";
-    if (draining) return "on the Powerwall";
-    if (buying) return "on grid power";
-    return e.grid === null ? "grid reading unavailable" : "on balance";
+    if (e.out) return "Grid down · running on the Powerwall";
+    if (sunny && buying) return "Solar and grid power";
+    if (sunny && draining) return "Solar and the Powerwall";
+    if (sunny) return (e.grid || 0) > 0.05 ? "Solar · sending extra to the grid" : "Running on solar";
+    if (draining && buying) return "Powerwall and grid power";
+    if (draining) return "Running on the Powerwall";
+    if (buying) return "Running on grid power";
+    return e.grid === null ? "Grid reading unavailable" : "Balanced";
   }
-  /** A restrained solar line for today, 6 AM to 6 PM: gaps stay gaps, the future stays empty. */
+  /**
+   * Solar output, 6 AM–6 PM. Home Assistant records a value when it changes, so a reading holds until the next one:
+   * a flat zero is drawn as a line, not a gap. Only unavailable readings break the line. Past 6 PM the range is
+   * complete (no "now"); before it, the rest of the day is a dashed, empty future.
+   */
   private edSpark(): TemplateResult {
     const d0 = new Date(this.now); d0.setHours(6, 0, 0, 0);
-    const a = d0.getTime(), b = a + 12 * 3600e3, W = 320, H = 64;
-    const pts = ((this.hist && this.hist.solar) || []).filter((p) => p[0] >= a && p[0] <= Math.min(b, this.now));
-    const mx = Math.max(1, ...pts.map((p) => p[1]));
-    const X = (t: number) => ((t - a) / (b - a)) * W, Y = (v: number) => H - 10 - (Math.max(0, v) / mx) * (H - 18);
-    let d = "", prev = 0;
-    pts.forEach((p) => { d += (!d || p[0] - prev > 30 * 60e3 ? "M" : "L") + X(p[0]).toFixed(1) + " " + Y(p[1]).toFixed(1); prev = p[0]; });
-    const nx = X(Math.min(b, Math.max(a, this.now)));
-    return html`<svg class="edspark" viewBox="0 0 ${W} ${H + 14}" preserveAspectRatio="none" aria-hidden="true">${svg`
-<defs><linearGradient id="edsun" x2="0" y2="1"><stop stop-color="#f3ce9a" stop-opacity=".26"></stop><stop offset="1" stop-color="#f3ce9a" stop-opacity="0"></stop></linearGradient></defs>
-${d ? svg`<path d=${d + "L" + nx.toFixed(1) + " " + (H - 10) + "L" + X(pts[0][0]).toFixed(1) + " " + (H - 10) + "Z"} fill="url(#edsun)"></path><path d=${d} stroke="#efd09a" stroke-width="2" fill="none" stroke-linejoin="round" vector-effect="non-scaling-stroke"></path>` : nothing}
-${this.now < b ? svg`<path d=${"M" + nx.toFixed(1) + " " + (H - 10) + "H" + W} stroke="#b1bec8" stroke-dasharray="3 5" opacity=".65" vector-effect="non-scaling-stroke"></path>` : nothing}
-${this.now >= a && this.now <= b ? svg`<circle cx=${nx} cy=${H - 10} r="3.5" fill="#f5d4a4"></circle>` : nothing}`}</svg>
-<div class="edaxis"><span>6 AM</span><span>Noon</span><span>6 PM</span></div>`;
+    const a = d0.getTime(), b = a + 12 * 3600e3, W = 320, H = 58, base = H - 6;
+    const end = Math.min(b, this.now);
+    const raw = ((this.hist && this.hist.solar) || []).filter((p) => p[0] <= end).sort((x, y) => x[0] - y[0]);
+    // the reading in force at 6 AM, then every change after it
+    const before = raw.filter((p) => p[0] < a).slice(-1);
+    const pts = before.map((p) => [a, p[1]] as [number, number]).concat(raw.filter((p) => p[0] >= a) as Array<[number, number]>);
+    const peak = Math.max(0, ...pts.filter((p) => isFinite(p[1])).map((p) => p[1]));
+    const top = Math.max(1, Math.ceil(peak)); // whole kilowatts: the scale only moves when a new record is set
+    const X = (t: number) => ((t - a) / (b - a)) * W, Y = (v: number) => base - (Math.max(0, v) / top) * (H - 14);
+    let d = "", pen = false;
+    pts.forEach((p, i) => {
+      const nx = i + 1 < pts.length ? pts[i + 1][0] : end;
+      if (!isFinite(p[1])) { pen = false; return; }
+      d += (pen ? "L" : "M") + X(p[0]).toFixed(1) + " " + Y(p[1]).toFixed(1) + "L" + X(nx).toFixed(1) + " " + Y(p[1]).toFixed(1);
+      pen = true;
+    });
+    const live = this.now >= a && this.now < b;
+    const nx = X(end);
+    const lastV = pts.length ? pts[pts.length - 1][1] : NaN;
+    return html`<div class="edsparkw"><span class="edcap">Solar output · 6 AM–6 PM${live ? "" : this.now >= b ? " · today" : ""}</span><span class="edtop num">${top} kW</span>
+<svg class="edspark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label=${"Solar output today, peak " + peak.toFixed(1) + " kilowatts"}>${svg`
+<defs><linearGradient id="edsun" x2="0" y2="1"><stop stop-color="#f3ce9a" stop-opacity=".3"></stop><stop offset="1" stop-color="#f3ce9a" stop-opacity="0"></stop></linearGradient></defs>
+<path d=${"M0 " + base + "H" + W} stroke="rgba(255,255,255,.16)" vector-effect="non-scaling-stroke"></path>
+${d ? svg`<path d=${d + "L" + nx.toFixed(1) + " " + base + "L" + X(pts[0][0]).toFixed(1) + " " + base + "Z"} fill="url(#edsun)"></path><path d=${d} stroke="#F2D19C" stroke-width="2" fill="none" stroke-linejoin="round" vector-effect="non-scaling-stroke"></path>` : nothing}
+${live ? svg`<path d=${"M" + nx.toFixed(1) + " " + base + "H" + W} stroke="#B9C6D0" stroke-dasharray="3 5" opacity=".7" vector-effect="non-scaling-stroke"></path>` : nothing}`}</svg>
+${live && isFinite(lastV) ? html`<i class="ednow" style=${"left: " + ((nx / W) * 100).toFixed(1) + "%; top: " + ((Y(lastV) / H) * 100).toFixed(1) + "%"} aria-hidden="true"></i>` : nothing}
+<div class="edaxis"><span>6 AM</span><span>Noon</span><span>6 PM</span></div></div>`;
   }
   private edEnergy(e: Energy): TemplateResult {
     const t = this.energyToday();
     const p = Math.max(0, Math.min(100, e.pct));
-    return html`<button type="button" class="ed edenergy" @click=${() => this.open("energy", () => { this.sheet = "energy"; })}>
+    return html`<button type="button" class="ed edenergy" aria-label="Energy: open details" @click=${() => this.open("energy", () => { this.sheet = "energy"; })}>
 <span class="edeb">The house · Energy</span>
-<div class="edrow"><div style="min-width: 0"><div class="edread num">${e.house.toFixed(1)}<small> kW</small></div><p class="eds">House load · ${this.edSrc(e)}</p></div>
-<div class="edbat"><svg viewBox="0 0 30 58" aria-hidden="true">${svg`<rect x="10" y="1" width="10" height="5" rx="2" fill="#bdc9c8"></rect><rect x="3" y="7" width="24" height="48" rx="6" fill="#344c51" stroke="#9fb9b0"></rect><rect x="7" y=${11 + 40 * (1 - p / 100)} width="16" height=${40 * (p / 100)} rx="4" fill="#b0cfa6"></rect>`}</svg><span class="num">${e.pct}%</span></div></div>
-<div class="edchart">${this.edSpark()}</div>
-${t ? html`<div class="edrule"></div><div class="edstats"><span><b class="num">${t.solar.toFixed(1)} kWh</b>Generated</span><span><b class="num">${t.usage.toFixed(1)} kWh</b>Consumed</span><span><b class="num">${t.self}%</b>Self-powered</span></div>` : nothing}</button>`;
+<div class="edrow"><div style="min-width: 0"><div class="edread num">${e.house.toFixed(1)}<small> kW</small></div><p class="eds">House load · ${this.edSrc(e).replace(/^Running on /, "")}</p></div>
+<div class="edbat" aria-label=${"Powerwall " + e.pct + "%"}><svg viewBox="0 0 30 58" aria-hidden="true">${svg`<rect x="10" y="1" width="10" height="5" rx="2" fill="#bdc9c8"></rect><rect x="3" y="7" width="24" height="48" rx="6" fill="#344c51" stroke="#9fb9b0"></rect><rect x="7" y=${11 + 40 * (1 - p / 100)} width="16" height=${40 * (p / 100)} rx="4" fill="#b0cfa6"></rect>`}</svg><span class="num">${e.pct}%</span><small>Powerwall</small></div></div>
+${this.edSpark()}
+${t ? html`<div class="edstats"><span><b class="num">${t.solar.toFixed(1)}<small> kWh</small></b>Solar today</span><span><b class="num">${t.usage.toFixed(1)}<small> kWh</small></b>Used today</span><span><b class="num">${t.self}%</b>From solar or battery</span></div>` : nothing}</button>`;
   }
   private edCellarPick(): { w: Wine | undefined; dfi: { name: string; by: number; past: boolean } | null; kind: string } {
     const all = this.wines(); const dfi = this.drinkFirstInfo();
@@ -2494,14 +2541,17 @@ ${t ? html`<div class="edrule"></div><div class="edstats"><span><b class="num">$
     const { w, dfi, kind } = this.edCellarPick();
     const short = (x: string) => x.replace(/^(19|20)\d\d\s+/, "");
     const eve = new Date(this.now).getHours() >= 14;
-    return html`<button type="button" class="ed edwine" @click=${() => this.open("cellar", () => this.C.cellar && this.C.cellar.path && this.navigate(this.C.cellar.path))}>
+    return html`<button type="button" class="ed edwine" aria-label="Cellar: open the wine list" @click=${() => this.open("cellar", () => this.C.cellar && this.C.cellar.path && this.navigate(this.C.cellar.path))}>
 <span class="edarch">${w && w.image ? html`<img src=${w.image} alt="" referrerpolicy="no-referrer" style=${bottleCrop(w.image)}>` : w ? bottleArt(w, 150) : nothing}</span>
 <div class="edwtx"><span class="edeb">From the cellar${eve ? " · For tonight" : ""}</span>
-${dfi ? this.edH("A " + kind + " worth", "opening.") : this.edH("Something", "worth opening.")}
+${dfi ? this.edH("A " + kind + " worth", "opening.", "edh", true) : this.edH("From the cellar.", "", "edh")}
 <p class="edname">${w ? short(w.name) : ""}</p>
-<p class="edmeta">${[w && w.vintage, dfi ? (dfi.past ? "Past its suggested drinking window" : dfi.by ? "Best by " + dfi.by : "") : ""].filter(Boolean).join(" · ")}</p></div></button>`;
+<p class="edmeta">${[w && w.vintage, dfi ? (dfi.past ? "Past its suggested drinking window" : dfi.by ? "Drink by " + dfi.by : "") : ""].filter(Boolean).join(" · ")}</p></div><i class="edchev" aria-hidden="true">›</i></button>`;
   }
-  /** Hikes: the trail that still works today comes first, with real map, attribution and daylight. */
+  /**
+   * Hikes. A trail counts as doable only if, leaving now plus 10 minutes to get going, the drive and an estimated hike
+   * still end 30 minutes before sunset. The estimate is an estimate (2.5 mph plus half an hour per 1,000 ft) and says so.
+   */
   private edHikes(): TemplateResult {
     const hs = this.hikes();
     const hours = (h: Hike) => (h.miles ? h.miles / 2.5 : 0) + (h.gain ? (h.gain / 1000) * 0.5 : 0);
@@ -2509,111 +2559,123 @@ ${dfi ? this.edH("A " + kind + " worth", "opening.") : this.edH("Something", "wo
     const set = Date.parse(String(this.S(this.C.sun)?.attributes.next_setting || ""));
     const wd = new Date(this.now).getDay();
     const weekend = wd === 6 || wd === 0;
-    const leaveBy = (h: Hike) => set - hours(h) * 3600e3 - 15 * 60e3 - (h.drive || 0) * 60e3;
-    const ok = (h: Hike) => weekend && isFinite(set) && set - this.now < 14 * 3600e3 && !h.done && hours(h) > 0 && leaveBy(h) > this.now;
+    const today = weekend && isFinite(set) && set - this.now < 14 * 3600e3;
+    const leaveBy = (h: Hike) => set - 30 * 60e3 - hours(h) * 3600e3 - (h.drive || 0) * 60e3 - 10 * 60e3;
+    const ok = (h: Hike) => today && !h.done && hours(h) > 0 && leaveBy(h) > this.now;
     const open = hs.filter((h) => !h.done);
     const can = open.filter(ok);
     const ord = can.concat(hs.filter((h) => !can.includes(h)));
-    const [a, b] = !weekend ? ["This weekend,", "get outside."] : can.length && can.length === open.length && open.length > 1 ? ["Two ways", "to get outside."] : can.length ? ["One more chance", "to get outside."] : ["Save the trails", "for another day."];
+    const tight = can.length > 0 && leaveBy(can[0]) - this.now < 45 * 60e3;
+    const [a, b] = !today ? ["Trails for", "the weekend."] : !can.length ? ["Too late for a hike", "before dark."] : tight ? ["One more chance", "to get outside."] : can.length > 1 ? ["Two ways", "to get outside."] : ["A good afternoon", "for a hike."];
     const hr = new Date(this.now).getHours();
     const part = hr >= 17 ? "evening" : hr >= 12 ? "afternoon" : "morning";
     const day = new Date(this.now).toLocaleDateString([], { weekday: "long" });
     const sunset = isFinite(set) && set - this.now < 20 * 3600e3 ? "Sunset " + hmA(new Date(set)) : "";
     const mt = this.mapTrails(hs), bx = this._mapBox.tile;
     return html`<div class="ed edhike">
-<span class="edeb">The outdoors · ${weekend ? day + " " + part : "This weekend"}</span>
-${this.edH(a, b, "edh big")}
+<span class="edeb">The outdoors · ${today ? day + " " + part : "This weekend"}</span>
+${this.edH(a, b, "edh big", true)}
 <p class="eds">${[this.outTemp() + " and " + this.wxWord().toLowerCase(), sunset].filter(Boolean).join(" · ")}</p>
 ${mt.length ? html`<div class="hmapw edmap" data-mapbox="tile">${bx ? trailMap(mt, bx[0], bx[1], { pad: 30, bleed: 0, homeEdge: this.homeEdge(hs), flat: true }) : nothing}</div>` : nothing}
-<div class="edtrails">${ord.map((h, i) => { const fine = ok(h); return html`<div class=${"edtrail" + (i === 0 && fine ? " p" : "") + (h.done ? " done" : "")}>
-<button type="button" class="edto" @click=${() => this.openHike(h)} aria-label=${h.name + ", open in AllTrails"}><b>${h.name.replace(/\s+Trail$/i, "").replace(/\s+and\s+/g, " & ").replace(/\s+Loop$/i, "")}</b>
-<span>${[h.miles ? h.miles + " mi" : "", hours(h) ? dur(hours(h)) : "", h.done ? "Hiked" + (h.stars ? " · " + "★".repeat(h.stars) : "") : h.kind === "moderate" ? "Moderate" : "Gentle", fine && h.drive ? h.drive + " min drive" : !h.done && weekend ? "Save for another day" : h.drive ? h.drive + " min drive" : ""].filter(Boolean).join(" · ")}</span></button>
-${fine ? html`<span class="edtag">Leave by ${hmA(new Date(leaveBy(h))).replace(/\s?(AM|PM)$/, "")}</span>` : nothing}
-<button type="button" class="eddid" aria-label=${h.done ? "Change stars for " + h.name : "We did " + h.name} @click=${() => { this.rateHike = h.uid; this.requestUpdate(); }}>${h.done ? "★" : "✓"}</button></div>`; })}</div>${this.hikeRater(hs)}</div>`;
+<div class="edtrails">${ord.map((h, i) => { const fine = ok(h), lb = leaveBy(h), soon = lb - this.now < 20 * 60e3; const n = hs.indexOf(h) + 1; return html`<div class=${"edtrail" + (i === 0 && fine ? " p" : "") + (h.done ? " done" : "")}>
+<i class=${"edpin " + (h.kind === "moderate" ? "mod" : "easy")} aria-hidden="true">${n}</i>
+<button type="button" class="edto" @click=${() => this.openHike(h)} aria-label=${"Trail " + n + ", " + h.name + ", open in AllTrails"}><b>${h.name.replace(/\s+Trail$/i, "").replace(/\s+and\s+/g, " & ").replace(/\s+Loop$/i, "")}</b>
+<span>${[h.miles ? h.miles + " mi" : "", h.gain ? h.gain.toLocaleString() + " ft up" : "", hours(h) ? "about " + dur(hours(h)) : "", h.drive ? h.drive + " min drive" : ""].filter(Boolean).join(" · ")}${h.done ? html` · <b class="edok">Hiked${h.stars ? " " + "★".repeat(h.stars) : ""}</b>` : !fine && today ? html` · <span class="edno">Too late to finish before dark</span>` : nothing}</span></button>
+${fine ? html`<span class=${"edtag" + (soon ? " soon" : "")}>${soon ? "Leave now · limited daylight" : "Leave by " + hmA(new Date(lb))}</span>` : nothing}
+${h.done ? nothing : html`<button type="button" class="edbtn2" aria-label=${"Mark " + h.name + " done"} @click=${() => { this.rateHike = h.uid; this.requestUpdate(); }}>Mark done</button>`}</div>`; })}</div>
+${can.length ? html`<p class="edfine">Times are estimates and leave a 30-minute daylight buffer.</p>` : nothing}${this.hikeRater(hs)}</div>`;
   }
-  /** The itinerary as artwork: a dashed arc over the ridgeline, each stop in its own local time, layovers spelled out. */
-  private edRoute(t: { e: CalEvent; dep: number }, big: boolean): TemplateResult {
+  /** The itinerary: a schematic arc over a ridgeline (not a map), airport labels set in HTML so they never shrink below reading size. */
+  private edRoute(t: { e: CalEvent; dep: number }): TemplateResult {
     const ls = legs(t.e.summary + "\n" + (t.e.description || ""));
     const mins = (s: string) => { const m = /(\d{1,2}):(\d{2})\s*([AP]M)/i.exec(s); return m ? ((+m[1] % 12) + (/p/i.test(m[3]) ? 12 : 0)) * 60 + +m[2] : NaN; };
     const pts: Array<{ code: string; time: string; what: string }> = [];
     if (ls.length) {
-      pts.push({ code: ls[0].from, time: ls[0].dep, what: "Depart" });
+      pts.push({ code: ls[0].from, time: ls[0].dep, what: "Departs" });
       ls.forEach((l, i) => {
         const nx = ls[i + 1];
-        let what = "Arrive";
-        if (nx) { const d = mins(nx.dep) - mins(l.arr); what = isFinite(d) && d > 0 ? Math.floor(d / 60) + "h " + (d % 60) + "m layover" : "Connect"; }
+        let what = "Arrives";
+        if (nx) { const d = mins(nx.dep) - mins(l.arr); what = isFinite(d) && d > 0 ? Math.floor(d / 60) + "h " + (d % 60) + "m layover · out " + nx.dep.replace(/\s+/, " ") : "Connection"; }
         pts.push({ code: l.to, time: l.arr, what });
       });
     } else {
-      pts.push({ code: (this.C.airport && this.C.airport.name) || "RNO", time: hmA(new Date(t.dep)), what: "Depart" });
-      stops(t.e.summary + "\n" + (t.e.description || "")).forEach((st) => pts.push({ code: st.code, time: st.at || "", what: st.final ? "Arrive" : "Connect" }));
+      pts.push({ code: (this.C.airport && this.C.airport.name) || "RNO", time: hmA(new Date(t.dep)), what: "Departs" });
+      stops(t.e.summary + "\n" + (t.e.description || "")).forEach((st) => pts.push({ code: st.code, time: st.at || "", what: st.final ? "Arrives" : "Connection" }));
     }
-    const n = pts.length, W = 470, H = big ? 165 : 150;
-    const X = (i: number) => (n < 2 ? W / 2 : 40 + (390 * i) / (n - 1)), Y = (i: number) => [53, 65, 47, 60][i % 4];
-    const d = pts.map((_, i) => (i ? `Q ${(X(i - 1) + X(i)) / 2} ${i % 2 ? -5 : 92} ${X(i)} ${Y(i)}` : `M ${X(0)} ${Y(0)}`)).join(" ");
-    const anchor = (i: number) => (i === 0 ? "start" : i === n - 1 ? "end" : "middle");
-    const tx = (i: number) => (i === 0 ? 12 : i === n - 1 ? W - 12 : X(i));
-    return html`<svg class="edridge" viewBox="0 0 470 100" preserveAspectRatio="none" aria-hidden="true">${svg`<defs><linearGradient id="edfade" x2="0" y2="1"><stop offset=".35" stop-color="#a9bbcc" stop-opacity=".16"></stop><stop offset="1" stop-color="#a9bbcc" stop-opacity="0"></stop></linearGradient></defs>
+    const n = pts.length;
+    const X = (i: number) => (n < 2 ? 50 : 9 + (82 * i) / (n - 1)), Y = (i: number) => [22, 34, 18, 30][i % 4];
+    const d = pts.map((_, i) => (i ? `Q ${(X(i - 1) + X(i)) / 2} ${i % 2 ? -4 : 52} ${X(i)} ${Y(i)}` : `M ${X(0)} ${Y(0)}`)).join(" ");
+    return html`<div class="edroutew" role="img" aria-label=${pts.map((p) => p.code + " " + p.time + " " + p.what).join(", ")}>
+<svg class="edridge" viewBox="0 0 470 100" preserveAspectRatio="none" aria-hidden="true">${svg`<defs><linearGradient id="edfade" x2="0" y2="1"><stop offset=".3" stop-color="#b6c6d5" stop-opacity=".16"></stop><stop offset="1" stop-color="#b6c6d5" stop-opacity="0"></stop></linearGradient></defs>
 <path d="M0 54L64 14L109 45L159 1L212 44L260 26L321 54L381 13L470 52V100H0Z" fill="url(#edfade)"></path><path d="M0 74L66 50L120 72L188 40L240 70L307 44L375 68L435 40L470 56V100H0Z" fill="url(#edfade)"></path>`}</svg>
-<svg class="edroute" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label=${pts.map((p) => p.code + " " + p.time).join(", ")}>${svg`
-<path d=${d} stroke="#f5d0a1" stroke-width="1.8" stroke-dasharray="4 5" fill="none"></path>
-${pts.map((_, i) => svg`<circle cx=${X(i)} cy=${Y(i)} r="5" fill="#f8d4a0"></circle>`)}
-${pts.map((p, i) => svg`<text x=${tx(i)} y=${Y(i) + 37} text-anchor=${anchor(i)} class="edrc">${p.code}</text><text x=${tx(i)} y=${Y(i) + 57} text-anchor=${anchor(i)} class="edrt">${p.time}${((z) => (z ? " " + z : ""))(tzAbbr(p.code, t.dep))}</text><text x=${tx(i)} y=${Y(i) + 75} text-anchor=${anchor(i)} class="edrw">${p.what}</text>`)}`}</svg>`;
+<svg class="edarc" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${svg`<path d=${d} stroke="#F5D0A1" stroke-width="1.6" stroke-dasharray="4 5" fill="none" vector-effect="non-scaling-stroke"></path>`}</svg>
+${pts.map((p, i) => html`<div class=${"edstop" + (i === 0 ? " first" : i === n - 1 ? " last" : "")} style=${"left: " + X(i) + "%; top: " + Y(i) + "%"}><i></i><b>${p.code}</b><span class="num">${p.time}${((z) => (z ? " " + z : ""))(tzAbbr(p.code, t.dep))}</span><small>${p.what}</small></div>`)}</div>`;
   }
   private edTrip(big: boolean): TemplateResult {
     const t = this.trip()!;
     const leave = new Date(t.leave || t.dep - 3600e3);
     const wx = this.tripWx(t).filter((w) => w.ready);
     const fin = stops(t.e.summary + "\n" + (t.e.description || "")).slice(-1)[0];
-    const lots = ((this.C.airport && this.C.airport.lots) || []).map((l) => ({ n: l.short || l.name, v: num(this.S(l.entity)) })).filter((x) => x.v !== null && (x.v as number) > 0).slice(0, 2) as Array<{ n: string; v: number }>;
+    const lotsRaw = ((this.C.airport && this.C.airport.lots) || []).map((l) => ({ n: l.short || l.name, st: this.S(l.entity), v: num(this.S(l.entity)) }));
+    const lots = lotsRaw.filter((x) => x.v !== null && (x.v as number) > 0).slice(0, 2);
+    const lotAt = Math.max(0, ...lots.map((l) => Date.parse(String((l.st as unknown as { last_updated?: string; last_changed?: string } | undefined)?.last_updated || l.st?.last_changed || "")) || 0));
+    const stale = lotAt && this.now - lotAt > 45 * 60e3;
     const ls = legs(t.e.summary + "\n" + (t.e.description || ""));
     const pn = this.packNotes(t);
     const when = whenWord(t.e.start, this.now).replace(/\s+\d.*$/, "");
-    const lt = hmA(leave);
-    return html`<button type="button" class=${"ed edtrip" + (big ? " big" : "")} @click=${() => this.openStory("trip")}>
+    const acc = this._accents < 2;
+    if (acc) this._accents++;
+    return html`<button type="button" class=${"ed edtrip" + (big ? " big" : "")} aria-label="Trip: open the itinerary" @click=${() => this.openStory("trip")}>
 <span class="edeb">${when}${fin ? " · " + fin.city : ""}</span>
-<h2 class="edh edleave">Leave at <em>${lt}.</em></h2>
-<p class="eds">${new Date(t.dep).toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })} · One hour before takeoff${t.drive ? " · " + t.drive + " drive now" : ""}</p>
+<h2 class="edh edleave">Leave at ${acc ? html`<em>${hmA(leave)}.</em>` : hmA(leave) + "."}</h2>
+<p class="eds">${new Date(t.dep).toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })} · One hour before takeoff${t.drive ? " · " + t.drive + " drive right now" : ""}</p>
 ${t.change ? html`<p class="edalert">${t.change.title}</p>` : nothing}
 ${t.delays.length ? html`<p class="edalert">${(this.C.airport && this.C.airport.name) || "Airport"}: ${t.delays[0].toLowerCase()}</p>` : nothing}
-<div class="edroutew">${this.edRoute(t, big)}</div>
-${big && wx.length ? html`<div class="edrule"></div><div class="eddests">${wx.map((w) => html`<div class=${"eddest" + (rough(w.code ?? 0) ? " rough" : "")}><span class="edeb">${w.s.city} ${w.s.final ? "arrival" : "layover"}</span><b class="num">${w.temp ?? w.hi}°</b><span>${wmoWord(w.code ?? 0)}</span></div>`)}</div><div class="edrule"></div>` : nothing}
+${this.edRoute(t)}
+${big && wx.length ? html`<div class="eddests">${wx.map((w) => html`<div class=${"eddest" + (rough(w.code ?? 0) ? " rough" : "")}><span class="edeb">${w.s.city} ${w.s.final ? "arrival" : "layover"} · forecast</span><b class="num">${w.temp ?? w.hi}°</b><span>${wmoWord(w.code ?? 0)} · high ${w.hi}°, low ${w.lo}°</span></div>`)}</div>` : nothing}
 ${pn.length ? html`<div class="edpack"><span>Pik's packing note</span>${pn.join(" ")}</div>` : nothing}
-<p class="edtfoot">${[ls.map((l) => l.flight).join(" · "), lots.length ? "Open spaces: " + lots.map((l) => l.n + " " + l.v).join(" · ") : ""].filter(Boolean).join(" · ")}</p></button>`;
+<p class="edtfoot"><span>${ls.map((l) => l.flight).join(" · ")}</span>${lots.length ? html`<span>${stale ? "Last known open spaces" : "Open spaces"}: ${lots.map((l) => l.v + " " + l.n.toLowerCase()).join(" · ")}${lotAt ? " · " + hmA(new Date(lotAt)) : ""}</span>` : nothing}</p></button>`;
   }
   /** Looking ahead: the next flight this week, as a quiet travel card. */
   private edAhead(): TemplateResult {
     const t = this.tripAhead()!;
     const st = stops(t.e.summary + "\n" + (t.e.description || "")).slice(-1)[0];
-    return html`<button type="button" class="ed edahead" @click=${() => this.flash((st ? st.city + " · " : "") + hmA(new Date(t.dep)) + " departure")}>
+    return html`<button type="button" class="ed edahead" aria-label="Upcoming trip" @click=${() => this.flash((st ? st.city + " · " : "") + hmA(new Date(t.dep)) + " departure")}>
 <span class="edeb">Looking ahead · ${this.tripAheadWord()}</span>
-<b class="edserif">${st ? st.city + " · " : ""}${hmA(new Date(t.dep - 3600e3))}</b>
-<p class="eds">Leave home · ${hmA(new Date(t.dep))} flight</p><i class="edchev" aria-hidden="true">›</i></button>`;
+<b class="edserif">Leave at ${hmA(new Date(t.dep - 3600e3))}</b>
+<p class="eds">${st ? st.city + " · " : ""}${hmA(new Date(t.dep))} flight</p><i class="edchev" aria-hidden="true">›</i></button>`;
   }
-  /** The week ahead, in the cream of the left column: Pik's week headline and seven days. */
+  /** A concise label for a calendar entry: flights become "Washington · 9 AM flight". */
+  private edWhat(e: CalEvent): string {
+    if (/\bflight\b/i.test(e.summary)) {
+      const st = stops(e.summary + "\n" + (e.description || "")).slice(-1)[0];
+      if (st) return st.city + (/T/.test(e.start) ? " · " + hmA(new Date(startMs(e))) + " flight" : " flight");
+    }
+    return e.summary.replace(/\s*\(.*?\)\s*$/, "");
+  }
+  /** The week ahead: seven days with what's on them, then the plans themselves. */
   private edWeek(): TemplateResult {
     const d0 = new Date(this.now); d0.setHours(0, 0, 0, 0);
     const ymd = (d: Date) => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
     const days = [...Array(7)].map((_, i) => { const d = new Date(d0); d.setDate(d0.getDate() + i); return d; });
     const on = (d: Date) => { const k = ymd(d); return this.calEvents.filter((e) => (/T/.test(e.start) ? ymd(new Date(e.start)) === k : e.start <= k && String(e.end || e.start) > k)); };
     const w = this.week();
-    const head = w ? w.head : "";
-    const cut = head.length <= 64 ? head.lastIndexOf(", ") : -1;
-    return html`<button type="button" class="ed edweek" @click=${() => this.openWeekStory()}>
+    const rest = days.slice(1).flatMap((d) => on(d).map((e) => ({ d, e })));
+    return html`<button type="button" class="ed edweek" aria-label="The week ahead: open the week" @click=${() => this.openWeekStory()}>
 <span class="edeb">The week ahead</span>
-${head ? (cut > 0 ? this.edH(head.slice(0, cut + 1), head.slice(cut + 2), "edh mid") : this.edH(head, "", "edh mid")) : nothing}
-<div class="edrule"></div>
-<div class="eddays">${days.map((d) => { const ev = on(d), fl = ev.some((e) => /\bflight\b/i.test(e.summary)); return html`<span class=${"edday" + (fl ? " fl" : "")}><i>${d.toLocaleDateString([], { weekday: "narrow" })}</i><b>${d.getDate()}</b><u>${fl ? "✈" : ev.length ? "•".repeat(Math.min(3, ev.length)) : "·"}</u></span>`; })}</div>
-${((rest) => (rest.length ? html`<div class="edwlist">${rest.map((x) => html`<span><i>${x.d.toLocaleDateString([], { weekday: "short" })}</i>${x.e.summary.replace(/\s*\(.*?\)\s*$/, "")}</span>`)}</div>` : nothing))(days.slice(1).flatMap((d) => on(d).map((e) => ({ d, e }))).slice(0, 4))}</button>`;
+${w ? this.edH(w.head, "", "edh wk") : nothing}
+<div class="eddays" role="list">${days.map((d, i) => { const ev = on(d), fl = ev.some((e) => /\bflight\b/i.test(e.summary)); return html`<span role="listitem" class=${"edday" + (fl ? " fl" : "") + (i === 0 ? " today" : "")} aria-label=${d.toLocaleDateString([], { weekday: "long" }) + ": " + (ev.length ? ev.length + (ev.length === 1 ? " plan" : " plans") : "nothing planned")}><i>${d.toLocaleDateString([], { weekday: "narrow" })}</i><b class="num">${d.getDate()}</b><u>${fl ? ico("trip", 11) : ev.length ? html`${[...Array(Math.min(3, ev.length))].map(() => html`<s></s>`)}` : nothing}</u></span>`; })}</div>
+${rest.length ? html`<div class="edwlist">${rest.slice(0, 5).map((x) => html`<span><i>${x.d.toLocaleDateString([], { weekday: "short" })}</i><em>${this.edWhat(x.e)}</em></span>`)}${rest.length > 5 ? html`<span class="more">and ${rest.length - 5} more</span>` : nothing}</div>` : html`<p class="eds">Nothing else on the calendar this week.</p>`}
+<span class="edlink edwk">Open the week ›</span></button>`;
   }
   private edInside(): TemplateResult {
     const c = this.S(this.C.thermostat)!;
     const cur = Number(c.attributes.current_temperature), sp = Number(c.attributes.temperature);
     const act = String(c.attributes.hvac_action || "");
-    const nudge = (d: number) => { if (!isFinite(sp)) return; this.log("inside", "tap"); this.svc("climate", "set_temperature", { temperature: Math.round((sp + d) * 2) / 2 }, { entity_id: this.C.thermostat }); };
+    const nudge = (d: number) => { if (!isFinite(sp)) return; this.log("inside", "tap"); this.svc("climate", "set_temperature", { temperature: Math.round((sp + d) * 2) / 2 }, { entity_id: this.C.thermostat }); this.flash("Setting " + (Math.round((sp + d) * 2) / 2) + "°…"); };
     return html`<div class=${"ed edinside" + (act === "heating" ? " heat" : act === "cooling" ? " cool" : "")}><span class="edlb">Inside${act === "heating" ? " · heating" : act === "cooling" ? " · cooling" : ""}</span>
-<div class="edctl"><button type="button" class="edbtn" aria-label="Cooler" @click=${() => nudge(-0.5)}>−</button><button type="button" class="edread num" @click=${() => this.moreInfo(this.C.thermostat!)}>${isFinite(cur) ? Math.round(cur) + "°" : "—"}</button><button type="button" class="edbtn" aria-label="Warmer" @click=${() => nudge(0.5)}>+</button></div>
-<span class="eds">${isFinite(sp) ? (act === "heating" ? "Heating to " : act === "cooling" ? "Cooling to " : "Set to ") + sp + "°" : ""}</span></div>`;
+<div class="edctl"><button type="button" class="edbtn" aria-label=${"Cooler, set to " + (sp - 0.5) + "°"} @click=${() => nudge(-0.5)}>−</button><button type="button" class="edread num" aria-label=${"Thermostat, " + Math.round(cur) + "° inside. More controls"} @click=${() => this.moreInfo(this.C.thermostat!)}>${isFinite(cur) ? Math.round(cur) + "°" : "—"}</button><button type="button" class="edbtn" aria-label=${"Warmer, set to " + (sp + 0.5) + "°"} @click=${() => nudge(0.5)}>+</button></div>
+<span class="eds num">${isFinite(sp) ? (act === "heating" ? "Heating to " : act === "cooling" ? "Cooling to " : "Set to ") + sp + "°" : "Setpoint unavailable"}</span></div>`;
   }
   private edOutside(): TemplateResult {
     const w = this.S(this.C.weather);
@@ -2622,54 +2684,63 @@ ${((rest) => (rest.length ? html`<div class="edwlist">${rest.map((x) => html`<sp
     const kind = /rain|pour|lightning/.test(st) ? "rain" : /snow|hail/.test(st) ? "snow" : /cloud|fog/.test(st) ? "cloud" : night ? "night" : "sun";
     const alert = this.outside()[0];
     const hrs = this.hours(14).filter((x) => x.t > this.now).filter((_, i) => i % 2 === 1).slice(0, 3);
-    return html`<button type="button" class=${"ed edout " + kind + (alert ? " warn" : "")} @click=${() => w && this.moreInfo(this.C.weather!)}><span class="edlb">Outside</span>
-<div class="edrow"><b class="edread num">${this.outTemp()}</b><svg class="edcloud" viewBox="0 0 90 60" aria-hidden="true">${kind === "sun" ? svg`<circle cx="52" cy="28" r="15" fill="#F7D79C"></circle><circle cx="52" cy="28" r="24" fill="#F7D79C" opacity=".25"></circle>` : kind === "night" ? svg`<path d="M58 10 a18 18 0 1 0 12 30 a14 14 0 1 1 -12 -30z" fill="#F3E7C6"></path>` : svg`<ellipse cx="39" cy="36" rx="31" ry="15" fill="#e4ebed"></ellipse><ellipse cx="59" cy="26" rx="28" ry="17" fill="#f7faf6"></ellipse><ellipse cx="37" cy="29" rx="17" ry="18" fill="#eff3ee"></ellipse>${kind === "rain" ? svg`<path d="M30 52l-3 6M46 52l-3 6M62 52l-3 6" stroke="#7E9CB4" stroke-width="2" stroke-linecap="round"></path>` : kind === "snow" ? svg`<circle cx="30" cy="55" r="2" fill="#fff"></circle><circle cx="46" cy="57" r="2" fill="#fff"></circle><circle cx="62" cy="55" r="2" fill="#fff"></circle>` : nothing}`}</svg></div>
-<span class="eds">${alert ? html`<b class="edwarn">${alert.eb}: ${alert.big}</b>` : html`${night && /^(sunny|clear-night)$/.test(st) ? "Clear" : condWord(st)}${this.hi !== null ? " · H " + this.hi + "°" : ""}${this.low !== null ? " / L " + this.low + "°" : ""}`}</span>
-${hrs.length ? html`<div class="edrule"></div><div class="edhrs">${hrs.map((x) => html`<span>${new Date(x.t).toLocaleTimeString([], { hour: "numeric" })}<b class="num">${x.temp}°</b></span>`)}</div>` : nothing}</button>`;
+    const sa = (this.S(this.C.sun)?.attributes || {}) as Record<string, unknown>;
+    const set = Date.parse(String(sa.next_setting || "")), rise = Date.parse(String(sa.next_rising || ""));
+    const sunLine = night ? (isFinite(rise) ? "Sunrise " + hmA(new Date(rise)) : "") : isFinite(set) ? "Sunset " + hmA(new Date(set)) : "";
+    return html`<button type="button" class=${"ed edout " + (night ? "night" : kind) + (alert ? " warn" : "")} aria-label="Weather: open the forecast" @click=${() => w && this.moreInfo(this.C.weather!)}><span class="edlb">Outside${alert ? " · " + alert.eb : ""}</span>
+<div class="edrow"><b class="edread num">${this.outTemp()}</b><svg class="edcloud" viewBox="0 0 90 60" aria-hidden="true">${kind === "sun" && !night ? svg`<circle cx="52" cy="28" r="15" fill="#F7D79C"></circle><circle cx="52" cy="28" r="24" fill="#F7D79C" opacity=".25"></circle>` : kind === "night" || (night && kind === "sun") ? svg`<path d="M58 10 a18 18 0 1 0 12 30 a14 14 0 1 1 -12 -30z" fill="#F3E7C6"></path>` : svg`<ellipse cx="39" cy="36" rx="31" ry="15" fill=${night ? "#9FB0C4" : "#e4ebed"}></ellipse><ellipse cx="59" cy="26" rx="28" ry="17" fill=${night ? "#C3CFDC" : "#f7faf6"}></ellipse><ellipse cx="37" cy="29" rx="17" ry="18" fill=${night ? "#B3C1D1" : "#eff3ee"}></ellipse>${kind === "rain" ? svg`<path d="M30 52l-3 6M46 52l-3 6M62 52l-3 6" stroke="#7E9CB4" stroke-width="2" stroke-linecap="round"></path>` : kind === "snow" ? svg`<circle cx="30" cy="55" r="2" fill="#fff"></circle><circle cx="46" cy="57" r="2" fill="#fff"></circle><circle cx="62" cy="55" r="2" fill="#fff"></circle>` : nothing}`}</svg></div>
+<span class="eds">${alert ? html`<b class="edwarn">${alert.big}</b>` : html`${night && /^(sunny|clear-night)$/.test(st) ? "Clear" : condWord(st)}${this.hi !== null ? " · H " + this.hi + "°" : ""}${this.low !== null ? " / L " + this.low + "°" : ""}`}</span>
+${hrs.length ? html`<div class="edhrs">${hrs.map((x) => html`<span>${new Date(x.t).toLocaleTimeString([], { hour: "numeric" })}<b class="num">${x.temp}°</b></span>`)}</div>` : nothing}
+${sunLine ? html`<span class="edsun">${sunLine}</span>` : nothing}</button>`;
   }
+  /** Lights: a summary of the rooms that are on and one clear way into every control. */
   private edLights(): TemplateResult {
-    const gs = (this.C.lights || []).map((g) => ({ name: g.name, on: g.entities.filter((id) => this.S(id)?.state === "on").length }));
+    const gs = (this.C.lights || []).map((g) => ({ name: g.name, on: g.entities.filter((id) => this.S(id)?.state === "on").length, n: g.entities.length }));
     const n = gs.reduce((a, g) => a + g.on, 0), lit = gs.filter((g) => g.on);
     const open = (room: string) => { this.log("inside", "open"); this.lightsRoom = room; this.sheet = "lights"; this.requestUpdate(); };
-    const line = !n ? "All quiet." : lit.length === 1 ? "Just the " + lit[0].name.toLowerCase() + "." : "A warm house.";
-    const rows = lit.concat(gs.filter((g) => !g.on));
+    const line = !n ? "All lights are off." : lit.length === 1 ? "Just the " + lit[0].name.toLowerCase() + "." : "On in " + lit.length + " rooms.";
+    const shown = lit.slice(0, 6);
+    const off = gs.length - lit.length;
     return html`<div class="ed edlights"><span class="edlb">Lights · ${n ? n + " on" : "all off"}</span><b class="edserif">${line}</b>
-<div class="edrooms">${rows.map((g) => html`<button type="button" class=${"edroom" + (g.on ? " on" : "")} @click=${() => open(g.name)}><span>${g.name}</span><span class="num">${g.on ? g.on + " on" : "off"}</span></button>`)}</div>
-<button type="button" class="edall" @click=${() => open("")}>All rooms ›</button></div>`;
+${shown.length ? html`<div class="edrooms" role="list">${shown.map((g) => html`<span role="listitem" class="edroom"><span>${g.name}</span><span class="num"><i aria-hidden="true"></i>${g.on}${g.on < g.n ? " of " + g.n : ""} on</span></span>`)}</div>` : nothing}
+<span class="edsub">${lit.length > shown.length ? lit.length - shown.length + " more on · " : ""}${off ? off + (off === 1 ? " room" : " rooms") + " off" : "Every room has a light on"}</span>
+<button type="button" class="edctlbtn" @click=${() => open("")}>Room controls ›</button></div>`;
   }
-  /** Music: compact while idle (the album cover is the cue); the full tile only while something plays. */
+  /** Music: compact while idle with the cover and a real play button; the full tile only while something plays. */
   private edMusic(): TemplateResult {
     const id = this.C.echo!.media_player!;
     const st = this.S(id);
     if (st && st.state === "playing") return this.musicTile();
-    // idle: the last thing played, its cover as the cue (same sources as the music tile)
     if (Date.now() - this._lastAt > 600000) { this._lastAt = Date.now(); void this.loadLast(id); }
     const last = this.C.music_device ? this.lastPlayed : null;
     const a = (st ? st.attributes : {}) as Record<string, unknown>;
     const title = last ? last.title : String(a.media_title || "");
+    const artist = last ? last.artist : String(a.media_artist || "");
     const pic = last ? this.artFor(last.title, last.artist) : st && st.state === "paused" && a.entity_picture ? String(a.entity_picture) : "";
-    const go = () => { this.log("music", "tap"); if (last) this.playAgain(last); else this.svc("media_player", "media_play", {}, { entity_id: id }); };
-    return html`<button type="button" class="ed edmusic" @click=${go}><span class="edlb">${title ? "Recently played" : "Music"}</span>
-<div class="edrow">${pic ? html`<img src=${pic} alt="" referrerpolicy="no-referrer">` : html`<span class="edcover" aria-hidden="true"><i>${title.replace(/\s*\(feat\..*?\)/i, "")}</i></span>`}<span class="edmt"><b class="edserif">${title.replace(/\s*\(feat\..*?\)/i, "") || "Nothing yet"}</b><span>${title ? "Play again ›" : "Say “Hey Luna, play…”"}</span></span></div></button>`;
+    const play = () => { this.log("music", "tap"); if (last) this.playAgain(last); else this.svc("media_player", "media_play", {}, { entity_id: id }); this.flash("Starting it on the Echo…"); };
+    const t = title.replace(/\s*\(feat\..*?\)/i, "");
+    return html`<div class="ed edmusic"><span class="edlb">${title ? "Recently played" : "Music"}</span>
+<div class="edrow">${pic ? html`<img src=${pic} alt="" referrerpolicy="no-referrer">` : html`<span class="edcover" aria-hidden="true"><i>${t}</i></span>`}<span class="edmt"><b class="edserif">${t || "Nothing yet"}</b><span>${title ? artist || "Play again" : "Say “Hey Luna, play…”"}</span></span>
+${title ? html`<button type="button" class="edplay" aria-label=${"Play " + t + " again"} @click=${play}><svg viewBox="0 0 12 14" aria-hidden="true"><path d="M2 1.5v11l9-5.5z" fill="currentColor"></path></svg></button>` : nothing}</div></div>`;
   }
   /** A low-relevance subject as a small editorial strip, still recognisable by its artwork. */
   private edStrip(id: string): TemplateResult {
     if (id === "cellar") {
       const { w, dfi, kind } = this.edCellarPick();
       const short = (x: string) => x.replace(/^(19|20)\d\d\s+/, "");
-      return html`<button type="button" class="ed edstrip edwine" @click=${() => this.open("cellar", () => this.C.cellar && this.C.cellar.path && this.navigate(this.C.cellar.path))}>
+      return html`<button type="button" class="ed edstrip edwine" aria-label="Cellar: open the wine list" @click=${() => this.open("cellar", () => this.C.cellar && this.C.cellar.path && this.navigate(this.C.cellar.path))}>
 <span class="edarch sm">${w && w.image ? html`<img src=${w.image} alt="" referrerpolicy="no-referrer" style=${bottleCrop(w.image)}>` : w ? bottleArt(w, 48) : nothing}</span>
-<span class="edstx"><b class="edserif">${dfi ? "A " + kind + " worth opening." : "From the cellar."}</b><span>${w ? short(w.name) : ""}</span></span></button>`;
+<span class="edstx"><span class="edeb">From the cellar</span><b class="edserif">${dfi ? "A " + kind + " worth opening." : "From the cellar."}</b><span>${w ? short(w.name) : ""}</span></span><i class="edchev" aria-hidden="true">›</i></button>`;
     }
     if (id === "hikes") {
       const hs = this.hikes().filter((h) => !h.done);
-      return html`<button type="button" class="ed edstrip edhike" @click=${() => this.openStory("hikes")}>
-<svg class="edmtn" viewBox="0 0 48 32" aria-hidden="true">${svg`<path d="M2 30L16 10L24 20L32 8L46 30Z" fill="rgba(255,240,220,.35)"></path><path d="M2 30L16 10L24 20L32 8L46 30" fill="none" stroke="#FFF1DD" stroke-width="1.6" stroke-linejoin="round"></path>`}</svg>
-<span class="edstx"><b class="edserif">${hs.length > 1 ? "Two ways to get outside." : "A trail for the weekend."}</b><span>${hs.map((h) => h.name.replace(/\s+Trail$/i, "")).slice(0, 2).join(" · ")}</span></span></button>`;
+      return html`<button type="button" class="ed edstrip edhike" aria-label="Hikes: open the trails" @click=${() => this.openStory("hikes")}>
+<svg class="edmtn" viewBox="0 0 48 32" aria-hidden="true">${svg`<path d="M2 30L16 10L24 20L32 8L46 30Z" fill="rgba(90,60,40,.18)"></path><path d="M2 30L16 10L24 20L32 8L46 30" fill="none" stroke="#5A3C2A" stroke-width="1.6" stroke-linejoin="round"></path>`}</svg>
+<span class="edstx"><span class="edeb">Hikes</span><b class="edserif">${hs.length > 1 ? hs.length + " trails picked for the weekend" : "A trail for the weekend"}</b><span>${hs.map((h) => h.name.replace(/\s+Trail$/i, "")).slice(0, 2).join(" · ")}</span></span><i class="edchev" aria-hidden="true">›</i></button>`;
     }
     if (id === "dinners") {
       const d = this.dinners()[0];
-      return html`<button type="button" class="ed edstrip eddin" @click=${() => this.openStory("dinners")}><span class="edstx"><b class="edserif">${d ? this.dayWord(d.day) + ": " + d.title : "Dinners"}</b><span>Dinners this week</span></span></button>`;
+      return html`<button type="button" class="ed edstrip eddin" @click=${() => this.openStory("dinners")}><span class="edstx"><span class="edeb">Dinners</span><b class="edserif">${d ? this.dayWord(d.day) + ": " + d.title : "Dinners this week"}</b></span><i class="edchev" aria-hidden="true">›</i></button>`;
     }
     return this.edAhead();
   }
