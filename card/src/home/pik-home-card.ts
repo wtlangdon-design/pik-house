@@ -258,17 +258,21 @@ export class PikHomeCard extends LitElement {
   /** Columns whose content doesn't fit go compact (fewer list rows, no week headline) instead of clipping. Once
    *  compact at a given column height they stay compact until that height changes, so it can't flip back and forth. */
   private _tight = { mid: false, rail: false, midH: 0, railH: 0 };
+  private _tightAt = 0;
   private fitColumns(): void {
     const root = this.shadowRoot;
     if (!root || !this.hy || this.narrow) return;
     let changed = false;
+    // look again now and then (more often while data is still arriving): what overflowed a moment ago may fit now
+    const again = Date.now() - this._born < 60e3 ? 3e3 : 60e3;
+    if ((this._tight.mid || this._tight.rail) && Date.now() - this._tightAt > again) { this._tight.mid = this._tight.rail = false; this._tightAt = Date.now(); this.requestUpdate(); return; }
     ([["mid", ".hym"], ["rail", ".hyr"]] as const).forEach(([k, sel]) => {
       const el = root.querySelector(sel) as HTMLElement | null;
       if (!el) return;
       const hk = (k + "H") as "midH" | "railH";
       if (el.clientHeight !== this._tight[hk]) { this._tight[hk] = el.clientHeight; if (this._tight[k]) { this._tight[k] = false; changed = true; return; } }
       const over = [...el.children].some((c) => { const r = (c as HTMLElement).getBoundingClientRect(), b = el.getBoundingClientRect(); return r.bottom > b.bottom + 2; }) || [...el.querySelectorAll(".ed, .tile")].some((e) => (e as HTMLElement).scrollHeight > (e as HTMLElement).clientHeight + 2);
-      if (over && !this._tight[k]) { this._tight[k] = true; changed = true; }
+      if (over && !this._tight[k]) { this._tight[k] = true; this._tightAt = Date.now(); changed = true; }
     });
     if (changed) this.requestUpdate();
   }
