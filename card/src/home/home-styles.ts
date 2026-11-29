@@ -901,4 +901,9 @@ button:focus-visible,[role=button]:focus-visible,a:focus-visible{outline:2px sol
 .pc-wide{grid-column:1/-1;padding:0;min-height:0;border:none;background:none;display:flex;cursor:default}.pc-wide>*{flex:1;min-height:180px}
 .pc-pl{background:linear-gradient(165deg,#2F4A33,#1E3324);border-color:#1E3324;color:#EEF3E6}.pc-pl .eb,.pc-pl .pcsub{color:#B9CDB0}.pc-pl .eb .ico{color:#A8D58C}.pc-pl.warn{background:linear-gradient(165deg,#6A4A22,#3C2B17)}
 .ph-grid.odd .pc-en{grid-column:1/-1}
+.pcn{flex:none}.pcrow{gap:4px}.pcrow .pcbig{min-width:0;text-align:center;flex:1}
+.ph-feat .tfoot{flex-direction:column;align-items:flex-start;gap:2px;white-space:normal}.ph-feat .tfoot>*{white-space:normal;overflow:visible}
+.lhead{display:flex;align-items:center;gap:14px}.lhtx{min-width:0;display:flex;flex-direction:column;gap:8px}
+.halo.sm{width:96px;height:96px;margin:0}.halo.sm .pikbtn svg{width:84px;height:84px}
+.home.busy .clock b{font-size:50px}
 `;
