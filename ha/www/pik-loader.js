@@ -6,7 +6,7 @@
 // Forget the choice: ?pik_home=reset
 // If the release candidate fails to load, the screen falls back to the stable build by itself.
 const STABLE = "/local/pik-house-card-388e42a.js";
-const RC = "/local/pik-house-card-rc-__RC__.js";
+const RC = "/local/pik-rc-1372267.js";   // release candidate, commit 1372267
 
 let choice = null;
 try {
