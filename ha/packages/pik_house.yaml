@@ -38,8 +38,8 @@ script:
     mode: queued
     max: 30
     fields:
-      key: { description: "The item's key", required: true, selector: { text: {} } }
-      checked: { description: "true = ticked, false = unticked", required: true, selector: { boolean: {} } }
+      key: { description: "The item key", required: true }
+      checked: { description: "true = ticked, false = unticked", required: true }
     sequence:
       - variables:
           cur: "{{ states('input_text.pik_checked') }}"
