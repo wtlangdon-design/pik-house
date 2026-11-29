@@ -1210,4 +1210,5 @@ button.edlink{all:unset;cursor:pointer;font-size:13px;font-weight:700;text-decor
 .edout{container-type:size}.edhrs{display:grid;grid-template-columns:repeat(3,1fr);row-gap:6px}.edhrs span:nth-child(n+4){display:none}
 @container (min-height:250px){.edhrs span:nth-child(n+4){display:flex}}
 .hyg.playing .hyr>.r-music{flex:0 0 196px}.hyg.playing .hyr>.r-out{min-height:118px}.hyg.playing .edout .eds{display:none}
+.mode-busy .hyf>.f-plants{flex:0 0 auto}.mode-busy .hyf>.f-plants .edfoot{margin-top:14px}.mode-busy .hyf>.f-trip{flex:1 1 0}
 `;
