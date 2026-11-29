@@ -1397,4 +1397,12 @@ button[disabled]{cursor:not-allowed}
 .edpot{top:14px!important;bottom:auto!important;right:14px;width:68px;opacity:.5}
 .eddin2 .edh{padding-right:66px}
 .eddel .edh{padding-right:96px}
+/* status lines wrap cleanly in narrow tiles: icon and text on one row, Retry and dismiss under it */
+.cmdn{flex-wrap:wrap;align-items:flex-start;row-gap:2px}
+.cmdn>i{margin-top:1px}
+.cmdn>span{flex:1 1 0;min-width:0;overflow-wrap:break-word}
+.cmdn>.cmdr{margin-left:21px}
+.hyr .cmdn>span{flex-basis:calc(100% - 26px);font-size:12px}
+.hyr .cmdn>.cmdc{margin-left:auto}
+.edinside{gap:6px}
 `;
