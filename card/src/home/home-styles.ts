@@ -864,4 +864,18 @@ button:focus-visible,[role=button]:focus-visible,a:focus-visible{outline:2px sol
 .tsfoot{display:flex;justify-content:space-between;gap:16px;font-size:14px;color:var(--mute);flex-wrap:wrap}
 .pstory .tshead{grid-template-columns:1fr;padding:18px}.pstory .tshead .tsleave{font-size:40px!important}.pstory .tshead .trstop b{font-size:24px}
 .tpack{font-size:14px;line-height:1.4;color:#E5E9F4;background:rgba(255,255,255,.06);border-radius:14px;padding:10px 14px}.tpack b{display:block;font-size:11px;letter-spacing:1.2px;text-transform:uppercase;color:#F5C48A;margin-bottom:3px}
+
+/* ---- the week: a household newspaper ---- */
+.wkstory{gap:18px!important}.wkh{font-size:54px!important;max-width:1100px}
+.wkstrip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px}
+.wkd{display:flex;flex-direction:column;align-items:center;gap:4px;padding:14px 6px;border-radius:16px;background:var(--card);border:1px solid var(--line)}
+.wkd span{font-size:12px;letter-spacing:1.3px;text-transform:uppercase;font-weight:700;color:var(--mute)}.wkd b{font-family:var(--serif);font-weight:400;font-size:36px;line-height:1}
+.wkd i{font-style:normal;font-size:12.5px;color:var(--mute);height:18px;display:flex;align-items:center}
+.wkd.on{background:#FFF6EA;border-color:#E9C9A6}.wkd.on i{color:var(--clay);font-weight:600}
+.wkd.fl{background:var(--clay);border-color:var(--clay);color:#fff}.wkd.fl span,.wkd.fl i{color:#FBE7D3}
+.wkhl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 28px}
+.wkhl div{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line);font-size:17px;line-height:1.4;color:var(--mute2)}
+.wkhl .ico{color:var(--clay);flex:none;margin-top:2px}.wkhl b{display:block;color:var(--ink);font-weight:600}
+.pstory .wkh{font-size:30px!important}.pstory .wkstrip{gap:4px}.pstory .wkd{padding:8px 2px;border-radius:10px}.pstory .wkd b{font-size:22px}.pstory .wkd span{font-size:10px;letter-spacing:.5px}.pstory .wkd i{font-size:10px}
+.pstory .wkhl{grid-template-columns:1fr}.pstory .wkhl div{font-size:15px}
 `;

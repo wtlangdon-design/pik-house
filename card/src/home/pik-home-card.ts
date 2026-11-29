@@ -362,7 +362,7 @@ export class PikHomeCard extends LitElement {
     const id = this.C.calendar;
     if (!id || !this.S(id) || this.calBusy || Date.now() - this.calAt < 300000) return;
     this.calBusy = true;
-    fetchEvents(this.H, id, 3).then((ev) => { this.calEvents = ev; this.calAt = this.calOkAt = Date.now(); this.calFailed = false; this.requestUpdate(); })
+    fetchEvents(this.H, id, 8).then((ev) => { this.calEvents = ev; this.calAt = this.calOkAt = Date.now(); this.calFailed = false; this.requestUpdate(); })
       .catch(() => { this.calAt = Date.now() - 240000; this.calFailed = true; this.requestUpdate(); }).finally(() => { this.calBusy = false; });
   }
 
@@ -1187,7 +1187,7 @@ ${s.render()}</div>`;
     const lots = ((this.C.airport && this.C.airport.lots) || []).map((l) => ({ n: l.name, v: num(this.S(l.entity)) })).filter((x) => x.v !== null) as Array<{ n: string; v: number }>;
     const dd = new Date(t.dep);
     return html`<div class="story tripstory">
-<div class="tshead"><div><div class="kicker" style="color: var(--blue)">${whenWord(t.e.start, this.now)} · ${dd.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })}</div>
+<div class="tshead"><div><div class="kicker" style="color: var(--blue)">${((k) => (k === 0 ? "Today" : k === 1 ? "Tomorrow" : "Coming up"))(Math.round((new Date(dd).setHours(0, 0, 0, 0) - new Date(this.now).setHours(0, 0, 0, 0)) / 864e5))} · ${dd.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })}</div>
 <div class="h1 tsleave">Leave at ${hmA(new Date(t.leave || t.dep - 3600e3))}</div><div class="tssub">One hour before takeoff · ${city(ls.length ? ls[ls.length - 1].to : (stops(t.e.summary + "\n" + (t.e.description || "")).slice(-1)[0] || { code: "" }).code) || name}</div></div>
 ${strip}</div>
 <div class="cards4" style=${"grid-template-columns: repeat(" + Math.max(1, ws.length) + ", minmax(0, 1fr))"}>${ws.map((w) => html`<div class=${"sc" + (rough(w.code ?? 0) ? " rough" : "")}><div class="eb" style="color: var(--blue)">${w.s.final ? "Landing in" : "Connecting in"} ${w.s.city}${w.s.at ? " · " + w.s.at : ""}</div>
@@ -1686,12 +1686,41 @@ ${prep ? html`<div class="dprep">For tomorrow: ${prep}</div>` : nothing}
     if (!w || !(wd === 0 || wd === 1)) return nothing;
     return html`<button type="button" class="wknote" @click=${() => this.openWeekStory()}><span>This week</span><b>${w.head}</b><i aria-hidden="true">›</i></button>`;
   }
+  /** The week at the house, as a small household newspaper: Pik's headline, the next seven days as a strip,
+   *  and a few highlights built from real data (calendar, the Reno forecast, the house right now). */
   private weekStory(): TemplateResult {
     const w = this.week()!;
-    return html`<div class="story" style="justify-content: center; gap: 26px">
-<div class="kicker" style="color: var(--clay)">This week at the house · ${new Date(w.at).toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })}</div>
-<div class="h1" style="font-size: 60px; max-width: 1050px">${w.head}</div>
-<div class="wklist">${w.lines.map((l) => html`<div>${l}</div>`)}</div></div>`;
+    const d0 = new Date(this.now); d0.setHours(0, 0, 0, 0);
+    const ymd = (d: Date) => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
+    const days = [...Array(7)].map((_, i) => { const d = new Date(d0); d.setDate(d0.getDate() + i); return d; });
+    const evOn = (d: Date) => { const k = ymd(d); return this.calEvents.filter((e) => (/T/.test(e.start) ? ymd(new Date(e.start)) === k : e.start <= k && String(e.end || e.start) > k)); };
+    const flights = this.calEvents.filter((e) => /\bflight\b/i.test(e.summary) && /T/.test(e.start) && startMs(e) < days[6].getTime() + 864e5);
+    const plans = this.calEvents.filter((e) => !/\bflight\b/i.test(e.summary) && (/T/.test(e.start) ? startMs(e) : Date.parse(e.start + "T12:00:00")) < days[6].getTime() + 864e5);
+    const dayName = (ms: number) => new Date(ms).toLocaleDateString([], { weekday: "long" });
+    const hl: Array<{ icon: string; head: string; body: string }> = [];
+    flights.slice(0, 2).forEach((f) => {
+      const st = stops(f.summary + "\n" + (f.description || "")).slice(-1)[0];
+      hl.push({ icon: "trip", head: dayName(startMs(f)) + (st ? " · " + st.city : ""), body: hmA(new Date(startMs(f))) + " departure. Leave the house at " + hmA(new Date(startMs(f) - 3600e3)) + "." });
+    });
+    if (plans.length) hl.push({ icon: "plans", head: plans.length === 1 ? "One plan" : plans.length + " plans", body: plans.slice(0, 3).map((e) => e.summary + " " + (/T/.test(e.start) ? dayName(startMs(e)).slice(0, 3) : "")).join(" · ") + (plans.length > 3 ? " · and more" : "") });
+    const rf = destWx("RNO");
+    if (rf) {
+      const wk = rf.days.filter((d) => d.date >= ymd(days[0]) && d.date <= ymd(days[6]));
+      const wet = wk.filter((d) => d.rain >= 50), cold = wk.filter((d) => d.lo <= 20), hot = wk.filter((d) => d.hi >= 95);
+      const dn = (x: { date: string }) => new Date(x.date + "T12:00:00").toLocaleDateString([], { weekday: "long" });
+      const bits: string[] = [];
+      if (wet.length) bits.push(wmoWord(wet[0].code).replace("Partly cloudy", "Rain") + " likely " + wet.slice(0, 2).map(dn).join(" and "));
+      if (cold.length) bits.push("lows near " + Math.min(...cold.map((d) => d.lo)) + "° " + dn(cold[0]));
+      if (hot.length) bits.push("highs near " + Math.max(...hot.map((d) => d.hi)) + "°");
+      if (wk.length) hl.push({ icon: "weather", head: "Weather in Reno", body: bits.length ? bits.join("; ").replace(/^./, (c) => c.toUpperCase()) + "." : "A settled week: highs " + Math.min(...wk.map((d) => d.hi)) + "–" + Math.max(...wk.map((d) => d.hi)) + "°." });
+    }
+    hl.push({ icon: "home", head: "Around the house", body: this.plantsLine().text.replace(/^Plants · /, "Plants: ").replace(/^Check soil: /, "Check soil: ") + " right now." });
+    return html`<div class="story wkstory">
+<div class="kicker" style="color: var(--clay)">The week at the house · ${days[0].toLocaleDateString([], { month: "short", day: "numeric" })} – ${days[6].toLocaleDateString([], { month: "short", day: "numeric" })}</div>
+<div class="h1 wkh">${w.head}</div>
+<div class="wkstrip">${days.map((d) => { const ev = evOn(d), fl = ev.some((e) => /\bflight\b/i.test(e.summary)); return html`<div class=${"wkd" + (ev.length ? " on" : "") + (fl ? " fl" : "")}><span>${d.toLocaleDateString([], { weekday: "short" })}</span><b>${d.getDate()}</b><i>${fl ? ico("trip", 16) : ev.length ? ev.length + (ev.length === 1 ? " plan" : " plans") : "—"}</i></div>`; })}</div>
+<div class="wkhl">${hl.map((h) => html`<div>${ico(h.icon, 20)}<span><b>${h.head}</b>${h.body}</span></div>`)}</div>
+</div>`;
   }
 
   /** How steep a hike is, from its climb per mile. */
