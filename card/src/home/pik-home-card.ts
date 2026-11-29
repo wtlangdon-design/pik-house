@@ -3067,7 +3067,64 @@ ${hrs.length ? html`<div class="whrs">${hrs.map((x) => html`<span><small>${new D
 </button>`;
   }
 
+  /**
+   * The phone, in the same editorial system as the kitchen screen: the same tiles, stacked for one hand.
+   * Order: what needs doing (the plan's features), Up next, then the house at a glance, then the rest.
+   * Nothing auto-rotates; every tile opens its full view, and stories open as a sheet with Close.
+   */
+  private phoneEd(): TemplateResult {
+    const d = new Date(this.now);
+    this._accents = 0;
+    const people = this.C.people || [];
+    const today = this.today();
+    const feed = this.feed().slice(0, 10);
+    const moms = this.moments();
+    const e = this.energy();
+    const pl = this.hyPlan(false);
+    const mp = this.C.echo && this.S(this.C.echo.media_player);
+    const sug = this.rules().filter((r) => r.state === "suggested").length;
+    const feats = pl.feat.filter((x) => x !== "week" && x !== "ahead");
+    const shown = [...feats, "plants", "energy", "outside"];
+    const one = (id: string): TemplateResult => {
+      if (id === "trip") return this.edTrip(false);
+      if (id === "plants") return this.edPlants(true, true);
+      if (id === "hikes") return this.edHikes();
+      if (id === "cellar") return this.edStrip("cellar");
+      if (id === "smoker") return this.edSmoker();
+      if (id === "deliveries") return this.edDeliveries();
+      if (id === "dinners") return this.edDinners();
+      return html``;
+    };
+    const extras = ["hikes", "dinners", "cellar"].filter((x) => !feats.includes(x) && (x === "hikes" ? this.hikes().some((h) => !h.done) : x === "dinners" ? this.dinners().length > 0 : this.cellarItems.length > 0));
+    return html`<div class="phonewrap phed">
+<div class="ph-top">
+<div class="halo ph-halo"><button type="button" class="pikbtn pik p-rest" aria-label="Pik">${pikArt("Pik")}</button></div>
+<div style="min-width: 0"><div class="ph-clock">${hm(d)} <span>${d.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })}</span></div>
+<div class="wxl">${this.outTemp()} ${this.wxWord().toLowerCase()}${this.hi !== null ? ", high " + this.hi : ""}</div></div>
+</div>
+<div class="bubble ph-bub"><div class="who"><span>A word from Pik</span></div><div class="line">${this.headline()}</div>${this.weekNote()}</div>
+${moms.map((m) => this.banner(m))}
+<div class="uschips">${people.map((p) => { const st = this.S(p.person); const where = !st || ["unknown", "unavailable"].includes(st.state) ? "" : st.state === "home" ? "home" : "away";
+      return html`<span class="uchip"><span class="av xs" style=${"background: " + p.color}>${p.name[0]}<span class="dot" style=${"background: " + (where === "home" ? "#6FBF73" : "#C9BBA8")}></span></span>${p.name}${where ? " · " + where : ""}</span>`; })}</div>
+${feats.map((id) => html`<div class=${"ph-ed pf-" + id}>${one(id)}</div>`)}
+${this.nowPanel(today, feed, shown)}
+<div class="ph-lbl">The house</div>
+<div class="ph-edgrid">
+${this.S(this.C.thermostat) ? html`<div class="ph-ed half">${this.edInside()}</div>` : nothing}
+${this.S(this.C.weather) ? html`<div class="ph-ed half">${this.edOutside()}</div>` : nothing}
+${!feats.includes("plants") && this.groups().length ? html`<div class="ph-ed full">${this.edPlants()}</div>` : nothing}
+${e ? html`<div class="ph-ed full">${this.edEnergy(e)}</div>` : nothing}
+${(this.C.lights || []).length ? html`<div class="ph-ed half">${this.edLights()}</div>` : nothing}
+${mp ? html`<div class="ph-ed half">${this.edMusic()}</div>` : nothing}
+</div>
+${extras.length || this.calEvents.length ? html`<div class="ph-lbl">Coming up</div>` : nothing}
+${this.calEvents.length ? html`<div class="ph-ed full">${this.edWeek()}</div>` : nothing}
+${extras.map((id) => html`<div class="ph-ed full">${this.edStrip(id)}</div>`)}
+<div style="display: flex; justify-content: center; padding: 10px 0 22px"><button type="button" class="chip" @click=${() => { this.sheet = "notes"; this.requestUpdate(); }}>Pik's notes${sug ? html` <b style="color: var(--clay)">· ${sug} new</b>` : nothing}</button></div>
+</div>`;
+  }
   private phoneLayer(): TemplateResult {
+    if (this.hy) return this.phoneEd();
     const d = new Date(this.now);
     const people = this.C.people || [];
     const today = this.today();

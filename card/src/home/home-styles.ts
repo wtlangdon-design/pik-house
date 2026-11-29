@@ -1314,4 +1314,24 @@ button[disabled]{cursor:not-allowed}
 .hyg .hyr>.r-music{flex:1 0 auto}
 .edpot{top:auto;bottom:62px;right:14px;width:96px;opacity:.55}
 .eddin2 .edh{padding-right:8px}
+/* phone, editorial: the same tiles stacked; two small ones side by side where they fit */
+.phed .ph-ed{display:flex;margin:0 0 12px}
+.phed .ph-ed>.ed{flex:1 1 auto;width:100%;min-height:0}
+.phed .ph-edgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-bottom:12px}
+.phed .ph-edgrid .ph-ed{margin:0}
+.phed .ph-edgrid .ph-ed.full{grid-column:1/-1}
+.phed .ph-ed .edh{font-size:30px}
+.phed .ph-ed .edh.big{font-size:34px}
+.phed .ph-ed .edh.sm{font-size:24px}
+.phed .pf-trip .edroutew{min-height:150px}
+.phed .pf-hikes .edmap,.phed .pf-hikes .hmapw{min-height:170px;height:170px}
+.phed .ph-ed.half .ed{padding:15px 15px}
+.phed .ph-ed .edsparkw{margin-top:10px}
+.phed .ph-lbl{margin:16px 2px 8px}
+.phed .edfoot{flex-wrap:wrap;row-gap:6px}
+.phed .edacts{flex-wrap:wrap}
+.phed .edpill,.phed .edbtn2{min-height:44px}
+.phed .edbtn{width:44px;height:44px}
+.phed .edplay{width:44px;height:44px}
+.phed .nck{width:32px;height:32px}
 `;
