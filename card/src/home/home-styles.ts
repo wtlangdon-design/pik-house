@@ -1342,4 +1342,18 @@ button[disabled]{cursor:not-allowed}
 .mqueue.light{color:#FFF1E4;background:rgba(255,255,255,.12)}
 .edgroups.one{grid-template-columns:minmax(0,1fr)!important}
 .edbtn[disabled]{opacity:.4}
+/* contrast pass (measured on rendered pixels): every text pair at or above WCAG AA */
+.edg.next i,.edg i{color:#FBE3BC}
+.edpin.mod{background:#B4501F}
+.edpin.easy{background:#2F7246}
+.edtrail .edto>span{opacity:1;color:#3E2C22}
+.edno{color:#5A1C0C}
+.edroom .num{color:#FFE7C2}
+.edroom i{background:#FFE7C2}
+.edaxis,.edcap,.edtop{color:#CBD6E0}
+.clock span{color:#6B5E51}
+.bubble .who span,.home.hy .panel.now .phead .eb{color:#84573A}
+.edmusic{background:linear-gradient(150deg,#6B6E4D,#4C513D)}
+.av{filter:brightness(.85)}
+.hyg .hyr>.r-out{flex:0 0 auto}
 `;

@@ -305,7 +305,7 @@ export class PikHomeCard extends LitElement {
         this._geoSaved.add(h.uid);
         void this.saveGeo(h, g);
       }
-      return g ? { geo: g, color: h.kind === "moderate" ? "#E2703A" : "#3F8F58", label: String(i + 1) } : null;
+      return g ? { geo: g, color: h.kind === "moderate" ? "#B4501F" : "#2F7246", label: String(i + 1) } : null;
     }).filter((x): x is MapTrail => !!x);
   }
   connectedCallback(): void {
@@ -2877,7 +2877,7 @@ ${this.cmds.get("thermo") ? this.cmdNote("thermo", "dark") : html`<span class="e
     const kind = /rain|pour|lightning/.test(st) ? "rain" : /snow|hail/.test(st) ? "snow" : /cloud|fog/.test(st) ? "cloud" : night ? "night" : "sun";
     const alert = this.outside()[0];
     const mp0 = this.C.echo && this.S(this.C.echo.media_player);
-    const hrs = this.hours(14).filter((x) => x.t > this.now).filter((_, i) => i % 2 === 1).slice(0, mp0 && mp0.state === "playing" ? 3 : 6);
+    const hrs = this.hours(14).filter((x) => x.t > this.now).filter((_, i) => i % 2 === 1).slice(0, this.narrow && !(mp0 && mp0.state === "playing") ? 6 : 3);
     const sa = (this.S(this.C.sun)?.attributes || {}) as Record<string, unknown>;
     const set = Date.parse(String(sa.next_setting || "")), rise = Date.parse(String(sa.next_rising || ""));
     const sunLine = night ? (isFinite(rise) ? "Sunrise " + hmA(new Date(rise)) : "") : isFinite(set) ? "Sunset " + hmA(new Date(set)) : "";
