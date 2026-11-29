@@ -863,4 +863,5 @@ button:focus-visible,[role=button]:focus-visible,a:focus-visible{outline:2px sol
 .tshead .troute{margin:0}.tshead .trstop b{font-size:34px}
 .tsfoot{display:flex;justify-content:space-between;gap:16px;font-size:14px;color:var(--mute);flex-wrap:wrap}
 .pstory .tshead{grid-template-columns:1fr;padding:18px}.pstory .tshead .tsleave{font-size:40px!important}.pstory .tshead .trstop b{font-size:24px}
+.tpack{font-size:14px;line-height:1.4;color:#E5E9F4;background:rgba(255,255,255,.06);border-radius:14px;padding:10px 14px}.tpack b{display:block;font-size:11px;letter-spacing:1.2px;text-transform:uppercase;color:#F5C48A;margin-bottom:3px}
 `;

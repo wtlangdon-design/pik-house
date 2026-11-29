@@ -733,6 +733,24 @@ export class PikHomeCard extends LitElement {
     const strip = html`<div class="troute">${pts.map((p, i) => html`${i ? html`<span class="trline" aria-hidden="true">${ico("trip", 14)}</span>` : nothing}<div class="trstop"><b>${p.code}</b><span>${p.time}</span><small>${p.what}</small></div>`)}</div>`;
     return { ls, strip };
   }
+  /** Pik's packing note for a trip, only from real numbers: Reno vs. landing temps, rain/snow there, rough weather at the connection. */
+  private packNotes(t: { e: CalEvent; dep: number }): string[] {
+    const ws = this.tripWx(t);
+    const fin = ws.find((w) => w.s.final);
+    const fx = fin ? destWx(fin.s.code) : null;
+    const ahead = fx ? fx.days.filter((d) => d.date >= fin!.date).slice(0, 5) : [];
+    const notes: string[] = [];
+    if (fin && fin.ready && this.hi !== null && fin.hi !== undefined) {
+      const dd = this.hi - fin.hi;
+      if (dd >= 8) notes.push(`About ${Math.round(dd / 5) * 5}° colder than Reno, so bring the real coat.`);
+      else if (dd <= -8) notes.push(`About ${Math.round(-dd / 5) * 5}° warmer than Reno. Pack light.`);
+    }
+    if (ahead.some((d) => d.rain >= 50 && wmoWord(d.code) !== "Snow")) notes.push("Rain is likely while you're there: pack an umbrella.");
+    if (ahead.some((d) => /Snow/.test(wmoWord(d.code)))) notes.push("Snow in the forecast there: boots, not sneakers.");
+    const lay = ws.find((w) => !w.s.final && w.ready && rough(w.code ?? 0));
+    if (lay) notes.push(`${wmoWord(lay.code ?? 0)} in ${lay.s.city} around your connection: keep an eye on delays.`);
+    return notes;
+  }
   private isDelivery(f: FeedRow): boolean { return f.fid.startsWith("delivery-") && !f.fid.startsWith("delivery-msg"); }
   private deliveries(): FeedRow[] { return this.feed().filter((f) => this.isDelivery(f)).slice(0, 2); }
   /** What's worth knowing outside right now, most important first (nothing = no tile). */
@@ -1163,17 +1181,7 @@ ${s.render()}</div>`;
     const fx = fin ? destWx(fin.s.code) : null;
     const ahead = fx ? fx.days.filter((d) => d.date >= fin!.date).slice(0, 5) : [];
     const name = t.e.summary.replace(/^\s*flight\s*/i, "");
-    // a packing note, from the numbers
-    const notes: string[] = [];
-    if (fin && fin.ready && this.hi !== null && fin.hi !== undefined) {
-      const dd = this.hi - fin.hi;
-      if (dd >= 8) notes.push(`About ${Math.round(dd / 5) * 5}° colder than Reno, so bring the real coat.`);
-      else if (dd <= -8) notes.push(`About ${Math.round(-dd / 5) * 5}° warmer than Reno. Pack light.`);
-    }
-    if (ahead.some((d) => d.rain >= 50 && wmoWord(d.code) !== "Snow")) notes.push("Rain is likely while you're there: pack an umbrella.");
-    if (ahead.some((d) => /Snow/.test(wmoWord(d.code)))) notes.push("Snow in the forecast there: boots, not sneakers.");
-    const lay = ws.find((w) => !w.s.final && w.ready && rough(w.code ?? 0));
-    if (lay) notes.push(`${wmoWord(lay.code ?? 0)} in ${lay.s.city} around your connection: keep an eye on delays.`);
+    const notes = this.packNotes(t);
     const dname = (ds: string) => new Date(ds + "T12:00:00").toLocaleDateString([], { weekday: "short" });
     const { ls, strip } = this.route(t);
     const lots = ((this.C.airport && this.C.airport.lots) || []).map((l) => ({ n: l.name, v: num(this.S(l.entity)) })).filter((x) => x.v !== null) as Array<{ n: string; v: number }>;
@@ -1636,6 +1644,7 @@ ${t.change ? html`<div class="tchg">${t.change.title}</div>` : nothing}
 ${wx.length && this.tsize !== "L" ? html`<div class="twx">${wx.map((w) => html`<span class=${rough(w.code ?? 0) ? "rough" : ""}><b>${w.s.city}${w.s.final ? "" : " · layover"}</b>${w.temp ?? w.hi}° ${wmoWord(w.code ?? 0).toLowerCase()}</span>`)}</div>` : nothing}
 ${wx.length && this.tsize === "L" ? ((fin) => html`<div class="twxl">${wx.map((w) => html`<div class=${"twxs" + (rough(w.code ?? 0) ? " rough" : "")}><span class="eb">${w.s.final ? "Landing in" : "Connecting in"} ${w.s.city}${w.s.at ? " · " + w.s.at : ""}</span>
 <div class="twxt">${w.temp ?? w.hi}°<small>${wmoWord(w.code ?? 0)}</small></div><div class="twxhl">High ${w.hi}° · low ${w.lo}°${(w.rain ?? 0) >= 30 ? " · " + w.rain + "% rain/snow" : ""}</div></div>`)}
+${((pn) => (pn.length ? html`<div class="tpack"><b>Pik's packing note</b>${pn.join(" ")}</div>` : nothing))(this.packNotes(t))}
 ${fin ? html`<span class="eb twxdl">${wx[wx.length - 1].s.city}, the next five days</span><div class="twxd">${fin.days.filter((d) => d.date >= wx[0].date).slice(0, 5).map((d) => html`<span><i>${new Date(d.date + "T12:00:00").toLocaleDateString([], { weekday: "short" })}</i><b>${d.hi}°</b><small>${d.lo}°</small></span>`)}</div>` : nothing}</div>`)(destWx(wx[wx.length - 1].s.code)) : nothing}
 <div class="tfoot">${ls.length ? html`<span>${ls.map((l) => l.flight).join(" · ")}</span>` : nothing}${park ? html`<span>${park}</span>` : nothing}</div>
 </button>`;
