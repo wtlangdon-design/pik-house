@@ -2063,10 +2063,10 @@ ${first ? html`<div style="color: #F0B25E">• Tomorrow ${/T/.test(first.start) 
 
   private outTemp(): string {
     const w = this.S(this.C.weather);
-    const t = w ? (w.attributes.temperature as number | undefined) : undefined;
+    const t = w && w.state !== "unavailable" ? (w.attributes.temperature as number | undefined) : undefined;
     return typeof t === "number" ? Math.round(t) + "°" : "—";
   }
-  private wxWord(): string { const w = this.S(this.C.weather); return !w ? "" : this.S(this.C.sun)?.state === "below_horizon" && /^(sunny|clear-night)$/.test(w.state) ? "Clear" : condWord(w.state); }
+  private wxWord(): string { const w = this.S(this.C.weather); return !w ? "" : ["unavailable", "unknown"].includes(w.state) ? "No weather reading" : this.S(this.C.sun)?.state === "below_horizon" && /^(sunny|clear-night)$/.test(w.state) ? "Clear" : condWord(w.state); }
 
   /** The size the tile being drawn has: L (big), W (wide), S (small, in the right-hand column), C (compact strip). */
   private tsize: "L" | "W" | "S" | "C" = "W";
@@ -2184,7 +2184,8 @@ ${first ? html`<div style="color: #F0B25E">• Tomorrow ${/T/.test(first.start) 
     const halo = html`<div class=${"halo" + (busy ? " sm" : idle ? " big" : "")}><button type="button" class=${"pikbtn pik " + pikCls} aria-label="Talk to Pik" @click=${() => this.tapPik()}>${pikArt("Pik")}</button></div>`;
     const chips = html`<div class="uschips">${people.map((p) => {
       const st = this.S(p.person);
-      const where = !st ? "" : st.state === "home" ? "home" : "away";
+      // unknown is not away: say nothing rather than guess
+      const where = !st || ["unknown", "unavailable"].includes(st.state) ? "" : st.state === "home" ? "home" : "away";
       return html`<span class="uchip"><span class="av xs" style=${"background: " + p.color}>${p.name[0]}<span class="dot" style=${"background: " + (where === "home" ? "#6FBF73" : "#C9BBA8")}></span></span>${p.name}${where ? " · " + where : ""}</span>`;
     })}</div>`;
     const top = html`<div class="clock"><b>${hm(d)}</b><span>${d.toLocaleTimeString([], { hour: "numeric" }).replace(/^\d+\s?/, "")} · ${d.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })}</span></div>
@@ -2659,7 +2660,7 @@ ${ackOn ? ack : html`<div class=${"edfoot" + (dry.length > 1 ? " stack" : "")}><
 <span class="edeb">The indoor garden</span>
 ${allOff ? this.edH("Garden readings unavailable.", "", "edh sm") : this.edH("No watering due today.", "", "edh sm")}
 <p class="eds">${allOff ? "The plant sensors aren't reporting, so nothing here can say whether they're dry." : next ? html`Next to check: <b>${next.room}</b>, ${next.m - next.thr} points above its line.` : "No readings close to a watering line."}</p>
-<div class="edgroups" role="list">${gs.map((g) => { const st = g.state === "offline" ? "off" : g === next ? "next" : "ok"; return html`<span role="listitem" class=${"edg " + st}>${this.edSprig(st)}<span>${g.room}</span>${st === "off" ? html`<i>not reporting</i>` : st === "next" ? html`<i>next</i>` : nothing}</span>`; })}</div>
+<div class=${"edgroups" + (off.length > 1 ? " one" : "")} role="list">${allOff ? nothing : gs.map((g) => { const st = g.state === "offline" ? "off" : g === next ? "next" : "ok"; return html`<span role="listitem" class=${"edg " + st}>${this.edSprig(st)}<span>${g.room}</span>${st === "off" ? html`<i>not reporting</i>` : st === "next" ? html`<i>next</i>` : nothing}</span>`; })}</div>
 ${ackOn ? ack : foot}</div>`;
   }
   private edSrc(e: Energy): string {
@@ -2856,17 +2857,18 @@ ${pn.length ? html`<div class="edpack"><span>Pik's packing note</span>${pn.join(
 <span class="edeb">The week ahead</span>
 ${w ? this.edH(w.head, "", "edh wk") : nothing}
 <div class="eddays" role="list">${days.map((d, i) => { const ev = on(d), fl = ev.some((e) => /\bflight\b/i.test(e.summary)); return html`<span role="listitem" class=${"edday" + (fl ? " fl" : "") + (i === 0 ? " today" : "")} aria-label=${d.toLocaleDateString([], { weekday: "long" }) + ": " + (ev.length ? ev.length + (ev.length === 1 ? " plan" : " plans") : "nothing planned")}><i>${d.toLocaleDateString([], { weekday: "narrow" })}</i><b class="num">${d.getDate()}</b><u>${fl ? ico("trip", 11) : ev.length ? html`${[...Array(Math.min(3, ev.length))].map(() => html`<s></s>`)}` : nothing}</u></span>`; })}</div>
-${rest.length ? html`<div class="edwlist">${rest.slice(0, 5).map((x) => html`<span><i>${x.d.toLocaleDateString([], { weekday: "short" })}</i><em>${this.edWhat(x.e)}</em></span>`)}${rest.length > 5 ? html`<span class="more">and ${rest.length - 5} more</span>` : nothing}</div>` : html`<p class="eds">Nothing else on the calendar this week.</p>`}
+${rest.length ? html`<div class="edwlist">${rest.slice(0, 5).map((x) => html`<span><i>${x.d.toLocaleDateString([], { weekday: "short" })}</i><em>${this.edWhat(x.e)}</em></span>`)}${rest.length > 5 ? html`<span class="more">and ${rest.length - 5} more</span>` : nothing}</div>` : this.calFailed && !this.calEvents.length ? html`<p class="eds">The calendar couldn't be reached, so plans may be missing here.</p>` : html`<p class="eds">Nothing else on the calendar this week.</p>`}
 <span class="edlink edwk">Open the week ›</span></button>`;
   }
   private edInside(): TemplateResult {
     const c = this.S(this.C.thermostat)!;
-    const cur = Number(c.attributes.current_temperature), sp = Number(c.attributes.temperature);
-    const act = String(c.attributes.hvac_action || "");
+    const na = ["unavailable", "unknown"].includes(c.state);
+    const cur = na ? NaN : Number(c.attributes.current_temperature), sp = na ? NaN : Number(c.attributes.temperature);
+    const act = na ? "" : String(c.attributes.hvac_action || "");
     const nudge = (d: number) => this.setTemp(d);
     return html`<div class=${"ed edinside" + (act === "heating" ? " heat" : act === "cooling" ? " cool" : "")}><span class="edlb">Inside${act === "heating" ? " · heating" : act === "cooling" ? " · cooling" : ""}</span>
-<div class="edctl"><button type="button" class="edbtn" aria-label=${"Cooler, set to " + (sp - 0.5) + "°"} @click=${() => nudge(-0.5)}>−</button><button type="button" class="edread num" aria-label=${"Thermostat, " + Math.round(cur) + "° inside. More controls"} @click=${() => this.moreInfo(this.C.thermostat!)}>${isFinite(cur) ? Math.round(cur) + "°" : "—"}</button><button type="button" class="edbtn" aria-label=${"Warmer, set to " + (sp + 0.5) + "°"} @click=${() => nudge(0.5)}>+</button></div>
-${this.cmds.get("thermo") ? this.cmdNote("thermo", "dark") : html`<span class="eds num">${isFinite(sp) ? (act === "heating" ? "Heating to " : act === "cooling" ? "Cooling to " : "Set to ") + sp + "°" : "Setpoint unavailable"}</span>`}</div>`;
+<div class="edctl"><button type="button" class="edbtn" ?disabled=${!isFinite(sp)} aria-label=${isFinite(sp) ? "Cooler: set to " + (sp - 0.5) + "°" : "Cooler (thermostat unavailable)"} @click=${() => nudge(-0.5)}>−</button><button type="button" class="edread num" aria-label=${isFinite(cur) ? "Thermostat: " + Math.round(cur) + "° inside. More controls" : "Thermostat: no reading. More controls"} @click=${() => this.moreInfo(this.C.thermostat!)}>${isFinite(cur) ? Math.round(cur) + "°" : "—"}</button><button type="button" class="edbtn" ?disabled=${!isFinite(sp)} aria-label=${isFinite(sp) ? "Warmer: set to " + (sp + 0.5) + "°" : "Warmer (thermostat unavailable)"} @click=${() => nudge(0.5)}>+</button></div>
+${this.cmds.get("thermo") ? this.cmdNote("thermo", "dark") : html`<span class="eds num">${isFinite(sp) ? (act === "heating" ? "Heating to " : act === "cooling" ? "Cooling to " : "Set to ") + sp + "°" : na ? "Thermostat unavailable" : "Setpoint unavailable"}</span>`}</div>`;
   }
   private edOutside(): TemplateResult {
     const w = this.S(this.C.weather);
@@ -3188,7 +3190,8 @@ ${extras.map((id) => html`<div class="ph-ed full">${this.edStrip(id)}</div>`)}
 ${moms.map((m) => this.banner(m))}
 <div class="uschips">${people.map((p) => {
       const st = this.S(p.person);
-      const where = !st ? "" : st.state === "home" ? "home" : "away";
+      // unknown is not away: say nothing rather than guess
+      const where = !st || ["unknown", "unavailable"].includes(st.state) ? "" : st.state === "home" ? "home" : "away";
       return html`<span class="uchip"><span class="av xs" style=${"background: " + p.color}>${p.name[0]}<span class="dot" style=${"background: " + (where === "home" ? "#6FBF73" : "#C9BBA8")}></span></span>${p.name}${where ? " · " + where : ""}</span>`;
     })}</div>
 ${feat ? html`<div class="ph-feat">${feat.body()}</div>` : nothing}

@@ -1340,4 +1340,6 @@ button[disabled]{cursor:not-allowed}
 .phed .edread{min-height:44px}
 .mqueue{position:absolute;top:22px;right:130px;z-index:40;font:600 13px/1.3 "Instrument Sans",system-ui,sans-serif;color:#4A3A2C;background:rgba(255,248,238,.85);border-radius:999px;padding:9px 16px}
 .mqueue.light{color:#FFF1E4;background:rgba(255,255,255,.12)}
+.edgroups.one{grid-template-columns:minmax(0,1fr)!important}
+.edbtn[disabled]{opacity:.4}
 `;
