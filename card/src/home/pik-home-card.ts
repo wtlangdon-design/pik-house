@@ -681,16 +681,18 @@ export class PikHomeCard extends LitElement {
     const hs = this.hourly.filter((x) => x.t > this.now - 3600e3).slice(0, 24);
     if (!hs.length) return [];
     const ts = hs.map((x) => x.temp), mlo = Math.min(...ts), mhi = Math.max(...ts);
-    let f = (v: number) => v;
-    if (this.hi !== null && this.low !== null && mhi - mlo >= 2 && this.hi > this.low) {
+    let f = (v: number, _i: number) => v;
+    // before mid-afternoon, today's high and low are still ahead: stretch the forecast onto the thermostat's high/low.
+    // later on (and overnight) those no longer apply, so start from the temperature outside now and ease into the forecast.
+    if (new Date(this.now).getHours() < 15 && this.hi !== null && this.low !== null && mhi - mlo >= 2 && this.hi > this.low) {
       const hi = this.hi, lo = this.low;
       f = (v: number) => lo + ((v - mlo) * (hi - lo)) / (mhi - mlo);
     } else {
       const cur = Number(this.S(this.C.weather)?.attributes.temperature);
       const off = isFinite(cur) ? cur - hs[0].temp : 0;
-      f = (v: number) => v + off;
+      f = (v: number, i: number) => v + off * Math.max(0, 1 - i / 12);
     }
-    return hs.slice(0, n).map((x) => ({ t: x.t, temp: Math.round(f(x.temp)) }));
+    return hs.slice(0, n).map((x, i) => ({ t: x.t, temp: Math.round(f(x.temp, i)) }));
   }
   /** Things ticked off on the screen, shared by every screen through one helper. */
   private ckId(): string { return this.C.checked || "input_text.pik_checked"; }
@@ -1692,7 +1694,7 @@ ${first ? html`<div style="color: #F0B25E">• Tomorrow ${/T/.test(first.start) 
     const t = w ? (w.attributes.temperature as number | undefined) : undefined;
     return typeof t === "number" ? Math.round(t) + "°" : "—";
   }
-  private wxWord(): string { const w = this.S(this.C.weather); return w ? condWord(w.state) : ""; }
+  private wxWord(): string { const w = this.S(this.C.weather); return !w ? "" : this.S(this.C.sun)?.state === "below_horizon" && /^(sunny|clear-night)$/.test(w.state) ? "Clear" : condWord(w.state); }
 
   /** The size the tile being drawn has: L (big), W (wide), S (small, in the right-hand column), C (compact strip). */
   private tsize: "L" | "W" | "S" | "C" = "W";
@@ -2019,7 +2021,7 @@ ${dimmable(e) && isOn ? html`<input class="ldim" type="range" min="1" max="100" 
 <svg class="wart" viewBox="0 0 120 90" aria-hidden="true">${kind === "sun" ? svg`<circle cx="86" cy="30" r="17" fill="#FFD48A"></circle><circle cx="86" cy="30" r="26" fill="#FFD48A" opacity=".22"></circle>` : kind === "night" ? svg`<path d="M92 14 a18 18 0 1 0 12 30 a14 14 0 1 1 -12 -30z" fill="#F3E7C6"></path><circle cx="40" cy="20" r="1.4" fill="#F3E7C6"></circle><circle cx="58" cy="10" r="1" fill="#F3E7C6"></circle><circle cx="22" cy="34" r="1.1" fill="#F3E7C6"></circle>` : svg`<ellipse cx="78" cy="34" rx="30" ry="14" fill="#FFFFFF" opacity=".85"></ellipse><ellipse cx="62" cy="40" rx="22" ry="11" fill="#FFFFFF" opacity=".7"></ellipse>${kind === "rain" ? svg`<path d="M60 56 l-4 10 M74 56 l-4 10 M88 56 l-4 10" stroke="#BFD8F2" stroke-width="2.4" stroke-linecap="round"></path>` : kind === "snow" ? svg`<circle cx="60" cy="60" r="2.2" fill="#fff"></circle><circle cx="74" cy="66" r="2.2" fill="#fff"></circle><circle cx="88" cy="60" r="2.2" fill="#fff"></circle>` : nothing}`}</svg>
 <span class="eb">Outside</span>
 <div class="wbig">${this.outTemp()}</div>
-<div class="wsub">${condWord(st)}${this.hi !== null ? " · high " + this.hi + "°" : ""}${lo !== null ? " · low " + lo + "°" : ""}${typeof a.wind_speed === "number" && (a.wind_speed as number) >= 15 ? " · windy" : ""}</div>
+<div class="wsub">${this.S(this.C.sun)?.state === "below_horizon" && /^(sunny|clear-night)$/.test(st) ? "Clear" : condWord(st)}${this.hi !== null ? " · high " + this.hi + "°" : ""}${lo !== null ? " · low " + lo + "°" : ""}${typeof a.wind_speed === "number" && (a.wind_speed as number) >= 15 ? " · windy" : ""}</div>
 ${hrs.length ? html`<div class="whrs">${hrs.map((x) => html`<span><small>${new Date(x.t).toLocaleTimeString([], { hour: "numeric" }).replace(/\s/g, "").toLowerCase()}</small>${x.temp}°</span>`)}</div>` : nothing}
 </button>`;
   }
