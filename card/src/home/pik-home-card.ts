@@ -2385,7 +2385,7 @@ ${dimmable(e) && isOn ? html`<input class="ldim" type="range" min="1" max="100" 
     const feat = (id: string): TemplateResult => {
       const hero = pl.mode === "priority";
       if (id === "trip") return this.edWrap(id, lift, this.edTrip(hero), "f-trip" + (hero ? " hero" : ""));
-      if (id === "plants") return this.edWrap(id, lift, this.edPlants(true), "f-plants");
+      if (id === "plants") return this.edWrap(id, lift, this.edPlants(true, pl.mode === "busy"), "f-plants");
       if (id === "hikes") return this.edWrap(id, lift, this.edHikes(), "f-hikes");
       if (id === "cellar") return this.edWrap(id, lift, this.edCellar(), "f-cellar");
       if (id === "smoker") return this.edWrap(id, lift, this.smokeTile(), "f-smoker");
@@ -2470,7 +2470,7 @@ ${mp ? this.edWrap("music", lift, this.edMusic(), "r-music") : nothing}</div>
     this.requestUpdate();
   }
   /** Plants. Calm: the plain fact and the next group to check, every group named. Attention: real readings against real lines. */
-  private edPlants(feature = false): TemplateResult {
+  private edPlants(feature = false, tight = false): TemplateResult {
     const gs = this.groups(), dry = gs.filter((g) => g.dry), off = gs.filter((g) => g.state === "offline");
     const live = gs.filter((g) => g.live && !g.dry).sort((x, y) => (x.m - x.thr) - (y.m - y.thr));
     const next = live[0];
@@ -2482,7 +2482,7 @@ ${mp ? this.edWrap("music", lift, this.edMusic(), "r-music") : nothing}</div>
     const ack = w ? html`<div class="edack" role="status"><span>Marked the ${w.names} watered · ${hmA(new Date(w.at))}</span><button type="button" class="edlink" @click=${(ev: Event) => this.undoWatered(ev)}>Undo</button></div>` : nothing;
     const foot = html`<div class="edfoot"><span>${gs.length} groups · ${allOff ? "no sensors reporting" : off.length ? off.length + " not reporting" : "all reporting"}</span><span class="edlink">View garden ›</span></div>`;
     if (dry.length) {
-      const bars = feature && dry.length < 2 ? gs : dry.concat(off.filter((g) => !dry.includes(g)));
+      const bars = feature && !tight && dry.length < 2 ? gs : dry.concat(off.filter((g) => !dry.includes(g)));
       const fine = gs.length - bars.length;
       return html`<div class=${"ed edplant act" + (feature ? " feat" : "")} role="button" tabindex="0" aria-label="Plants: open the garden" @click=${go}>${this.edLeaf()}
 <span class="edeb">The indoor garden · Needs a look</span>
