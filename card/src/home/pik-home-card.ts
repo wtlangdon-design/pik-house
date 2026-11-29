@@ -2379,7 +2379,7 @@ ${dimmable(e) && isOn ? html`<input class="ldim" type="range" min="1" max="100" 
     };
     const mslot = (id: string) => {
       const s: Slot = { id, topic: TOPIC[id], area: "", size: "W", cols: [3, 4], body: body(id) };
-      return html`<div class=${"hyw m-" + id} style=${"flex: " + (id === "energy" && pl.mid.length === 1 ? 1.6 : id === "week" ? 0.62 : 1) + " 1 0"}>${this.tslot(s, lift)}</div>`;
+      return html`<div class=${"hyw m-" + id} style=${"flex: " + (id === "energy" && pl.mid.length === 1 ? 1.6 : id === "week" ? 0.5 : 1) + " 1 0"}>${this.tslot(s, lift)}</div>`;
     };
     void timers;
     return html`<div class=${"hyg mode-" + pl.mode}>

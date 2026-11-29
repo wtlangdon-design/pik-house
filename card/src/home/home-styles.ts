@@ -955,4 +955,6 @@ button:focus-visible,[role=button]:focus-visible,a:focus-visible{outline:2px sol
 .wkmd em{height:12px;display:flex;gap:2px;align-items:center;color:var(--clay)}.wkmd u{width:4px;height:4px;border-radius:50%;background:var(--clay)}
 .wkmd.today{border-color:var(--clay)}.wkmd.fl{background:var(--clay);border-color:var(--clay);color:#fff}.wkmd.fl i,.wkmd.fl em{color:#FBE7D3}
 .home.hy .hyf .trtile:not(.big) .trart{min-height:110px}
+.wkmini .wkms{margin-top:auto}.tile.wkmini{gap:6px;padding:14px 16px}
+.home.hy .f-hikes .htile.big{padding-bottom:14px}.home.hy .f-hikes .hrows{gap:6px}
 `;
