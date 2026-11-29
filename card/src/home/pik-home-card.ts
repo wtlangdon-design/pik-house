@@ -2243,6 +2243,11 @@ ${dimmable(e) && isOn ? html`<input class="ldim" type="range" min="1" max="100" 
       const n = gs.reduce((a, g) => a + g.on, 0), rooms = gs.filter((g) => g.on).map((g) => g.name);
       return card("pc-li" + (n ? " on" : ""), "lights", "Lights", n ? n + " on" : "All off", rooms.length ? rooms.slice(0, 3).join(", ") + (rooms.length > 3 ? " +" + (rooms.length - 3) : "") : "Tap for every room", () => { this.log("inside", "open"); this.lightsRoom = ""; this.sheet = "lights"; this.requestUpdate(); });
     }
+    if (id === "plants") {
+      const g = this.groups(), dry = g.filter((x) => x.dry).length, off = g.filter((x) => x.state === "offline").length;
+      const pl = this.plantsLine();
+      return card("pc-pl" + (dry ? " warn" : ""), "plants", "Plants", dry ? dry + " dry" : off === g.length ? "Offline" : "All good", pl.text.replace(/^Plants · /, "").replace(/^./, (c) => c.toUpperCase()), () => this.openStory("plants"));
+    }
     if (id === "energy" && e) {
       return card("pc-en", "solar", "Energy", html`${e.house.toFixed(1)}<small> kW</small>`, e.main.replace(/\.$/, ""), () => { this.log("energy", "open"); this.sheet = "energy"; this.requestUpdate(); }, html`<i class="pcbat" style=${"--p:" + Math.round(e.pct) + "%"}><span>${Math.round(e.pct)}%</span></i>`);
     }
@@ -2295,6 +2300,7 @@ ${hrs.length ? html`<div class="whrs">${hrs.map((x) => html`<span><small>${new D
       { id: "deliveries", show: this.deliveries().length > 0 },
       { id: "outside", show: !!this.S(this.C.weather) },
       { id: "inside", show: !!this.S(this.C.thermostat) },
+      { id: "plants", show: this.groups().length > 0 },
       { id: "lights", show: (this.C.lights || []).length > 0 },
       { id: "energy", show: !!e },
       { id: "music", show: !!mp },
@@ -2303,7 +2309,6 @@ ${hrs.length ? html`<div class="whrs">${hrs.map((x) => html`<span><small>${new D
       { id: "trip", score: this.tripScore(), body: () => this.tripTile() },
       { id: "dinners", score: this.dinnersScore(), body: () => this.dinnersTile() },
       { id: "hikes", score: this.hikes().length ? this.rank("hikes", 0.9 + this.hikeBoost()) : -99, body: () => this.hikesTile() },
-      { id: "plants", score: this.groups().length ? this.rank("plants", 1.5 + (this.groups().some((g) => g.dry) ? 3 : 0)) : -99, body: () => this.plantsTile() },
       { id: "cellar", score: this.cellarItems.length ? this.rank("cellar", 1 + (this.dayPart === "evening" ? 1 : 0)) : -99, body: () => this.cellarTile() },
     ];
     const houseRow = house.filter((h) => h.show).map((h) => h.id);
@@ -2330,7 +2335,7 @@ ${moms.map((m) => this.banner(m))}
 ${feat ? html`<div class="ph-feat">${feat.body()}</div>` : nothing}
 ${this.nowPanel(today, feed, row.map((c) => c.id))}
 <div class="ph-lbl">The house</div>
-<div class="ph-grid">${houseRow.map((id) => this.phCard(id, e, timers))}</div>
+<div class=${"ph-grid" + (houseRow.filter((id) => ["outside", "inside", "plants", "lights", "energy"].includes(id)).length % 2 ? " odd" : "")}>${houseRow.map((id) => this.phCard(id, e, timers))}</div>
 ${rest.length ? html`<div class="ph-lbl">Plans and picks</div>
 <div class="ph-row">${rest.map((c) => html`<div class="ph-card">${c.body()}</div>`)}</div>` : nothing}
 <div style="display: flex; justify-content: center; padding: 4px 0 18px"><button type="button" class="chip" @click=${() => { this.sheet = "notes"; this.requestUpdate(); }}>Pik's notes${sug ? html` <b style="color: var(--clay)">· ${sug} new</b>` : nothing}</button></div>
