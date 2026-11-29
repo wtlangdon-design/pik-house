@@ -152,10 +152,12 @@ export class PikSmokeCard extends LitElement {
     const reading = ps.filter((p) => p.v !== null).length;
     const sub = on && st ? `Going for ${dur((now - st.getTime()) / 60000)} · since ${clock(st)}` : reading ? "The Inkbird is reading. The cook starts by itself in a minute." : "Ready for the next cook. Turn the Inkbird on and it starts by itself.";
     const ban = this.banner && now - this.banner.at < 10 * 60000 ? this.banner : null;
+    // nothing cooking and nothing reading: a calm standby page instead of a grid of empty probes
+    const calm = this.live && !on && !reading;
     return html`
 <div class="wrap">
   <header>
-    <div class="ti"><span class="eb">${this.live ? (on ? "Inkbird · live" : "Inkbird · standby") : "Preview · made-up cook"}</span><h1 class="serif">Smoking</h1><span class="sub">${sub}</span></div>
+    <div class="ti"><span class="eb">${this.live ? (on ? "Inkbird · live" : "Inkbird · standby") : "Preview · made-up cook"}</span><h1 class="serif">Smoking</h1>${calm ? nothing : html`<span class="sub">${sub}</span>`}</div>
     <div class="acts">
       <button class="ico ${this.quiet() ? "off" : ""}" @click=${this.toggleQuiet} title=${this.quiet() ? "Echos are quiet. Tap to let Pik speak." : "Pik announces on the Echos. Tap to quiet."}>${this.quiet() ? "🔇" : "🔊"}</button>
       ${this.confirmEnd
@@ -164,9 +166,22 @@ export class PikSmokeCard extends LitElement {
     </div>
   </header>
   ${ban ? html`<div class="banner"><span>${ban.msg}</span><button class="btn sm" @click=${() => { this.banner = null; this.call("smoke_got_it"); this.requestUpdate(); }}>Got it</button></div>` : nothing}
-  <main class="grid g${this.n()}">${ps.map((p) => this.tile(p))}</main>
+  ${calm ? this.standby(ps) : html`<main class="grid g${this.n()}">${ps.map((p) => this.tile(p))}</main>`}
   ${this.edit ? this.editor() : nothing}
 </div>`;
+  }
+
+  /** Standby: the smoker art, one calm line, and last cook's probe setup tucked away. */
+  private standby(ps: Probe[]): TemplateResult {
+    const set = ps.filter((p) => p.food || p.target);
+    return html`<main class="calm">
+  <div class="calm-art">${unsafeHTML(SMOKER_ICON)}</div>
+  <h2 class="serif">Ready for the next cook.</h2>
+  <p>Turn the Inkbird on and the cook starts by itself. Pik watches the probes and tells you when to pull.</p>
+  ${set.length ? html`<details class="prev"><summary>Previous probe setup · ${set.length} ${set.length === 1 ? "probe" : "probes"}</summary>
+    <div class="prows">${set.map((p) => html`<button class="prow" @click=${() => this.openEdit(p)}><span class="pn">${p.i}</span><b>${p.food || "Probe " + p.i}</b><span>${p.target ? (p.kind === "smoker" ? "Smoker at " : "Pull at ") + p.target + "°" : "No alert"}</span></button>`)}</div>
+  </details>` : html`<button class="btn" @click=${() => this.openEdit(ps[0])}>Set up a probe</button>`}
+</main>`;
   }
 
   private tile(p: Probe): TemplateResult {
