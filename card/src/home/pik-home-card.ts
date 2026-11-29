@@ -1074,7 +1074,7 @@ ${pts.map((p, i) => html`<div class=${"trpt" + (i === 0 ? " first" : i === n - 1
       const allDay = !/T/.test(e.start), s = new Date(startMs(e));
       const lv = leave && leave.start && Math.abs(Date.parse(leave.start) - startMs(e)) < 60000 ? "leave " + hm(new Date(leave.at)) : "";
       const from = fromWho(e);
-      return { ck: allDay ? hkey(e.start + e.summary) : undefined, key: e.start + e.summary, t: allDay ? "All day" : hm(s), tsub: tom ? "Tomorrow" : undefined, color: this.colorFor(forWho(e)), who: forWho(e) || "?", what: this.hy && /\bflight\b/i.test(e.summary) ? this.edWhat(e).replace(/ · .*$/, "") : e.summary, note: this.hy && /\bflight\b/i.test(e.summary) ? ((ss) => (ss.length > 1 ? "via " + ss.slice(0, -1).map((x) => x.city).join(", ") + " · " : "") + ((this.C.airport && this.C.airport.name) || "RNO"))(stops(e.summary + "\n" + (e.description || ""))) : lv || (e.location ? e.location.split(",")[0] : from ? "from " + from : ""), tap: () => this.open("calendar", () => this.flash(e.summary + (e.location ? " · " + e.location : ""))) };
+      return { ck: allDay ? hkey(e.start + e.summary) : undefined, key: e.start + e.summary, t: allDay ? "All day" : hm(s), tsub: tom ? "Tomorrow" : undefined, color: this.colorFor(forWho(e)), who: forWho(e) || "?", what: this.hy && /\bflight\b/i.test(e.summary) ? this.edWhat(e).replace(/ · .*$/, "") : e.summary, note: this.hy && /\bflight\b/i.test(e.summary) ? ((ss) => (ss.length > 1 ? "via " + ss.slice(0, -1).map((x) => x.city).join(", ") + " · " : "") + ((this.C.airport && this.C.airport.name) || "RNO"))(stopsFrom(e.summary + "\n" + (e.description || ""))) : lv || (e.location ? e.location.split(",")[0] : from ? "from " + from : ""), tap: () => this.open("calendar", () => this.flash(e.summary + (e.location ? " · " + e.location : ""))) };
     };
     todays.forEach((e) => rows.push(evRow(e, false)));
     this.feed().filter((f) => f.cat === "package").forEach((f) => rows.push({ key: f.uid, t: "Today", color: "#5E8A5A", what: f.title, note: f.label, tap: f.primary }));
@@ -2848,7 +2848,7 @@ ${pts.map((p, i) => html`<div class=${"edstop" + (i === 0 ? " first" : i === n -
 ${t.change ? html`<p class="edalert">${t.change.title}</p>` : nothing}
 ${t.delays.length ? html`<p class="edalert">${(this.C.airport && this.C.airport.name) || "Airport"}: ${t.delays[0].toLowerCase()}</p>` : nothing}
 ${this.edRoute(t)}
-${big && wx.length ? html`<div class="eddests">${wx.map((w) => html`<div class=${"eddest" + (rough(w.code ?? 0) ? " rough" : "")}><span class="edeb">${w.s.city} ${w.s.final ? "arrival" : "layover"}</span><b class="num">${w.temp ?? w.hi}°</b><span>Forecast: ${wmoWord(w.code ?? 0).toLowerCase()} · H ${w.hi}° / L ${w.lo}°</span></div>`)}</div>` : nothing}
+${big && wx.length ? html`<div class="eddests">${wx.map((w) => html`<div class=${"eddest" + (rough(w.code ?? 0) ? " rough" : "")}><span class="edeb">${w.s.city} ${w.s.final ? "arrival" : "layover"}</span><b class="num">${w.temp ?? w.hi}°</b><span>Forecast: ${wmoWord(w.code ?? 0).toLowerCase()} · <span class="nw">H ${w.hi}° / L ${w.lo}°</span></span></div>`)}</div>` : nothing}
 ${pn.length ? html`<div class="edpack"><span>Pik's packing note</span>${pn.join(" ")}</div>` : nothing}
 <p class="edtfoot"><span>${ls.map((l) => l.flight).join(" · ")}</span>${lots.length ? html`<span>${stale ? "Last known open spaces" : "Open spaces"}: ${lots.map((l) => l.v + " " + l.n.toLowerCase()).join(" · ")}${lotWhen ? " · " + lotWhen : ""}</span>` : nothing}</p></button>`;
   }
@@ -2918,7 +2918,7 @@ ${sunLine ? html`<span class="edsun">${sunLine}</span>` : nothing}</button>`;
     const open = (room: string) => { this.log("inside", "open"); this.lightsRoom = room; this.sheet = "lights"; this.requestUpdate(); };
     const line = !n ? "All lights are off." : lit.length === 1 ? "Just the " + lit[0].name.toLowerCase() + "." : "On in " + lit.length + " rooms.";
     const mp = this.C.echo && this.S(this.C.echo.media_player);
-    const shown = lit.slice(0, mp && mp.state === "playing" ? 2 : 5);
+    const shown = lit.slice(0, mp && mp.state === "playing" ? 2 : this.narrow ? 5 : 4);
     const off = gs.length - lit.length;
     return html`<div class="ed edlights"><span class="edlb">Lights · ${n ? n + " on" : "all off"}</span><b class="edserif">${line}</b>
 ${shown.length ? html`<div class="edrooms" role="list">${shown.map((g) => html`<span role="listitem" class="edroom on"><span>${g.name}</span><span class="num"><i aria-hidden="true"></i>${g.on}${g.on < g.n ? " of " + g.n : ""} on</span></span>`)}</div>` : nothing}

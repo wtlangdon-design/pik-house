@@ -1369,4 +1369,6 @@ button[disabled]{cursor:not-allowed}
 .hym.tight .edweek .edlink.edwk{margin-top:6px}
 .hym.tight .ed{gap:6px;padding-top:16px;padding-bottom:16px}
 .hyr.tight .mtile .mprog{display:none}
+.nw{white-space:nowrap}
+
 `;
