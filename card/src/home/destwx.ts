@@ -97,3 +97,16 @@ export function onDay(wx: Wx, date: string, at?: string): { day?: Day; land?: { 
   }
   return { day, land };
 }
+
+export interface Leg { flight: string; from: string; dep: string; to: string; arr: string }
+/** Flight legs written the way Pik writes them: "UA 347 RNO 9:00 AM → DEN 12:20 PM". Times are local at each airport. */
+export function legs(text: string): Leg[] {
+  const out: Leg[] = [];
+  const re = /\b([A-Z0-9]{2}\s?\d{1,4})\s+([A-Z]{3})\s+(\d{1,2}:\d{2}\s*[AP]M)\s*(?:→|->|to)\s*([A-Z]{3})\s+(\d{1,2}:\d{2}\s*[AP]M)/g;
+  for (const m of text.matchAll(re)) {
+    if (!AIRPORTS[m[2]] || !AIRPORTS[m[4]]) continue;
+    out.push({ flight: m[1].replace(/\s+/, " "), from: m[2], dep: m[3].replace(/\s+/, " "), to: m[4], arr: m[5].replace(/\s+/, " ") });
+  }
+  return out;
+}
+export function city(code: string): string { return AIRPORTS[code] ? AIRPORTS[code][0] : code; }

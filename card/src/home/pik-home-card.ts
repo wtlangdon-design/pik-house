@@ -13,7 +13,7 @@ import { LitElement, html, nothing, svg, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { homeStyles } from "./home-styles";
 import { onTrailGeo, trailGeo, trailMap, type LL, type MapTrail } from "./trailmap";
-import { destWx, onDay, onDestWx, rough, stops, wxWord as wmoWord, type Stop } from "./destwx";
+import { city, destWx, legs, onDay, onDestWx, rough, stops, wxWord as wmoWord, type Leg, type Stop } from "./destwx";
 import { batteryGauge, bottleArt, bottleCrop, energyChart, groupRing, ico, niche, onBottleBox, plantIcon, type DayHist, type Pt, type Wine } from "./art";
 import { pikStyles } from "../styles";
 import { pikArt } from "../pik-art";
@@ -719,6 +719,20 @@ export class PikHomeCard extends LitElement {
       return { s, date, ready: !!day, hi: day?.hi, lo: day?.lo, temp: land?.temp, code: land ? land.code : day?.code, rain: land ? land.rain : day?.rain };
     });
   }
+  /** RNO 9:00 AM → DEN 12:20 PM → IAD 9:24 PM, local time at each airport (from the event's own text). */
+  private route(t: { e: CalEvent; dep: number }): { ls: Leg[]; strip: TemplateResult } {
+    const ls = legs(t.e.summary + "\n" + (t.e.description || ""));
+    const pts: Array<{ code: string; time: string; what: string }> = [];
+    if (ls.length) {
+      pts.push({ code: ls[0].from, time: ls[0].dep, what: "Departs" });
+      ls.forEach((l, i) => pts.push({ code: l.to, time: l.arr, what: i < ls.length - 1 ? "Connect" + (ls[i + 1].dep ? " · out " + ls[i + 1].dep : "") : "Arrives" }));
+    } else {
+      pts.push({ code: (this.C.airport && this.C.airport.name) || "RNO", time: hmA(new Date(t.dep)), what: "Departs" });
+      stops(t.e.summary + "\n" + (t.e.description || "")).forEach((st) => pts.push({ code: st.code, time: st.at || "", what: st.final ? "Arrives" : "Connect" }));
+    }
+    const strip = html`<div class="troute">${pts.map((p, i) => html`${i ? html`<span class="trline" aria-hidden="true">${ico("trip", 14)}</span>` : nothing}<div class="trstop"><b>${p.code}</b><span>${p.time}</span><small>${p.what}</small></div>`)}</div>`;
+    return { ls, strip };
+  }
   private isDelivery(f: FeedRow): boolean { return f.fid.startsWith("delivery-") && !f.fid.startsWith("delivery-msg"); }
   private deliveries(): FeedRow[] { return this.feed().filter((f) => this.isDelivery(f)).slice(0, 2); }
   /** What's worth knowing outside right now, most important first (nothing = no tile). */
@@ -1161,12 +1175,18 @@ ${s.render()}</div>`;
     const lay = ws.find((w) => !w.s.final && w.ready && rough(w.code ?? 0));
     if (lay) notes.push(`${wmoWord(lay.code ?? 0)} in ${lay.s.city} around your connection: keep an eye on delays.`);
     const dname = (ds: string) => new Date(ds + "T12:00:00").toLocaleDateString([], { weekday: "short" });
+    const { ls, strip } = this.route(t);
+    const lots = ((this.C.airport && this.C.airport.lots) || []).map((l) => ({ n: l.name, v: num(this.S(l.entity)) })).filter((x) => x.v !== null) as Array<{ n: string; v: number }>;
+    const dd = new Date(t.dep);
     return html`<div class="story tripstory">
-<div class="shead"><div class="pik p-speak">${pikArt("Pik")}</div><div style="flex: 1; min-width: 0"><div class="kicker" style="color: var(--blue)">Your trip · ${new Date(t.dep).toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })} · departs ${hmA(new Date(t.dep))}</div><div class="h1">${name}</div></div></div>
+<div class="tshead"><div><div class="kicker" style="color: var(--blue)">${whenWord(t.e.start, this.now)} · ${dd.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })}</div>
+<div class="h1 tsleave">Leave at ${hmA(new Date(t.leave || t.dep - 3600e3))}</div><div class="tssub">One hour before takeoff · ${city(ls.length ? ls[ls.length - 1].to : (stops(t.e.summary + "\n" + (t.e.description || "")).slice(-1)[0] || { code: "" }).code) || name}</div></div>
+${strip}</div>
 <div class="cards4" style=${"grid-template-columns: repeat(" + Math.max(1, ws.length) + ", minmax(0, 1fr))"}>${ws.map((w) => html`<div class=${"sc" + (rough(w.code ?? 0) ? " rough" : "")}><div class="eb" style="color: var(--blue)">${w.s.final ? "Landing in" : "Connecting in"} ${w.s.city}${w.s.at ? " · " + w.s.at : ""}</div>
 ${w.ready ? html`<div class="big">${w.temp ?? w.hi}°<span style="font-size: 22px; color: var(--mute)"> · ${wmoWord(w.code ?? 0)}</span></div><div class="sub">That day: high ${w.hi}°, low ${w.lo}°${(w.rain ?? 0) >= 30 ? ", " + w.rain + "% chance of rain or snow" : ""}.</div>` : html`<div class="sub">Getting the forecast…</div>`}</div>`)}</div>
 ${ahead.length > 1 ? html`<div class="kicker" style="color: var(--blue); margin-bottom: -12px">${fin!.s.city}, the next five days</div><div class="glass tdays">${ahead.map((d) => html`<div><span>${dname(d.date)}</span><b>${d.hi}°</b><small>${d.lo}° · ${wmoWord(d.code)}</small></div>`)}</div>` : nothing}
 ${notes.length ? html`<div class="tnote"><b>Pik's packing note</b>${notes.join(" ")}</div>` : nothing}
+<div class="tsfoot">${ls.length ? html`<span>${ls.map((l) => l.flight + " " + l.from + "→" + l.to).join(" · ")}</span>` : nothing}${lots.length ? html`<span>Parking now: ${lots.map((l) => l.n + " " + (l.v > 0 ? l.v : "full")).join(" · ")}</span>` : nothing}</div>
 </div>`;
   }
   private dayStory(): TemplateResult {
@@ -1601,21 +1621,23 @@ ${ring(t)}<div class="tl"><b>${t.rang ? "Done" : this.left(t)}</b><span>${t.labe
 
   private tripTile(): TemplateResult {
     const t = this.trip()!;
-    const dep = new Date(t.dep);
     const lots = ((this.C.airport && this.C.airport.lots) || []).map((l) => ({ n: l.short || l.name, v: num(this.S(l.entity)) })).filter((x) => x.v !== null) as Array<{ n: string; v: number }>;
-    const name = t.e.summary.replace(/^\s*flight\s*/i, "");
-    const arrive = new Date(t.dep - 3600e3);
+    const leave = new Date(t.leave || t.dep - 3600e3);
     const wx = this.tripWx(t).filter((w) => w.ready);
+    const { ls, strip } = this.route(t);
+    const open = lots.filter((l) => l.v > 0).slice(0, 2);
+    const park = !lots.length ? "" : open.length ? "Parking now: " + open.map((l) => l.n + " " + l.v).join(" · ") : "Airport parking is full";
     return html`<button type="button" class="tile trtile" @click=${() => this.openStory("trip")}>
 <div class="hhead"><span class="eb">${ico("trip")}Flight · ${whenWord(t.e.start, this.now)}</span>${t.delays.length ? html`<span class="tchip">${(this.C.airport && this.C.airport.name) || "Airport"}: ${t.delays[0].toLowerCase()}</span>` : nothing}</div>
-<div class="big">${name || t.e.summary}</div>
-<div class="sub">${t.leave ? html`<b>Leave by ${hmA(new Date(t.leave))}</b> · ${t.drive} drive` : html`Departs ${hmA(dep)} · leave home by ${hmA(arrive)}`}</div>
+<div class="tleave">Leave at ${hmA(leave)}</div>
+<div class="sub">One hour before takeoff${t.drive ? " · " + t.drive + " drive now" : ""}</div>
+${strip}
 ${t.change ? html`<div class="tchg">${t.change.title}</div>` : nothing}
 ${wx.length && this.tsize !== "L" ? html`<div class="twx">${wx.map((w) => html`<span class=${rough(w.code ?? 0) ? "rough" : ""}><b>${w.s.city}${w.s.final ? "" : " · layover"}</b>${w.temp ?? w.hi}° ${wmoWord(w.code ?? 0).toLowerCase()}</span>`)}</div>` : nothing}
 ${wx.length && this.tsize === "L" ? ((fin) => html`<div class="twxl">${wx.map((w) => html`<div class=${"twxs" + (rough(w.code ?? 0) ? " rough" : "")}><span class="eb">${w.s.final ? "Landing in" : "Connecting in"} ${w.s.city}${w.s.at ? " · " + w.s.at : ""}</span>
 <div class="twxt">${w.temp ?? w.hi}°<small>${wmoWord(w.code ?? 0)}</small></div><div class="twxhl">High ${w.hi}° · low ${w.lo}°${(w.rain ?? 0) >= 30 ? " · " + w.rain + "% rain/snow" : ""}</div></div>`)}
 ${fin ? html`<span class="eb twxdl">${wx[wx.length - 1].s.city}, the next five days</span><div class="twxd">${fin.days.filter((d) => d.date >= wx[0].date).slice(0, 5).map((d) => html`<span><i>${new Date(d.date + "T12:00:00").toLocaleDateString([], { weekday: "short" })}</i><b>${d.hi}°</b><small>${d.lo}°</small></span>`)}</div>` : nothing}</div>`)(destWx(wx[wx.length - 1].s.code)) : nothing}
-${lots.length ? html`<div class="tlots">${lots.slice(0, 4).map((l) => html`<span><b>${l.v > 0 ? l.v : "Full"}</b>${l.n}</span>`)}</div>` : nothing}
+<div class="tfoot">${ls.length ? html`<span>${ls.map((l) => l.flight).join(" · ")}</span>` : nothing}${park ? html`<span>${park}</span>` : nothing}</div>
 </button>`;
   }
   private deliveriesTile(): TemplateResult {

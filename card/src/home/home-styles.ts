@@ -846,4 +846,21 @@ button:focus-visible,[role=button]:focus-visible,a:focus-visible{outline:2px sol
 .edaily.col{flex-direction:column;gap:10px}.edaily.col div{justify-content:center}
 .emid .hflow{grid-template-rows:auto 26px auto;grid-template-columns:minmax(0,1fr) 56px minmax(0,1.1fr) 56px minmax(0,1fr);padding:6px 0}
 .emid .hn{min-width:0;width:100%;padding:10px 12px}.emid .hn b{font-size:28px}.emid .h-home b{font-size:34px}.emid .h-sun{width:auto;min-width:150px}
+
+/* ---- travel: leave time first ---- */
+.tleave{font-family:var(--serif);font-size:clamp(30px,8cqw,44px);line-height:1.02;color:#F5C48A;margin-top:4px}
+.trtile{container-type:inline-size}
+.troute{display:flex;align-items:flex-start;gap:6px;margin:10px 0 4px}
+.trstop{display:flex;flex-direction:column;min-width:0}.trstop b{font-family:var(--serif);font-weight:400;font-size:26px;line-height:1;color:#fff}
+.trstop span{font-size:13px;font-weight:600;color:#E5E9F4;font-variant-numeric:tabular-nums}.trstop small{font-size:11px;color:#A9B6D6}
+.trline{flex:1;min-width:16px;display:flex;align-items:center;gap:4px;margin-top:8px;color:#A9B6D6}.trline::before{content:"";flex:1;border-top:1px dashed rgba(169,182,214,.5)}
+.tfoot{display:flex;justify-content:space-between;gap:10px;margin-top:auto;padding-top:8px;font-size:12px;color:#A9B6D6;border-top:1px solid rgba(255,255,255,.1)}
+.tfoot span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hl em{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--hc);color:#0F1720!important;font-size:17px!important;text-shadow:none!important}
+
+.tshead{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:28px;align-items:end;background:#253451;color:#fff;border-radius:var(--r-card);padding:26px 30px}
+.tshead .tsleave{color:#F5C48A;font-size:60px}.tshead .tssub{font-size:16px;color:#C7CEE3;margin-top:4px}.tshead .kicker{color:#A9B6D6!important}
+.tshead .troute{margin:0}.tshead .trstop b{font-size:34px}
+.tsfoot{display:flex;justify-content:space-between;gap:16px;font-size:14px;color:var(--mute);flex-wrap:wrap}
+.pstory .tshead{grid-template-columns:1fr;padding:18px}.pstory .tshead .tsleave{font-size:40px!important}.pstory .tshead .trstop b{font-size:24px}
 `;
