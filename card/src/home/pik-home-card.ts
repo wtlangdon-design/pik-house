@@ -9,6 +9,7 @@
 // sensor in ha/packages/pik_screen.yaml keeps a fading score per topic (and per part of the day) and the
 // card ranks stories and house tiles with it. Rules you tell Pik ("less wine in the morning") live in
 // todo.pik_screen_rules and win over the learning. Moments are never learned away.
+import { Commands, type Cmd } from "./cmd";
 import { LitElement, html, nothing, svg, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { homeStyles } from "./home-styles";
@@ -157,6 +158,12 @@ export class PikHomeCard extends LitElement {
   private snoozed: Record<string, number> = (() => { try { const j = JSON.parse(localStorage.getItem("pik-home-snoozed") || "{}"); const now = Date.now(); return Object.fromEntries(Object.entries(j).filter(([, v]) => typeof v === "number" && v > now)) as Record<string, number>; } catch (_) { return {}; } })();
   private toast = "";
   private _toastT?: number;
+  /** Every write and what actually happened to it (see cmd.ts). */
+  private cmds = new Commands(() => this.requestUpdate(), () => !!this._hass && (this._hass as Hass).connected !== false,
+    (id) => { const e = this.S(id); return !e ? "missing" : e.state === "unavailable" ? "unavailable" : "ok"; });
+  /** When the house was last reachable, for the "reconnecting" line. */
+  private _seenAt = Date.now();
+  private _thermoTo = NaN;
   private _tick?: number;
   private _hideOv?: number;
 
@@ -180,6 +187,8 @@ export class PikHomeCard extends LitElement {
   set hass(h: unknown) {
     this._hass = h;
     if (!h) return;
+    if ((h as Hass).connected !== false) this._seenAt = Date.now();
+    this.cmds.check();
     if (!this.unsubs.length && !this.subscribing) this.subscribe();
     this.refreshCal();
     this.refreshCook();
@@ -190,7 +199,20 @@ export class PikHomeCard extends LitElement {
   getCardSize(): number { return 16; }
   /** The relevance-sized home page. Off unless the card config says home_layout: hybrid (or a test turns it on). */
   hybrid = false;
-  private get hy(): boolean { return this.hybrid || this.C.home_layout === "hybrid"; }
+  /** This screen's own choice ("new" / "classic"), which beats the dashboard-wide home_layout. Set by opening the
+   *  dashboard once with ?pik_home=new (or classic, or reset), or from Pik's notes; kept in this browser only. */
+  private get devLayout(): "" | "new" | "classic" { return deviceLayout(); }
+  private get hy(): boolean {
+    if (this.hybrid) return true;
+    const d = this.devLayout;
+    return d ? d === "new" : this.C.home_layout === "hybrid";
+  }
+  private setDevLayout(v: "" | "new" | "classic"): void {
+    setDeviceLayout(v);
+    this.sheet = "";
+    this.flash(v === "new" ? "This screen now shows the new home." : v === "classic" ? "This screen is back on the classic home." : "This screen follows the house setting again.");
+    this.requestUpdate();
+  }
   static getStubConfig(): PikHomeConfig { return { type: "custom:pik-home-card" }; }
 
   private get H(): Hass { return this._hass as Hass; }
@@ -474,6 +496,7 @@ export class PikHomeCard extends LitElement {
   // ---------------- ticking, idle, voice ----------------
 
   private tick(): void {
+    this.cmds.check();
     this.now = Date.now();
     const idle = (this.now - this.touched) / 1000;
     if (!this.narrow && this.layer === "home" && !this.talk && !this.sheet && idle > (this.C.ambient_after || 120)) { this.layer = "ambient"; this.storyCur = ""; this.pinned = ""; this.storyAt = this.now; }
@@ -558,6 +581,69 @@ export class PikHomeCard extends LitElement {
 
   private svc(domain: string, service: string, data: Record<string, unknown> = {}, target?: Record<string, unknown>): void {
     this.H.callService(domain, service, data, target).catch((e: Error) => this.flash("That didn't work: " + e.message));
+  }
+  /** The status line for a control: pending, waiting on the device, confirmed, or what went wrong (with Retry when safe). */
+  private cmdNote(key: string, cls = ""): TemplateResult | typeof nothing {
+    const c: Cmd | undefined = this.cmds.get(key);
+    if (!c) return nothing;
+    const bad = c.st === "fail" || c.st === "timeout" || c.st === "unavailable";
+    return html`<span class=${"cmdn " + c.st + (cls ? " " + cls : "")} role=${bad ? "alert" : "status"}>${c.st === "pending" || c.st === "slow" ? html`<i class="cmdspin" aria-hidden="true"></i>` : c.st === "ok" ? html`<i class="cmdok" aria-hidden="true">✓</i>` : html`<i class="cmdx" aria-hidden="true">!</i>`}<span>${c.msg}</span>${bad && c.retry ? html`<button type="button" class="cmdr" @click=${(e: Event) => { e.stopPropagation(); c.retry!(); }}>Retry</button>` : nothing}${bad ? html`<button type="button" class="cmdc" aria-label="Dismiss" @click=${(e: Event) => { e.stopPropagation(); this.cmds.clear(key); }}>×</button>` : nothing}</span>`;
+  }
+  /** Commands with no room for a line of their own (a moment that closes when tapped) report at the bottom of the screen. */
+  private cmdToast(): TemplateResult | typeof nothing {
+    const c = this.cmds.any("g:");
+    return c ? html`<div class="cmdtoast">${this.cmdNote(c.key)}</div>` : nothing;
+  }
+  /** One-shot actions whose service only returns once it's done (scripts, helpers, to-do lists). */
+  private act(key: string, doing: string, ok: string, domain: string, service: string, data: Record<string, unknown> = {}, target?: Record<string, unknown>, more: Partial<import("./cmd").RunOpts> = {}): void {
+    const ent = target && typeof target.entity_id === "string" ? [target.entity_id as string] : domain === "script" ? ["script." + service] : [];
+    this.cmds.run(key, Object.assign({ doing, ok, needs: ent, call: () => this.H.callService(domain, service, data, target) }, more));
+  }
+  /** Thermostat step: taps in a row add up (the pending target moves), and "Set to" only shows once the Ecobee reports it. */
+  private setTemp(d: number): void {
+    const id = this.C.thermostat;
+    if (!id) return;
+    const sp = Number(this.S(id)?.attributes.temperature);
+    const base = this.cmds.busy("thermo") && isFinite(this._thermoTo) ? this._thermoTo : sp;
+    if (!isFinite(base)) return;
+    const t = Math.round((base + d) * 2) / 2;
+    this._thermoTo = t;
+    this.log("inside", "tap");
+    this.cmds.run("thermo", {
+      doing: "Setting " + t + "°", ok: "Set to " + t + "°", device: "the thermostat", needs: [id], replace: true, retry: true, timeout: 60000, slowAfter: 5000,
+      call: () => this.H.callService("climate", "set_temperature", { temperature: t }, { entity_id: id }),
+      confirm: () => Number(this.S(id)?.attributes.temperature) === t,
+      now: () => { const v = Number(this.S(id)?.attributes.temperature); return isFinite(v) ? "It's still set to " + v + "°" : ""; },
+    });
+  }
+  /** Speaker transport: confirmed by the Echo's reported state (playing, paused, or a new title). */
+  private mediaCmd(svc: "media_play" | "media_pause" | "media_next_track" | "media_previous_track"): void {
+    const id = this.C.echo && this.C.echo.media_player;
+    if (!id) return;
+    const before = String(this.S(id)?.attributes.media_title || "");
+    const word = svc === "media_play" ? "Playing" : svc === "media_pause" ? "Pausing" : svc === "media_next_track" ? "Skipping ahead" : "Going back";
+    this.log("music", "tap");
+    this.cmds.run("music", {
+      doing: word, ok: svc === "media_pause" ? "Paused" : "Playing" + (svc === "media_play" ? "" : ": " + "new track"), device: "the Echo", needs: [id], timeout: 15000, slowAfter: 3000,
+      call: () => this.H.callService("media_player", svc, {}, { entity_id: id }),
+      confirm: () => { const e = this.S(id); if (!e) return false; if (svc === "media_play") return e.state === "playing"; if (svc === "media_pause") return e.state !== "playing"; return String(e.attributes.media_title || "") !== before; },
+      now: () => { const e = this.S(id); return e ? "The Echo reports " + (e.state === "playing" ? "it's playing " + String(e.attributes.media_title || "") : e.state) : ""; },
+    });
+  }
+  /** Lights: one light, a room or the whole house. Confirmed per light; a partial result says which didn't respond. */
+  private lightsCmd(key: string, ids: string[], on: boolean, what: string): void {
+    const live = ids.filter((id) => { const e = this.S(id); return e && e.state !== "unavailable"; });
+    const skipped = ids.length - live.length;
+    const name = (id: string) => String(this.S(id)?.attributes.friendly_name || id.split(".")[1]);
+    const want = on ? "on" : "off";
+    if (!live.length) { this.cmds.run(key, { doing: "Turning " + what + " " + want, ok: "", needs: ids.slice(0, 1), device: what, call: () => Promise.resolve() }); return; }
+    this.log("inside", "tap");
+    this.cmds.run(key, {
+      doing: "Turning " + what + " " + want, ok: cap1(what) + " " + (ids.length > 1 ? "are" : "is") + " " + want + (skipped ? " (" + skipped + " unavailable)" : ""), device: live.length > 1 ? "the lights" : "the light", timeout: 12000, slowAfter: 3000,
+      call: () => Promise.all(live.map((id) => this.H.callService(id.split(".")[0], on ? "turn_on" : "turn_off", {}, { entity_id: id }))),
+      confirm: () => live.every((id) => this.S(id)?.state === want),
+      now: () => { const late = live.filter((id) => this.S(id)?.state !== want); return late.length ? (late.length === live.length ? "None reported " + want : (live.length - late.length) + " of " + live.length + " are " + want + "; not yet: " + late.slice(0, 3).map(name).join(", ")) : ""; },
+    });
   }
   private async svcSay(domain: string, service: string, data: Record<string, unknown> = {}): Promise<void> {
     try {
@@ -841,7 +927,6 @@ ${pts.map((p, i) => html`<div class=${"trpt" + (i === 0 ? " first" : i === n - 1
   private isChecked(k: string): boolean {
     const st = this.S(this.ckId())?.state || "";
     if (st !== this._ckSeen) { this._ckSeen = st; this.ckLocal = {}; }
-    if (k in this.ckLocal) return this.ckLocal[k];
     return st.split(",").includes(k);
   }
   private toggleCheck(k: string): void {
@@ -851,10 +936,12 @@ ${pts.map((p, i) => html`<div class=${"trpt" + (i === 0 ? " first" : i === n - 1
     const next = st.state.split(",").filter((x) => x && x !== k && x !== "unknown");
     if (on) next.push(k);
     while (next.join(",").length > 250) next.shift();
-    this.ckLocal[k] = on;
     // through the house's queued script when it's there: every screen's tap is applied in turn, on the latest list
-    if (this.S("script.pik_check")) this.svc("script", "pik_check", { key: k, checked: on });
-    else this.svc("input_text", "set_value", { value: next.join(",") }, { entity_id: this.ckId() });
+    const ck = this.ckId();
+    const confirm = () => (this.S(ck)?.state || "").split(",").includes(k) === on;
+    const call = this.S("script.pik_check") ? () => this.H.callService("script", "pik_check", { key: k, checked: on }) : () => this.H.callService("input_text", "set_value", { value: next.join(",") }, { entity_id: ck });
+    this.cmds.run("ck:" + k, { doing: on ? "Checking it off" : "Unchecking", ok: on ? "Checked off on every screen" : "Back on the list", needs: [ck], timeout: 10000, retry: true, call, confirm,
+      now: () => (confirm() ? "" : "Other screens still show it " + (on ? "unchecked" : "checked")) });
     this.requestUpdate();
   }
   /** Planned dinners from today on, by day. */
@@ -893,13 +980,13 @@ ${pts.map((p, i) => html`<div class=${"trpt" + (i === 0 ? " first" : i === n - 1
       const who = String(j.who || "");
       const topic: Topic = who ? "piks" : CAT_TOPIC[j.category || ""] || "calendar";
       const p = j.primary || {}, sec = j.secondary || null;
-      const done = () => this.svc("todo", "update_item", { item: it.uid, status: "completed" }, { entity_id: this.C.feed_list });
+      const done = () => this.act("g:feed", "Marking it done", "Done", "todo", "update_item", { item: it.uid, status: "completed" }, { entity_id: this.C.feed_list });
       out.push({
         uid: it.uid, fid: String(j.id || ""), expires: !!j.expires, open: typeof p.open === "string" && /^https:\/\//.test(p.open) ? p.open : "", done, title: it.summary, label: j.label || "", detail: j.detail || "", urgent: !!j.urgent, who, at: j.at ? Date.parse(String(j.at)) : 0, cat: j.category || "home", topic,
         secLabel: sec && sec.label ? sec.label : "Dismiss",
         primary: () => {
           this.log(topic, "open");
-          if (p.script && /^script\.[a-z0-9_]+$/.test(p.script)) this.svc("script", p.script.slice(7));
+          if (p.script && /^script\.[a-z0-9_]+$/.test(p.script)) this.act("g:feed", "Running it", "Done", "script", p.script.slice(7));
           if (p.open === "camera" && this.C.doorbell?.camera) this.moreInfo(this.C.doorbell.camera);
           else if (p.open === "energy") this.sheet = "energy";
           else if (p.open === "plants" && this.C.plants_path) this.navigate(this.C.plants_path);
@@ -912,7 +999,7 @@ ${pts.map((p, i) => html`<div class=${"trpt" + (i === 0 ? " first" : i === n - 1
           this.log(topic, "dismiss");
           if (sec && sec.kind === "snooze") {
             const d = new Date(now + (sec.minutes || 60) * 60000);
-            this.svc("todo", "update_item", { item: it.uid, due_datetime: d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate()) + " " + p2(d.getHours()) + ":" + p2(d.getMinutes()) + ":00" }, { entity_id: this.C.feed_list });
+            this.act("g:feed", "Snoozing it", "Snoozed", "todo", "update_item", { item: it.uid, due_datetime: d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate()) + " " + p2(d.getHours()) + ":" + p2(d.getMinutes()) + ":00" }, { entity_id: this.C.feed_list });
             this.flash("Okay, I'll bring it back later.");
           } else { done(); this.flash("Okay, cleared."); }
         },
@@ -1024,8 +1111,8 @@ ${pts.map((p, i) => html`<div class=${"trpt" + (i === 0 ? " first" : i === n - 1
 ${this.pikFace(184, "p-alert")}
 <div class="kicker" style="color: var(--clay)">Timer done</div>
 <div class="h1" style="font-size: 76px">${t.label}</div>
-<div class="mbar" style="justify-content: center"><button type="button" class="pill ink" @click=${() => { this.svc("script", "kitchen_timer_stop", { slot: t.id }); this.hide(key); this.wake(); }}>Got it</button>
-<button type="button" class="pill ghost" @click=${() => { this.svc("script", "kitchen_timer_add5", { slot: t.id }); this.hide(key); this.wake(); }}>5 more minutes</button></div>
+<div class="mbar" style="justify-content: center"><button type="button" class="pill ink" @click=${() => { this.act("g:timer", "Stopping the " + t.label + " timer", "Timer stopped", "script", "kitchen_timer_stop", { slot: t.id }); this.hide(key); this.wake(); }}>Got it</button>
+<button type="button" class="pill ghost" @click=${() => { this.act("g:timer", "Adding 5 minutes", "5 minutes added to " + t.label, "script", "kitchen_timer_add5", { slot: t.id }); this.hide(key); this.wake(); }}>5 more minutes</button></div>
 </div></div>`;
   }
 
@@ -1039,7 +1126,7 @@ ${this.pikFace(184, "p-alert")}
 <div style="flex: 1"><div class="kicker" style="color: #A9B6D6">${rg.name || "Doorbell"} · ${hmA(new Date(Date.parse(this.S(rg.ding)!.state)))}</div><div class="h1" style="font-size: 46px">Someone's at the ${(rg.name || "door").toLowerCase()}.</div></div></div>
 <div class="camwrap">${pic ? html`<img src=${pic} alt="Live view from the ${rg.name || "doorbell"} camera">` : nothing}<div class="camtag"><i></i>Live · Ring</div></div>
 <div class="mbar">
-${light ? html`<button type="button" class="pill sun" @click=${() => { this.svc("light", light.state === "on" ? "turn_off" : "turn_on", {}, { entity_id: rg.light }); }}>${light.state === "on" ? "Light off" : "Turn the light on"}</button>` : nothing}
+${light ? html`<button type="button" class="pill sun" @click=${() => { this.lightsCmd("g:light", [rg.light!], light.state !== "on", "the light"); }}>${light.state === "on" ? "Light off" : "Turn the light on"}</button>` : nothing}
 <button type="button" class="pill ghost" @click=${() => this.moreInfo(rg.camera)}>Bigger view</button>
 <span class="grow"></span>
 <button type="button" class="pill ghost" @click=${() => this.dismissMoment({ key, topic: "doorbell" })}>Done</button>
@@ -1103,7 +1190,7 @@ ${steps.map((st, i) => html`<div style="position: relative"><div style=${"width:
 <div class="mcard"><div class="eb" style="color: #B9C2CC">Outside</div><div class="big">${this.outTemp()}</div><div class="sub">${this.wxWord()}</div></div>
 <div class="mcard"><div class="eb" style="color: #B9C2CC">If the power goes</div><div class="big">${e ? (e.hours ? "~" + e.hours + " hours" : e.pct + "%") : "—"}</div><div class="sub">The house switches to the Powerwall on its own.</div></div></div>
 <div class="mbar" style="margin-top: auto"><span class="grow"></span>
-${watch && watch.state !== "on" ? html`<button type="button" class="pill sun" @click=${() => { this.svc("switch", "turn_on", {}, { entity_id: st.watch }); this.flash("Storm Watch is on."); }}>Turn on Storm Watch</button>` : nothing}
+${watch && watch.state !== "on" ? html`<button type="button" class="pill sun" @click=${() => { this.cmds.run("g:storm", { doing: "Turning on Storm Watch", ok: "Storm Watch is on", needs: [st.watch!], retry: true, timeout: 10000, call: () => this.H.callService("switch", "turn_on", {}, { entity_id: st.watch }), confirm: () => this.S(st.watch)?.state === "on" }); }}>Turn on Storm Watch</button>` : nothing}
 <button type="button" class="pill ghost" @click=${() => this.dismissMoment({ key, topic: "weather" })}>Got it</button></div>
 </div></div>`;
   }
@@ -1123,7 +1210,7 @@ ${watch && watch.state !== "on" ? html`<button type="button" class="pill sun" @c
 <div class="h1" style="font-size: ${due.task.length > 110 ? 40 : 50}px; margin: 0">${due.task}</div>
 ${ck.dinner ? html`<div class="sub" style="margin-top: auto">${ck.dinner}</div>` : nothing}</div>
 <div class="mbar">
-<button type="button" class="pill ink" @click=${() => { this.svc("script", (this.C.cooking!.done_script || "script.holiday_task_done").replace("script.", ""), { task: due.id }); this.log("cooking", "open", true); this.hide(key); this.cookAt = 0; this.wake(); }}>Done</button>
+<button type="button" class="pill ink" @click=${() => { this.act("g:cook", "Ticking off " + due.id, "Ticked off", "script", (this.C.cooking!.done_script || "script.holiday_task_done").replace("script.", ""), { task: due.id }); this.log("cooking", "open", true); this.hide(key); this.cookAt = 0; this.wake(); }}>Done</button>
 ${hol ? html`<button type="button" class="pill ghost" style="color: var(--ink)" @click=${() => this.navigate(hol.path)}>Open the plan</button>` : nothing}
 <span class="grow"></span>
 <button type="button" class="pill ghost" style="color: var(--ink)" @click=${() => this.dismissMoment({ key, topic: "cooking" }, 10 * 60000)}>In 10 minutes</button></div>
@@ -1409,20 +1496,12 @@ ${t ? html`<div class="edaily col"><div><b>${t.solar.toFixed(1)}<small> kWh</sma
     const total = this.plantItems.filter((p) => p.status !== "completed").length || gs.reduce((n, g) => n + (g.plants || 0), 0);
     const live = gs.filter((g) => g.live && !g.dry).sort((x, y) => (x.m - x.thr) - (y.m - y.thr));
     const next = live[0];
-    const watered = (ev: Event) => {
-      ev.stopPropagation();
-      if (!this.C.plants_quiet) return;
-      const q = parseQuiet(this.S(this.C.plants_quiet)?.state), until = Date.now() + 12 * 3600e3;
-      dry.forEach((g) => { q[g.id] = until; });
-      this.log("plants", "tap");
-      this.svc("input_text", "set_value", { value: writeQuiet(q) }, { entity_id: this.C.plants_quiet });
-      this.flash("Nice. " + dry.map((g) => g.room).join(" and ") + (dry.length > 1 ? " are" : " is") + " off the list for today.");
-    };
+    const watered = (ev: Event) => this.markWatered(ev, dry);
     return html`<div class="tile ptile" role="button" tabindex="0" @click=${() => this.open("plants", () => this.C.plants_path && this.navigate(this.C.plants_path))}>
 <svg class="leaves" viewBox="0 0 200 200" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">${svg`<g fill="#9FD18B" fill-opacity=".07"><path d="M200 60 C150 70 120 110 130 170 C170 160 200 120 200 60Z"></path><path d="M170 200 C160 150 180 110 230 95 C235 140 215 180 170 200Z"></path><path d="M120 200 C105 165 120 130 160 120 C165 155 150 185 120 200Z"></path></g>`}</svg>
 ${((pl) => html`<span class="eb" style=${"position: relative; color: " + (pl.tone === "dry" ? "#FFB27A" : pl.tone === "quiet" ? "#C9D6C2" : "#A8D99A")}>${ico("plants")}${this.hy ? "Plants · " + (dry.length ? "today" : gs.length && gs.every((g) => g.state === "offline") ? "sensors offline" : gs.some((g) => g.state === "offline") ? gs.filter((g) => g.state === "offline").length + " offline" : "all reporting") : pl.text}</span>`)(this.plantsLine())}
 <div class="plhead"><b>${dry.length ? "Check the " + dry.map((g) => g.room.toLowerCase()).join(" and ") + "." : gs.length && gs.every((g) => g.state === "offline") ? "The sensors aren't reporting." : "No watering due today."}</b><span>${dry.length ? (dry.length > 1 ? "Their sensors are" : "Its sensor is") + " below the watering line. Check the soil; water if it's dry." : next ? "First to check: " + next.room + "." : ""}</span></div>
-<div class="prows">${gs.map((g) => html`<div class=${"prow2" + (g.dry ? " dry" : "")}><span class="pi">${plantIcon(g.room, 15, g.dry ? "#FFB27A" : "#A8D99A")}</span><span class="pn">${g.room}</span><span class="pb"><i style=${"width: " + (g.live ? Math.min(100, (g.m / 60) * 100) : 0) + "%"}></i><u style=${"left: " + Math.min(100, (g.thr / 60) * 100) + "%"}></u></span><b>${g.live ? g.m + "%" : "—"}</b></div>`)}</div><div class="pfoot"><span>${total ? total + " plants · " : ""}${dry.length ? (dry.length > 1 ? dry.length + " groups need water" : "1 group below its line") : next ? "next up: " + next.room + ", " + (next.m - next.thr) + " pts to spare" : gs.length + " groups"}</span>${dry.length && this.C.plants_quiet ? html`<button type="button" class="pwater" @click=${watered}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 C5.5 5 4 7.2 4 9.6 a4 4 0 0 0 8 0 C12 7.2 10.5 5 8 1.5Z" fill="currentColor"></path></svg>Watered</button>` : nothing}</div></div>`;
+<div class="prows">${gs.map((g) => html`<div class=${"prow2" + (g.dry ? " dry" : "")}><span class="pi">${plantIcon(g.room, 15, g.dry ? "#FFB27A" : "#A8D99A")}</span><span class="pn">${g.room}</span><span class="pb"><i style=${"width: " + (g.live ? Math.min(100, (g.m / 60) * 100) : 0) + "%"}></i><u style=${"left: " + Math.min(100, (g.thr / 60) * 100) + "%"}></u></span><b>${g.live ? g.m + "%" : "—"}</b></div>`)}</div><div class="pfoot"><span>${total ? total + " plants · " : ""}${dry.length ? (dry.length > 1 ? dry.length + " groups need water" : "1 group below its line") : next ? "next up: " + next.room + ", " + (next.m - next.thr) + " pts to spare" : gs.length + " groups"}</span>${dry.length && this.C.plants_quiet ? html`<button type="button" class="pwater" ?disabled=${this.cmds.busy("water")} @click=${watered}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 C5.5 5 4 7.2 4 9.6 a4 4 0 0 0 8 0 C12 7.2 10.5 5 8 1.5Z" fill="currentColor"></path></svg>Watered</button>` : nothing}</div>${this.cmdNote("water", "dark")}</div>`;
   }
 
   private insideTile(): TemplateResult {
@@ -1436,7 +1515,7 @@ ${((pl) => html`<span class="eb" style=${"position: relative; color: " + (pl.ton
     const ang = (t: number) => (135 + (Math.max(lo, Math.min(hi, t)) - lo) / (hi - lo) * 270) * Math.PI / 180;
     const pt = (t: number, r = R) => [cx + r * Math.cos(ang(t)), cy + r * Math.sin(ang(t))];
     const arc = (t: number) => { const [x0, y0] = pt(lo), [x1, y1] = pt(t); const large = (t - lo) / (hi - lo) * 270 > 180 ? 1 : 0; return `M${x0} ${y0} A${R} ${R} 0 ${large} 1 ${x1} ${y1}`; };
-    const nudge = (d: number) => { if (!isFinite(sp)) return; this.log("inside", "tap"); this.svc("climate", "set_temperature", { temperature: Math.round((sp + d) * 2) / 2 }, { entity_id: this.C.thermostat }); };
+    const nudge = (d: number) => this.setTemp(d);
     const isNum = (x: number) => isFinite(x);
     if (this.tsize === "C") return html`<div class=${"tile itile compact" + (heat ? " heat" : cool ? " cool" : "")}>
 <span class="eb">${ico("inside")}Inside${heat ? " · heating" : cool ? " · cooling" : ""}</span>
@@ -1477,7 +1556,7 @@ ${heat ? svg`<path d="M44 64 c-5 0 -8 -3 -8 -7 c0 -4 4 -6 5 -10 c3 3 2 5 2 6 c1 
     const at = isFinite(pos) ? pos + (playing && isFinite(upd) ? (this.now - upd) / 1000 : 0) : NaN;
     const frac = isFinite(dur) && dur > 0 && isFinite(at) ? Math.min(1, at / dur) : 0;
     const mmss = (x: number) => Math.floor(x / 60) + ":" + p2(Math.floor(x % 60));
-    const go = (svc: string) => { this.log("music", "tap"); this.svc("media_player", svc, {}, { entity_id: id }); };
+    const go = (svc: string) => this.mediaCmd(svc as "media_play");
     const vinyl = html`<svg class="mvinyl" viewBox="0 0 54 54" aria-hidden="true">${svg`<circle cx="27" cy="27" r="26" fill="#14111C"></circle>${[23, 20, 17, 14].map((r) => svg`<circle cx="27" cy="27" r=${r} fill="none" stroke="#fff" stroke-opacity=".07"></circle>`)}<circle cx="27" cy="27" r="8" fill="#C4703E"></circle><circle cx="27" cy="27" r="1.6" fill="#14111C"></circle><path d="M9 17 A20 20 0 0 1 21 7" stroke="#fff" stroke-opacity=".2" stroke-width="2" fill="none"></path>`}</svg>`;
     const icon = (k: string) => k === "prev" ? html`<svg width="16" height="16" viewBox="0 0 14 14" aria-hidden="true"><path d="M12 1 L4 7 L12 13 Z" fill="currentColor"></path><rect x="1.5" y="1" width="2" height="12" fill="currentColor"></rect></svg>`
       : k === "next" ? html`<svg width="16" height="16" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 1 L10 7 L2 13 Z" fill="currentColor"></path><rect x="10.5" y="1" width="2" height="12" fill="currentColor"></rect></svg>`
@@ -1503,13 +1582,14 @@ ${this.C.music_device ? html`<div class="midle">${last ? html`<button type="butt
     return html`<div class=${"tile mtile" + (playing ? " playing" : "") + (art ? " hasart" : " noart")}>
 ${art ? html`<img class="mfull" src=${art} alt=""><span class="mshade" aria-hidden="true"></span>` : vinyl}
 <div class="mhead"><span class="eb">${playing ? "Playing" : "Paused"}</span>${playing ? html`<span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>` : nothing}</div>
-<button type="button" class="mmeta" @click=${() => this.open("music", () => this.moreInfo(id))} aria-label="Volume and more">
+<button type="button" class="mmeta" @click=${() => this.open("music", () => this.moreInfo(id))} title=${[a.media_title, a.media_artist, a.media_album_name].filter(Boolean).join(" · ")} aria-label=${[a.media_title, a.media_artist].filter(Boolean).join(" by ") + ". Volume, full details and more"}>
 <div class="mtitle">${String(a.media_title || a.media_artist || "Something good")}</div>
 <div class="msub">${String(a.media_artist || a.app_name || "")}</div></button>
 ${on ? html`<div class="mprog"><div class="mbar2"><i style=${"width: " + frac * 100 + "%"}></i></div>${isFinite(at) && isFinite(dur) && dur > 0 ? html`<div class="mtimes"><span>${mmss(at)}</span><span>−${mmss(Math.max(0, dur - at))}</span></div>` : nothing}</div>
 <div class="mctl"><button type="button" class="rb" aria-label="Previous" @click=${() => go("media_previous_track")}>${icon("prev")}</button>
-<button type="button" class="rb ink big" aria-label=${playing ? "Pause" : "Play"} @click=${() => go("media_play_pause")}>${icon(playing ? "pause" : "play")}</button>
+<button type="button" class="rb ink big" aria-label=${playing ? "Pause" : "Play"} aria-busy=${this.cmds.busy("music") ? "true" : "false"} @click=${() => go(playing ? "media_pause" : "media_play")}>${icon(playing ? "pause" : "play")}</button>
 <button type="button" class="rb" aria-label="Next" @click=${() => go("media_next_track")}>${icon("next")}</button></div>` : nothing}
+${this.cmdNote("music", "dark mus")}
 </div>`;
   }
 
@@ -1588,14 +1668,23 @@ ${on ? html`<div class="mprog"><div class="mbar2"><i style=${"width: " + frac * 
     if (!this.C.music_device) return;
     this.log("music", "open");
     const say = l.title + (l.artist ? " by " + l.artist : "");
-    this.svc("alexa_devices", "send_text_command", { device_id: this.C.music_device, text_command: "play " + say });
-    this.flash("Asking the Echo to play " + say + "…");
+    this.askEcho(say);
+  }
+  /** "Play …" goes to the Echo as a voice command; it only counts as done once the Echo reports it's playing something new. */
+  private askEcho(say: string): void {
+    const id = this.C.echo && this.C.echo.media_player;
+    const before = id ? String(this.S(id)?.attributes.media_title || "") + "|" + this.S(id)?.state : "";
+    this.cmds.run("music", {
+      doing: "Asking the Echo to play " + say, ok: "Playing on the Echo", device: "the Echo", timeout: 30000, slowAfter: 4000,
+      call: () => this.H.callService("alexa_devices", "send_text_command", { device_id: this.C.music_device, text_command: "play " + say }),
+      confirm: id ? () => { const e = this.S(id); return !!e && e.state === "playing" && String(e.attributes.media_title || "") + "|" + e.state !== before; } : undefined,
+      now: id ? () => { const e = this.S(id); return e ? "The Echo reports " + (e.state === "playing" ? "it's still playing " + String(e.attributes.media_title || "the same thing") : e.state) : ""; } : undefined,
+    });
   }
   private playPick(p: { label: string; say: string }): void {
     if (!this.C.music_device) return;
     this.log("music", "open");
-    this.svc("alexa_devices", "send_text_command", { device_id: this.C.music_device, text_command: "play " + p.say });
-    this.flash("Asking the Echo to play " + p.say + "…");
+    this.askEcho(p.say);
   }
 
   private smokeTile(): TemplateResult {
@@ -1633,7 +1722,7 @@ ${p.target ? html`<div class="pbar"><i style=${"width: " + frac * 100 + "%"}></i
       return html`<svg width="50" height="50" viewBox="0 0 50 50" aria-hidden="true">${svg`<circle cx="25" cy="25" r=${r} fill="none" stroke="rgba(255,255,255,.12)" stroke-width="5"></circle><circle cx="25" cy="25" r=${r} fill="none" stroke=${t.rang ? "#FF9C6B" : "#F0B25E"} stroke-width="5" stroke-linecap="round" stroke-dasharray=${`${c * f} ${c}`} transform="rotate(-90 25 25)"></circle>`}</svg>`;
     };
     return html`<div class="tile ttile"><span class="eb">Timers · ${ts.length}</span>
-<div class="trings">${ts.slice(0, 3).map((t) => html`<button type="button" class=${"tring" + (t.rang ? " rang" : "")} @click=${() => { this.svc("script", "kitchen_timer_stop", { slot: t.id }); this.flash(t.label + (t.rang ? ": got it." : " timer stopped.")); }} aria-label=${t.label + (t.rang ? ", done. Dismiss" : ". Stop")}>
+<div class="trings">${ts.slice(0, 3).map((t) => html`<button type="button" class=${"tring" + (t.rang ? " rang" : "")} @click=${() => { this.act("g:timer", "Stopping the " + t.label + " timer", "Timer stopped", "script", "kitchen_timer_stop", { slot: t.id }); this.flash(t.label + (t.rang ? ": got it." : " timer stopped.")); }} aria-label=${t.label + (t.rang ? ", done. Dismiss" : ". Stop")}>
 ${ring(t)}<div class="tl"><b>${t.rang ? "Done" : this.left(t)}</b><span>${t.label}</span></div></button>`)}</div></div>`;
   }
 
@@ -1703,7 +1792,7 @@ ${ds.map((f) => html`<div class="drow"><b>${f.title}</b>${f.detail ? html`<span 
     const left = keys.filter((k) => !this.isChecked(k)).length;
     return html`<div class=${"tile otile " + top.kind}><span class="eb">${top.eb}</span>
 <div class="big">${top.big}</div>${top.line ? html`<div class="sub">${top.line}</div>` : nothing}
-${spots.length ? html`<div class="olbl">${left ? "Cover or bring in" : "All covered ✓"}</div><div class="ochk">${spots.map((sp, i) => html`<button type="button" class=${"ock" + (this.isChecked(keys[i]) ? " on" : "")} @click=${() => this.toggleCheck(keys[i])}><span class="box" aria-hidden="true"></span><span class="otx" title=${sp}>${sp.replace(/\s*\(.*?\)/g, "")}</span></button>`)}</div>` : nothing}
+${spots.length ? html`<div class="olbl">${left ? "Cover or bring in" : "All covered ✓"}</div><div class="ochk">${spots.map((sp, i) => html`<button type="button" class=${"ock" + (this.isChecked(keys[i]) ? " on" : "") + (this.cmds.busy("ck:" + keys[i]) ? " pend" : "")} aria-pressed=${this.isChecked(keys[i]) ? "true" : "false"} @click=${() => this.toggleCheck(keys[i])}><span class="box" aria-hidden="true"></span><span class="otx" title=${sp}>${sp.replace(/\s*\(.*?\)/g, "")}</span></button>`)}</div>` : nothing}
 ${xs.slice(1, 3).map((x) => html`<div class="oxtra"><b>${x.eb}:</b> ${x.big}</div>`)}</div>`;
   }
   private dinnersTile(): TemplateResult {
@@ -1824,13 +1913,17 @@ ${big && h.why && !h.done ? html`<span class="hwhy">${h.why}</span>` : nothing}<
     const save = (stars: number) => {
       const desc = Object.assign({}, h.raw, { rating: stars, hiked: String(h.raw.hiked || day) });
       this.log("hikes", "tap");
-      this.svc("todo", "update_item", { item: h.uid, status: "completed", description: JSON.stringify(desc) }, { entity_id: this.C.hikes!.list });
-      this.flash(stars ? stars + (stars === 1 ? " star" : " stars") + " for " + h.name.replace(/\s+Trail$/i, "") + "." : "Marked as hiked.");
+      const nm = h.name.replace(/\s+Trail$/i, "");
+      this.cmds.run("hike:" + h.uid, { doing: "Saving", ok: stars ? "Hiked · " + stars + (stars === 1 ? " star" : " stars") : "Marked as hiked", needs: [this.C.hikes!.list], timeout: 15000, retry: true,
+        call: () => this.H.callService("todo", "update_item", { item: h.uid, status: "completed", description: JSON.stringify(desc) }, { entity_id: this.C.hikes!.list }),
+        confirm: () => this.hikeItems.some((i) => i.uid === h.uid && i.status === "completed"), now: () => nm + " is still on the list as not done" });
       close();
     };
     const undo = () => {
       const desc = Object.assign({}, h.raw); delete desc.rating; delete desc.hiked;
-      this.svc("todo", "update_item", { item: h.uid, status: "needs_action", description: JSON.stringify(desc) }, { entity_id: this.C.hikes!.list });
+      this.cmds.run("hike:" + h.uid, { doing: "Saving", ok: "Back on the list", needs: [this.C.hikes!.list], timeout: 15000, retry: true,
+        call: () => this.H.callService("todo", "update_item", { item: h.uid, status: "needs_action", description: JSON.stringify(desc) }, { entity_id: this.C.hikes!.list }),
+        confirm: () => this.hikeItems.some((i) => i.uid === h.uid && i.status === "needs_action") });
       close();
     };
     return html`<div class="hrate" @click=${(e: Event) => { if (e.target === e.currentTarget) close(); }}>
@@ -2125,7 +2218,7 @@ ${talking ? this.stage(pikCls, side) : nothing}
     return html`<div class="panel now">
 <div class="phead"><span class="eb">${ico("plans")}Up next</span><span class="legend">${people.map((p) => html`<i style=${"background: " + p.color}></i>${p.name}`)}<i style="background: #5E8A5A"></i>Both</span></div>
 <div class="rows">${repeat(today.map((r, i) => ({ r, i, done: !!r.ck && this.isChecked(r.ck) })).sort((a, b) => (a.done === b.done ? a.i - b.i : a.done ? 1 : -1)).slice(0, this.nowCap(today.length, feed.length)), (x) => x.r.key, ({ r, done }) => html`<div class=${"nrow" + (r.past ? " past" : "") + (done ? " ticked" : "") + (this.hy && !r.past && !done && r === today.find((q) => !q.past) ? " next" : "")}><button type="button" class="nmain" @click=${() => r.tap && r.tap()}>
-<span class="t">${r.t}${r.tsub ? html`<small>${r.tsub}</small>` : nothing}</span><span class=${"c" + (r.who === "?" ? " unk" : "")} style=${r.who === "?" ? "border-color: " + r.color : "background: " + r.color} role="img" aria-label=${r.who === "?" ? "no owner set" : r.who === "both" ? "for both" : "for " + ((this.person(r.who || "")?.name) || r.who)}></span><span class="w"><b>${r.what}</b>${r.note ? html`<small>${r.note}</small>` : nothing}</span></button>${r.ck ? html`<button type="button" class=${"nck" + (done ? " on" : "")} aria-label=${done ? "Mark not done" : "Mark done"} @click=${() => this.toggleCheck(r.ck!)}></button>` : nothing}</div>`)}${repeat(feed, (f) => f.uid, (f) => {
+<span class="t">${r.t}${r.tsub ? html`<small>${r.tsub}</small>` : nothing}</span><span class=${"c" + (r.who === "?" ? " unk" : "")} style=${r.who === "?" ? "border-color: " + r.color : "background: " + r.color} role="img" aria-label=${r.who === "?" ? "no owner set" : r.who === "both" ? "for both" : "for " + ((this.person(r.who || "")?.name) || r.who)}></span><span class="w"><b>${r.what}</b>${r.note ? html`<small>${r.note}</small>` : nothing}</span></button>${r.ck ? html`<button type="button" class=${"nck" + (done ? " on" : "") + (this.cmds.busy("ck:" + r.ck) ? " pend" : "")} aria-busy=${this.cmds.busy("ck:" + r.ck) ? "true" : "false"} aria-label=${(done ? "Mark not done: " : "Mark done: ") + r.what} @click=${() => this.toggleCheck(r.ck!)}></button>` : nothing}${r.ck && this.cmds.get("ck:" + r.ck) && !this.cmds.busy("ck:" + r.ck) ? this.cmdNote("ck:" + r.ck, "row") : nothing}</div>`)}${repeat(feed, (f) => f.uid, (f) => {
       const p = this.person(f.who);
       return html`<div class=${"nrow f" + (f.urgent ? " urgent" : "")}>
 <span class="t">${p ? p.name : "House"}</span>${p ? html`<span class="av xs" style=${"background: " + p.color}>${p.name[0]}</span>` : html`<span class="av xs house" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M3 11 12 4l9 7v9H3z"></path></svg></span>`}
@@ -2164,8 +2257,8 @@ ${pages.length > 1 && this.talk !== "listen" && this.talk !== "think" ? html`<di
     const s = (this.S(this.C.learning)?.attributes.scores || {}) as Record<string, number>;
     const tops = Object.keys(s).filter((k) => k.indexOf("@") < 0 && TOPIC_NAME[k]).map((k) => ({ k, v: s[k] })).sort((a, b) => b.v - a.v);
     const max = Math.max(1, ...tops.map((t) => Math.abs(t.v)));
-    const rm = (r: Rule) => { this.svc("todo", "remove_item", { item: r.uid }, { entity_id: this.C.rules }); this.flash("Okay, that rule's gone."); };
-    const keep = (r: Rule) => { const j = Object.assign({}, parseDesc(this.ruleItems.find((i) => i.uid === r.uid)?.description) as Record<string, unknown>, { state: "on", by: this.whoHere() }); this.svc("todo", "update_item", { item: r.uid, description: JSON.stringify(j) }, { entity_id: this.C.rules }); this.flash("Done. The screen will follow that."); };
+    const rm = (r: Rule) => this.act("g:rule", "Removing that rule", "Okay, that rule's gone", "todo", "remove_item", { item: r.uid }, { entity_id: this.C.rules });
+    const keep = (r: Rule) => { const j = Object.assign({}, parseDesc(this.ruleItems.find((i) => i.uid === r.uid)?.description) as Record<string, unknown>, { state: "on", by: this.whoHere() }); this.act("g:rule", "Saving that rule", "Done. The screen will follow that", "todo", "update_item", { item: r.uid, description: JSON.stringify(j) }, { entity_id: this.C.rules }); };
     return html`<div class="scrim" @click=${() => { this.sheet = ""; }}></div><div class="sheet">
 <div class="shtop"><h2>Pik's notes</h2><button type="button" class="done" @click=${() => { this.sheet = ""; }}>Close</button></div>
 <div style="display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 34px; flex: 1; min-height: 0">
@@ -2179,6 +2272,9 @@ ${on.length ? on.map((r) => html`<div class="rule"><div class="rw">${r.words}<sm
 <p style="font-size: 15px; color: var(--mute2); line-height: 1.5; margin: 8px 0 14px">What you two tap and open moves up; what you clear or skip moves down. Old habits fade after a couple of weeks. The doorbell, time to go and timers always break through.</p>
 ${tops.length ? html`<div class="bars">${tops.slice(0, 8).map((t) => html`<div class="lbar"><span>${TOPIC_NAME[t.k]}</span><span class="tk"><i style=${"left: 50%; width: " + (Math.abs(t.v) / max) * 50 + "%; background: " + (t.v >= 0 ? "#5E8A5A" : "#E39B4B") + (t.v < 0 ? "; left: " + (50 - (Math.abs(t.v) / max) * 50) + "%" : "")}></i></span><span style="color: var(--mute); text-align: right">${t.v >= 0 ? "more" : "less"}</span></div>`)}</div>`
       : html`<div class="empty">Still learning. Give it a week or two of use.</div>`}
+<div class="eb" style="margin-top: 22px">This screen</div>
+<p style="font-size: 15px; color: var(--mute2); line-height: 1.5; margin: 8px 0 12px">${this.devLayout === "new" ? "This screen is previewing the new home. The other screens are unchanged." : this.devLayout === "classic" ? "This screen is set to the classic home." : this.hy ? "This screen shows the new home, like the rest of the house." : "This screen shows the classic home, like the rest of the house."}</p>
+<div style="display: flex; gap: 10px; flex-wrap: wrap">${this.hy ? html`<button type="button" class="chip" @click=${() => this.setDevLayout("classic")}>Use the classic home here</button>` : html`<button type="button" class="chip on" @click=${() => this.setDevLayout("new")}>Preview the new home here</button>`}${this.devLayout ? html`<button type="button" class="chip" @click=${() => this.setDevLayout("")}>Follow the house setting</button>` : nothing}</div>
 </div></div></div>`;
   }
 
@@ -2199,24 +2295,24 @@ ${tops.length ? html`<div class="bars">${tops.slice(0, 8).map((t) => html`<div c
       const pic = cam && cam.attributes.entity_picture ? String(cam.attributes.entity_picture) + "&t=" + Math.floor(now / 2000) : "";
       return html`<div class="ban ring"><div class="bk">${rg.name || "Doorbell"} · ${hmA(new Date(Date.parse(this.S(rg.ding)!.state)))}</div><div class="bt">Someone's at the ${(rg.name || "door").toLowerCase()}</div>
 ${pic ? html`<img class="bimg" src=${pic} alt="Live view" @click=${() => this.moreInfo(rg.camera)}>` : nothing}
-<div class="bb">${rg.light ? html`<button type="button" class="pill sun" @click=${() => this.svc("light", "toggle", {}, { entity_id: rg.light })}>Light ${this.S(rg.light)?.state === "on" ? "off" : "on"}</button>` : nothing}<button type="button" class="pill ghost" @click=${() => this.dismissMoment(m)}>Done</button></div></div>`;
+<div class="bb">${rg.light ? html`<button type="button" class="pill sun" @click=${() => this.lightsCmd("g:light", [rg.light!], this.S(rg.light)?.state !== "on", "the light")}>Light ${this.S(rg.light)?.state === "on" ? "off" : "on"}</button>` : nothing}<button type="button" class="pill ghost" @click=${() => this.dismissMoment(m)}>Done</button></div></div>`;
     }
     if (m.kind === "timer") {
       const t = poolTimers(this.H, this.C.timers || 12).find((y) => m.key === "timer-" + y.id + "-" + y.end);
       return html`<div class="ban paper"><div class="bk">Timer done</div><div class="bt">${t ? t.label : "Timer"}</div>
-<div class="bb"><button type="button" class="pill ink" @click=${() => { if (t) this.svc("script", "kitchen_timer_stop", { slot: t.id }); this.hide(m.key); }}>Got it</button><button type="button" class="pill ghost" @click=${() => { if (t) this.svc("script", "kitchen_timer_add5", { slot: t.id }); this.hide(m.key); }}>+5 min</button></div></div>`;
+<div class="bb"><button type="button" class="pill ink" @click=${() => { if (t) this.act("g:timer", "Stopping the " + t.label + " timer", "Timer stopped", "script", "kitchen_timer_stop", { slot: t.id }); this.hide(m.key); }}>Got it</button><button type="button" class="pill ghost" @click=${() => { if (t) this.act("g:timer", "Adding 5 minutes", "5 minutes added to " + t.label, "script", "kitchen_timer_add5", { slot: t.id }); this.hide(m.key); }}>+5 min</button></div></div>`;
     }
     if (m.kind === "storm") {
       const st = this.C.storm!;
       const w = st.watch ? this.S(st.watch) : undefined;
       return html`<div class="ban storm"><div class="bk">Weather alert</div><div class="bt">${this.S(st.alert)?.state}</div><div class="bs">Storm Watch is ${w && w.state === "on" ? "on" : "off"}${this.energy() ? " · Powerwall " + this.energy()!.pct + "%" : ""}</div>
-<div class="bb">${w && w.state !== "on" ? html`<button type="button" class="pill sun" @click=${() => this.svc("switch", "turn_on", {}, { entity_id: st.watch })}>Turn on Storm Watch</button>` : nothing}<button type="button" class="pill ghost" @click=${() => this.dismissMoment(m)}>Got it</button></div></div>`;
+<div class="bb">${w && w.state !== "on" ? html`<button type="button" class="pill sun" @click=${() => this.cmds.run("g:storm", { doing: "Turning on Storm Watch", ok: "Storm Watch is on", needs: [st.watch!], retry: true, timeout: 10000, call: () => this.H.callService("switch", "turn_on", {}, { entity_id: st.watch }), confirm: () => this.S(st.watch)?.state === "on" })}>Turn on Storm Watch</button>` : nothing}<button type="button" class="pill ghost" @click=${() => this.dismissMoment(m)}>Got it</button></div></div>`;
     }
     const ck = this.cook as { due_now?: Array<{ id: string; when: string; task: string }> };
     const due = (ck.due_now || [])[0];
     const hol = this.holiday();
     return html`<div class="ban paper"><div class="bk">${hol ? hol.name : "Cooking"} · due ${due.when.replace(/^\w+ /, "").replace(/ \(moved.*\)/, "")}</div><div class="bt" style="font-size: 22px">${due.task}</div>
-<div class="bb"><button type="button" class="pill ink" @click=${() => { this.svc("script", (this.C.cooking!.done_script || "script.holiday_task_done").replace("script.", ""), { task: due.id }); this.hide(m.key); this.cookAt = 0; }}>Done</button>${hol ? html`<button type="button" class="pill ghost" @click=${() => this.navigate(hol.path)}>Open the plan</button>` : nothing}<button type="button" class="pill ghost" @click=${() => this.dismissMoment(m, 10 * 60000)}>Later</button></div></div>`;
+<div class="bb"><button type="button" class="pill ink" @click=${() => { this.act("g:cook", "Ticking off " + due.id, "Ticked off", "script", (this.C.cooking!.done_script || "script.holiday_task_done").replace("script.", ""), { task: due.id }); this.hide(m.key); this.cookAt = 0; }}>Done</button>${hol ? html`<button type="button" class="pill ghost" @click=${() => this.navigate(hol.path)}>Open the plan</button>` : nothing}<button type="button" class="pill ghost" @click=${() => this.dismissMoment(m, 10 * 60000)}>Later</button></div></div>`;
   }
 
   /** Light groups with one tap each: off if anything's on, otherwise on. */
@@ -2248,20 +2344,23 @@ ${pic ? html`<img class="bimg" src=${pic} alt="Live view" @click=${() => this.mo
       if (el && box && !el.dataset.scrolled) { el.dataset.scrolled = "1"; box.scrollTop = el.offsetTop - box.offsetTop; }
     }, 50);
     return html`<div class="scrim" @click=${close}></div><div class="sheet lsheet">
-<div class="shtop"><h2>Lights</h2>${anyOn ? html`<button type="button" class="chip" @click=${() => { rooms.forEach((r) => r.ids.filter((id) => this.S(id)?.state === "on").forEach((id) => this.svc(id.split(".")[0], "turn_off", {}, { entity_id: id }))); this.flash("Turning everything off."); }}>All off</button>` : nothing}<button type="button" class="done" @click=${close}>Done</button></div>
+<div class="shtop"><h2>Lights</h2>${anyOn || this.cmds.get("lights:all") ? html`<button type="button" class="chip" ?disabled=${this.cmds.busy("lights:all")} @click=${() => this.lightsCmd("lights:all", rooms.flatMap((r) => r.ids.filter((id) => this.S(id)?.state === "on")), false, "every light")}>All off</button>` : nothing}<button type="button" class="done" @click=${close}>Close</button></div>
+${this.cmdNote("lights:all", "sheet")}
 <div class="lrooms">${rooms.map((r) => {
       const on = r.ids.filter((id) => this.S(id)?.state === "on").length;
       return html`<section class="lroom" data-room=${r.name}>
-<div class="lrh"><b>${r.name}</b><span>${on ? on + " on" : "all off"}</span><button type="button" class="chip" @click=${() => r.ids.forEach((id) => this.svc(id.split(".")[0], on ? "turn_off" : "turn_on", {}, { entity_id: id }))}>${on ? "Room off" : "Room on"}</button></div>
+<div class="lrh"><b>${r.name}</b><span>${on ? on + " on" : "all off"}</span><button type="button" class="chip" ?disabled=${this.cmds.busy("room:" + r.name) || r.ids.every((id) => this.S(id)?.state === "unavailable")} @click=${() => this.lightsCmd("room:" + r.name, on ? r.ids.filter((id) => this.S(id)?.state === "on") : r.ids, !on, "the " + r.name.toLowerCase() + " lights")}>${on ? "Room off" : "Room on"}</button></div>
+${this.cmdNote("room:" + r.name, "sheet")}
 ${r.ids.map((id) => {
         const e = this.S(id)!;
         const isOn = e.state === "on";
         const pct = isOn && typeof e.attributes.brightness === "number" ? Math.round((Number(e.attributes.brightness) / 255) * 100) : 0;
         const name = strip(String(e.attributes.friendly_name || id), r.name);
         return html`<div class=${"lrow" + (isOn ? " on" : "") + (e.state === "unavailable" ? " na" : "")}>
-<button type="button" class="ltog" role="switch" aria-checked=${isOn ? "true" : "false"} aria-label=${name} @click=${() => { this.log("inside", "tap"); this.svc(id.split(".")[0], "toggle", {}, { entity_id: id }); }}>
+<button type="button" class="ltog" role="switch" aria-checked=${isOn ? "true" : "false"} aria-busy=${this.cmds.busy("light:" + id) ? "true" : "false"} aria-label=${name + (e.state === "unavailable" ? ", unavailable" : "")} ?disabled=${e.state === "unavailable" || this.cmds.busy("light:" + id)} @click=${() => this.lightsCmd("light:" + id, [id], !isOn, name)}>
 <span class="lbulb"></span><span class="lname">${name}</span><span class="lstate">${e.state === "unavailable" ? "offline" : isOn ? (pct ? pct + "%" : "on") : "off"}</span><span class="sw"><i></i></span></button>
-${dimmable(e) && isOn ? html`<input class="ldim" type="range" min="1" max="100" .value=${String(pct || 100)} aria-label=${name + " brightness"} @change=${(ev: Event) => this.svc("light", "turn_on", { brightness_pct: Number((ev.target as HTMLInputElement).value) }, { entity_id: id })}>` : nothing}
+${dimmable(e) && isOn ? html`<input class="ldim" type="range" min="1" max="100" .value=${String(pct || 100)} aria-label=${name + " brightness"} @change=${(ev: Event) => { const v = Number((ev.target as HTMLInputElement).value); this.cmds.run("light:" + id, { doing: "Setting " + name + " to " + v + "%", ok: name + " at " + v + "%", device: name, needs: [id], replace: true, retry: true, timeout: 12000, call: () => this.H.callService("light", "turn_on", { brightness_pct: v }, { entity_id: id }), confirm: () => { const b = Number(this.S(id)?.attributes.brightness); return isFinite(b) && Math.abs(Math.round((b / 255) * 100) - v) <= 2; } }); }}>` : nothing}
+${this.cmdNote("light:" + id, "sheet")}
 </div>`;
       })}</section>`;
     })}</div></div>`;
@@ -2278,7 +2377,7 @@ ${dimmable(e) && isOn ? html`<input class="ldim" type="range" min="1" max="100" 
       const c = this.S(this.C.thermostat)!;
       const cur = Number(c.attributes.current_temperature), sp = Number(c.attributes.temperature);
       const act = String(c.attributes.hvac_action || "");
-      const nudge = (d: number) => { if (!isFinite(sp)) return; this.log("inside", "tap"); this.svc("climate", "set_temperature", { temperature: Math.round((sp + d) * 2) / 2 }, { entity_id: this.C.thermostat }); };
+      const nudge = (d: number) => this.setTemp(d);
       return html`<div class=${"pc pc-in" + (act === "heating" ? " heat" : act === "cooling" ? " cool" : "")}><span class="eb">${ico("inside")}Inside</span>
 <div class="pcrow"><button type="button" class="pcn" aria-label="Cooler" @click=${() => nudge(-0.5)}>−</button><button type="button" class="pcbig" @click=${() => this.moreInfo(this.C.thermostat!)}>${isFinite(cur) ? Math.round(cur) + "°" : "—"}</button><button type="button" class="pcn" aria-label="Warmer" @click=${() => nudge(0.5)}>+</button></div>
 <span class="pcsub">${act === "heating" ? "Heating to " + sp + "°" : act === "cooling" ? "Cooling to " + sp + "°" : isFinite(sp) ? "Set to " + sp + "°" : ""}</span></div>`;
@@ -2448,25 +2547,41 @@ ${mp ? this.edWrap("music", lift, this.edMusic(), "r-music") : nothing}</div>
     return html`<svg class="edsprig" viewBox="0 0 28 30" aria-hidden="true">${svg`<g fill=${state === "off" ? "none" : c} stroke=${c} stroke-width="1.6"><path d="M14 27Q-2 15 5 5Q17 10 14 27Z"></path><path d="M14 27Q30 12 23 2Q11 9 14 27Z"></path></g>`}</svg>`;
   }
   /** "Watered" is a promise about one group, so it says which, confirms what it did, and can be undone for a while. */
-  private _watered: { ids: string[]; names: string; at: number; prev: string } | null = null;
+  /** The last "Mark watered" from this screen, kept for Undo for 10 minutes (survives a reload on this screen). */
+  private _watered: { ids: string[]; names: string; at: number; prev: string; was: Record<string, number>; until: number } | null = (() => { try { const j = JSON.parse(localStorage.getItem("pik-home-watered") || "null"); return j && Date.now() - j.at < 10 * 60e3 && j.was ? j : null; } catch (_) { return null; } })();
   private markWatered(ev: Event, which: Array<{ id: string; room: string }>): void {
     ev.stopPropagation();
     if (!this.C.plants_quiet) return;
     const prev = this.S(this.C.plants_quiet)?.state || "";
-    const q = parseQuiet(prev), until = Date.now() + 12 * 3600e3;
+    const q = parseQuiet(prev), until = Math.round((Date.now() + 12 * 3600e3) / 1000) * 1000; // stored to the second
     which.forEach((g) => { q[g.id] = until; });
     this.log("plants", "tap");
-    this.svc("input_text", "set_value", { value: writeQuiet(q) }, { entity_id: this.C.plants_quiet });
-    this._watered = { ids: which.map((g) => g.id), names: which.map((g) => g.room.toLowerCase()).join(" and "), at: Date.now(), prev };
+    const pq = this.C.plants_quiet, names = which.map((g) => g.room.toLowerCase()).join(" and ");
+    const wrote = writeQuiet(q);
+    // remember only these groups' previous values, so Undo never overwrites a change made on another screen
+    const was = Object.fromEntries(which.map((g) => [g.id, parseQuiet(prev)[g.id] || 0]));
+    this.cmds.run("water", { doing: "Marking the " + names + " watered", ok: "", needs: [pq], timeout: 10000, retry: true,
+      call: () => this.H.callService("input_text", "set_value", { value: wrote }, { entity_id: pq }),
+      confirm: () => { const cur = parseQuiet(this.S(pq)?.state || ""); return which.every((g) => cur[g.id] === until); },
+      now: () => "The list hasn't changed" });
+    this._watered = { ids: which.map((g) => g.id), names, at: Date.now(), prev, was, until };
+    try { localStorage.setItem("pik-home-watered", JSON.stringify(this._watered)); } catch (_) { /* private mode */ }
     this.requestUpdate();
   }
   private undoWatered(ev: Event): void {
     ev.stopPropagation();
     const w = this._watered;
     if (!w || !this.C.plants_quiet) return;
-    this.svc("input_text", "set_value", { value: w.prev }, { entity_id: this.C.plants_quiet });
+    const pq = this.C.plants_quiet;
+    const cur = parseQuiet(this.S(pq)?.state || "");
+    // put back only what this screen changed, and only if nobody changed it since
+    w.ids.forEach((id) => { if (cur[id] === w.until) { if (w.was[id]) cur[id] = w.was[id]; else delete cur[id]; } });
+    const val = writeQuiet(cur);
+    this.cmds.run("water", { doing: "Undoing", ok: "Undone. The " + w.names + " are back on the list.", needs: [pq], timeout: 10000, retry: true,
+      call: () => this.H.callService("input_text", "set_value", { value: val }, { entity_id: pq }),
+      confirm: () => { const now = parseQuiet(this.S(pq)?.state || ""); return w.ids.every((id) => now[id] !== w.until); } });
     this._watered = null;
-    this.flash("Undone. The " + w.names + " are back on the list.");
+    try { localStorage.removeItem("pik-home-watered"); } catch (_) { /* private mode */ }
     this.requestUpdate();
   }
   /** Plants. Calm: the plain fact and the next group to check, every group named. Attention: real readings against real lines. */
@@ -2479,7 +2594,11 @@ ${mp ? this.edWrap("music", lift, this.edMusic(), "r-music") : nothing}</div>
     const w = this._watered && Date.now() - this._watered.at < 10 * 60e3 ? this._watered : null;
     const names = dry.map((g) => g.room.toLowerCase());
     const list = names.length > 2 ? names.slice(0, -1).join(", ") + " and " + names.slice(-1) : names.join(" and ");
-    const ack = w ? html`<div class="edack" role="status"><span>Marked the ${w.names} watered · ${hmA(new Date(w.at))}</span><button type="button" class="edlink" @click=${(ev: Event) => this.undoWatered(ev)}>Undo</button></div>` : nothing;
+    const wc = this.cmds.get("water");
+    const ack = wc && wc.st !== "ok" ? html`<div class="edack">${this.cmdNote("water", "dark")}</div>`
+      : w ? html`<div class="edack" role="status"><span>Marked the ${w.names} watered · ${hmA(new Date(w.at))}</span><button type="button" class="edlink" aria-label=${"Undo marking the " + w.names + " watered (on this screen until " + hmA(new Date(w.at + 10 * 60e3)) + ")"} @click=${(ev: Event) => this.undoWatered(ev)}>Undo</button></div>`
+      : wc ? html`<div class="edack">${this.cmdNote("water", "dark")}</div>` : nothing;
+    const ackOn = !!(wc || w);
     const foot = html`<div class="edfoot"><span>${gs.length} groups · ${allOff ? "no sensors reporting" : off.length ? off.length + " not reporting" : "all reporting"}</span><span class="edlink">View garden ›</span></div>`;
     if (dry.length) {
       const bars = feature && !tight && dry.length < 2 ? gs : dry.concat(off.filter((g) => !dry.includes(g)));
@@ -2488,16 +2607,16 @@ ${mp ? this.edWrap("music", lift, this.edMusic(), "r-music") : nothing}</div>
 <span class="edeb">The indoor garden · Needs a look</span>
 ${feature ? this.edH("Check the", list + ".", "edh", true) : this.edH("Check the " + list + ".", "", "edh sm")}
 <p class="eds">${dry.length > 1 ? "Their indicator sensors read" : "Its indicator sensor reads"} below the watering line. Check the soil; water if it's dry.</p>
-<div class="edbars" role="list">${bars.map((g) => html`<div role="listitem" class=${"edbar" + (g.dry ? " dry" : "") + (g.state === "offline" ? " off" : "")} aria-label=${g.room + ": " + (g.live ? g.m + "% moisture, line at " + g.thr + "%" : "sensor not reporting")}><span>${g.room}</span><span class="edtrack" aria-hidden="true"><i style=${"width: " + (g.live ? Math.min(100, (g.m / 60) * 100) : 0) + "%"}></i><b style=${"left: " + Math.min(100, (g.thr / 60) * 100) + "%"}></b></span><span class="num">${g.live ? g.m + "%" : "—"}</span></div>`)}</div>
+<div class="edbars" role="list">${bars.map((g) => html`<div role="listitem" class=${"edbar" + (g.dry ? " dry" : "") + (g.state === "offline" ? " off" : "")} aria-label=${g.room + ": " + (g.live ? g.m + "% moisture, line at " + g.thr + "%" : "sensor not reporting")}><span>${g.room}</span>${g.live ? html`<span class="edtrack" aria-hidden="true"><i style=${"width: " + Math.min(100, (g.m / 60) * 100) + "%"}></i><b style=${"left: " + Math.min(100, (g.thr / 60) * 100) + "%"}></b></span>` : nothing}${g.live ? html`<span class="num">${g.m}%</span>` : html`<span class="edoffl">Not reporting</span>`}</div>`)}</div>
 ${feature ? html`<p class="edscale">${fine > 0 ? fine + " other groups are above their lines · " : ""}Soil moisture, 0–60% · tick = watering line</p>` : nothing}
-${w ? ack : html`<div class=${"edfoot" + (dry.length > 1 ? " stack" : "")}><span>${dry.length === 1 ? "1 group" : dry.length + " groups"} below the line${off.length ? " · " + off.length + " not reporting" : ""}</span>${this.C.plants_quiet ? html`<span class="edacts">${dry.map((g) => html`<button type="button" class="edpill" @click=${(ev: Event) => this.markWatered(ev, [g])}>Mark ${g.room.toLowerCase()} watered</button>`)}</span>` : nothing}</div>`}</div>`;
+${ackOn ? ack : html`<div class=${"edfoot" + (dry.length > 1 ? " stack" : "")}><span>${dry.length === 1 ? "1 group" : dry.length + " groups"} below the line${off.length ? " · " + off.length + " not reporting" : ""}</span>${this.C.plants_quiet ? html`<span class="edacts">${dry.map((g) => html`<button type="button" class="edpill" @click=${(ev: Event) => this.markWatered(ev, [g])}>Mark ${g.room.toLowerCase()} watered</button>`)}</span>` : nothing}</div>`}</div>`;
     }
     return html`<div class="ed edplant" role="button" tabindex="0" aria-label="Plants: open the garden" @click=${go}>${this.edLeaf()}
 <span class="edeb">The indoor garden</span>
 ${allOff ? this.edH("Garden readings unavailable.", "", "edh sm") : this.edH("No watering due today.", "", "edh sm")}
 <p class="eds">${allOff ? "The plant sensors aren't reporting, so nothing here can say whether they're dry." : next ? html`Next to check: <b>${next.room}</b>, ${next.m - next.thr} points above its line.` : "No readings close to a watering line."}</p>
-<div class="edgroups" role="list">${gs.map((g) => { const st = g.state === "offline" ? "off" : g === next ? "next" : "ok"; return html`<span role="listitem" class=${"edg " + st}>${this.edSprig(st)}<span>${g.room}</span>${st === "off" ? html`<i>offline</i>` : st === "next" ? html`<i>next</i>` : nothing}</span>`; })}</div>
-${w ? ack : foot}</div>`;
+<div class="edgroups" role="list">${gs.map((g) => { const st = g.state === "offline" ? "off" : g === next ? "next" : "ok"; return html`<span role="listitem" class=${"edg " + st}>${this.edSprig(st)}<span>${g.room}</span>${st === "off" ? html`<i>not reporting</i>` : st === "next" ? html`<i>next</i>` : nothing}</span>`; })}</div>
+${ackOn ? ack : foot}</div>`;
   }
   private edSrc(e: Energy): string {
     const buying = e.grid !== null && e.grid < -0.05, sunny = e.solar > 0.1, draining = e.bat < -0.05;
@@ -2697,10 +2816,10 @@ ${rest.length ? html`<div class="edwlist">${rest.slice(0, 5).map((x) => html`<sp
     const c = this.S(this.C.thermostat)!;
     const cur = Number(c.attributes.current_temperature), sp = Number(c.attributes.temperature);
     const act = String(c.attributes.hvac_action || "");
-    const nudge = (d: number) => { if (!isFinite(sp)) return; this.log("inside", "tap"); this.svc("climate", "set_temperature", { temperature: Math.round((sp + d) * 2) / 2 }, { entity_id: this.C.thermostat }); this.flash("Setting " + (Math.round((sp + d) * 2) / 2) + "°…"); };
+    const nudge = (d: number) => this.setTemp(d);
     return html`<div class=${"ed edinside" + (act === "heating" ? " heat" : act === "cooling" ? " cool" : "")}><span class="edlb">Inside${act === "heating" ? " · heating" : act === "cooling" ? " · cooling" : ""}</span>
 <div class="edctl"><button type="button" class="edbtn" aria-label=${"Cooler, set to " + (sp - 0.5) + "°"} @click=${() => nudge(-0.5)}>−</button><button type="button" class="edread num" aria-label=${"Thermostat, " + Math.round(cur) + "° inside. More controls"} @click=${() => this.moreInfo(this.C.thermostat!)}>${isFinite(cur) ? Math.round(cur) + "°" : "—"}</button><button type="button" class="edbtn" aria-label=${"Warmer, set to " + (sp + 0.5) + "°"} @click=${() => nudge(0.5)}>+</button></div>
-<span class="eds num">${isFinite(sp) ? (act === "heating" ? "Heating to " : act === "cooling" ? "Cooling to " : "Set to ") + sp + "°" : "Setpoint unavailable"}</span></div>`;
+${this.cmds.get("thermo") ? this.cmdNote("thermo", "dark") : html`<span class="eds num">${isFinite(sp) ? (act === "heating" ? "Heating to " : act === "cooling" ? "Cooling to " : "Set to ") + sp + "°" : "Setpoint unavailable"}</span>`}</div>`;
   }
   private edOutside(): TemplateResult {
     const w = this.S(this.C.weather);
@@ -2743,12 +2862,12 @@ ${shown.length ? html`<div class="edrooms" role="list">${shown.map((g) => html`<
     const title = last ? last.title : String(a.media_title || "");
     const artist = last ? last.artist : String(a.media_artist || "");
     const pic = last ? this.artFor(last.title, last.artist) : st && st.state === "paused" && a.entity_picture ? String(a.entity_picture) : "";
-    const play = () => { this.log("music", "tap"); if (last) this.playAgain(last); else this.svc("media_player", "media_play", {}, { entity_id: id }); this.flash("Starting it on the Echo…"); };
+    const play = () => { this.log("music", "tap"); if (last) this.playAgain(last); else this.mediaCmd("media_play"); };
     const t = title.replace(/\s*\(feat\..*?\)/i, "");
     return html`<div class="ed edmusic"><span class="edlb">${title ? "Recently played" : "Music"}</span>
 <b class="edserif edmtitle">${t || "Nothing yet"}</b>
-<div class="edrow">${pic ? html`<img src=${pic} alt="" referrerpolicy="no-referrer">` : html`<span class="edcover" aria-hidden="true"><i>${t}</i></span>`}<span class="edmt"><span>${title ? artist || "Play again" : "Say “Hey Luna, play…”"}</span></span>
-${title ? html`<button type="button" class="edplay" aria-label=${"Play " + t + " again"} @click=${play}><svg viewBox="0 0 12 14" aria-hidden="true"><path d="M2 1.5v11l9-5.5z" fill="currentColor"></path></svg></button>` : nothing}</div></div>`;
+<div class="edrow">${pic ? html`<img src=${pic} alt="" referrerpolicy="no-referrer">` : html`<span class="edcover" aria-hidden="true"><i>${t}</i></span>`}<span class="edmt"><span title=${[title, artist].filter(Boolean).join(" · ")}>${title ? artist || "Play again" : "Say “Hey Luna, play…”"}</span></span>
+${title ? html`<button type="button" class="edplay" aria-busy=${this.cmds.busy("music") ? "true" : "false"} aria-label=${"Play " + t + (artist ? " by " + artist : "") + " again"} @click=${play}><svg viewBox="0 0 12 14" aria-hidden="true"><path d="M2 1.5v11l9-5.5z" fill="currentColor"></path></svg></button>` : nothing}</div>${this.cmdNote("music", "dark")}</div>`;
   }
   /** A low-relevance subject as a small editorial strip, still recognisable by its artwork. */
   private edStrip(id: string): TemplateResult {
@@ -2895,7 +3014,7 @@ ${this.pinned ? this.phoneStory() : nothing}
 ${this.sheet === "energy" ? this.energySheet() : nothing}
 ${this.sheet === "notes" ? this.notesSheet() : nothing}
 ${this.sheet === "lights" ? this.lightsSheet() : nothing}
-${this.toast ? html`<div class="toast" role="status">${this.toast}</div>` : nothing}</div>`;
+${this.toast ? html`<div class="toast" role="status">${this.toast}</div>` : nothing}${this.cmdToast()}${this.offlineBar()}</div>`;
     if (!this.H) return html`<div class="root"><div class="empty" style="padding: 60px">Waiting for Home Assistant…</div></div>`;
     const moms = this.moments();
     const m = moms[0];
@@ -2920,9 +3039,36 @@ ${m && m.kind !== "cooking" ? this.voiceBubble() : nothing}
 ${!m && this.sheet === "energy" ? this.energySheet() : nothing}
 ${!m && this.sheet === "notes" ? this.notesSheet() : nothing}
 ${!m && this.sheet === "lights" ? this.lightsSheet() : nothing}
-${this.toast ? html`<div class="toast" role="status">${this.toast}</div>` : nothing}
+${this.toast ? html`<div class="toast" role="status">${this.toast}</div>` : nothing}${this.cmdToast()}${this.offlineBar()}
 </div>`;
   }
+  /** While the connection to Home Assistant is down: say so, and say how old what's on screen is. */
+  private offlineBar(): TemplateResult | typeof nothing {
+    if (!this.H || this.H.connected !== false) return nothing;
+    const mins = Math.max(0, Math.round((Date.now() - this._seenAt) / 60000));
+    return html`<div class="offbar" role="alert"><i class="cmdspin" aria-hidden="true"></i><span>Reconnecting to the house. What you see is from ${mins < 1 ? "just now" : hmA(new Date(this._seenAt))}; controls are paused.</span></div>`;
+  }
+}
+
+function cap1(s: string): string { return s ? s[0].toUpperCase() + s.slice(1) : s; }
+const LAYOUT_KEY = "pik-home-layout";
+let _devLayout: "" | "new" | "classic" | null = null;
+/** Read once per page load: a ?pik_home= link sets this browser's choice; otherwise what it chose before. */
+function deviceLayout(): "" | "new" | "classic" {
+  if (_devLayout !== null) return _devLayout;
+  let v = "";
+  try {
+    const q = new URLSearchParams(location.search).get("pik_home");
+    if (q === "new" || q === "classic") localStorage.setItem(LAYOUT_KEY, q);
+    else if (q === "reset") localStorage.removeItem(LAYOUT_KEY);
+    v = localStorage.getItem(LAYOUT_KEY) || "";
+  } catch (_) { /* private mode: follow the house setting */ }
+  _devLayout = v === "new" || v === "classic" ? v : "";
+  return _devLayout;
+}
+function setDeviceLayout(v: "" | "new" | "classic"): void {
+  try { if (v) localStorage.setItem(LAYOUT_KEY, v); else localStorage.removeItem(LAYOUT_KEY); } catch (_) { /* private mode */ }
+  _devLayout = v;
 }
 
 function loadFonts(): void {

@@ -1212,4 +1212,32 @@ button.edlink{all:unset;cursor:pointer;font-size:13px;font-weight:700;text-decor
 .hyg.playing .hyr>.r-music{flex:0 0 196px}.hyg.playing .hyr>.r-out{min-height:118px}.hyg.playing .edout .eds{display:none}
 .mode-busy .hyf>.f-plants{flex:0 0 auto}.mode-busy .hyf>.f-plants .edfoot{margin-top:14px}.mode-busy .hyf>.f-trip{flex:1 1 0}
 .hyed.m-week,.hyed.f-week{container-type:size}@container (max-height:250px){.edweek .edh.wk,.edweek .edwlist{display:none}.edweek .eddays{margin-top:6px}}
+
+/* command feedback: one look everywhere; the light variant for dark tiles */
+.cmdn{display:flex;align-items:center;gap:7px;font:500 12.5px/1.3 "Instrument Sans",system-ui,sans-serif;color:#4A3A2C;margin-top:6px;min-height:20px}
+.cmdn>span{min-width:0}
+.cmdn.dark{color:#FFF4E7}
+.cmdn.fail,.cmdn.timeout,.cmdn.unavailable{color:#7A2E12}
+.cmdn.dark.fail,.cmdn.dark.timeout,.cmdn.dark.unavailable{color:#FFE1CF}
+.cmdn i{flex:none;font-style:normal}
+.cmdspin{width:12px;height:12px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:cmdspin .9s linear infinite;opacity:.8}
+@keyframes cmdspin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.cmdspin{animation:none;border-right-color:currentColor;opacity:.5}}
+.cmdok{width:16px;height:16px;border-radius:50%;background:#5E8A5A;color:#fff;display:grid;place-items:center;font-size:10px}
+.cmdx{width:16px;height:16px;border-radius:50%;background:#B4532A;color:#fff;display:grid;place-items:center;font-size:11px;font-weight:700}
+.cmdr,.cmdc{all:unset;cursor:pointer;flex:none;font-weight:700;text-decoration:underline;text-underline-offset:2px;padding:6px 4px;margin:-6px 0}
+.cmdc{text-decoration:none;font-size:15px;padding:6px 8px;opacity:.75}
+.cmdr:focus-visible,.cmdc:focus-visible{outline:2px solid currentColor;outline-offset:2px;border-radius:4px}
+.cmdn.sheet{margin:2px 0 8px;font-size:13.5px}
+.cmdn.row{grid-column:1/-1;margin:2px 0 4px 0;font-size:12px}
+.cmdn.mus{position:relative;z-index:2;justify-content:center;margin-top:4px}
+.cmdtoast{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);z-index:60;background:#2F261F;color:#FFF4E7;border-radius:999px;padding:8px 16px 8px 14px;box-shadow:0 10px 30px rgba(40,25,15,.25);max-width:min(640px,92%)}
+.cmdtoast .cmdn{margin:0;color:#FFF4E7}.cmdtoast .cmdn.fail,.cmdtoast .cmdn.timeout,.cmdtoast .cmdn.unavailable{color:#FFD9C4}
+.offbar{position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:70;display:flex;align-items:center;gap:10px;background:#5A2A16;color:#FFF1E6;font:600 13px/1.3 "Instrument Sans",system-ui,sans-serif;padding:9px 16px;border-radius:999px;box-shadow:0 8px 24px rgba(40,20,10,.3);max-width:92%}
+.nck.pend,.ock.pend{opacity:.55;cursor:progress}
+.nck.pend::after{content:"";position:absolute;inset:6px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:cmdspin .9s linear infinite}
+[aria-busy="true"]{cursor:progress}
+button[disabled]{cursor:not-allowed}
+.lrow .ltog[disabled]{opacity:.55}
+.edoffl{grid-column:2/4;font-size:12px;font-style:italic;opacity:.9;text-align:right}
 `;

@@ -8,6 +8,8 @@ export interface Hass {
   callService(domain: string, service: string, data?: Record<string, unknown>, target?: Record<string, unknown>): Promise<unknown>;
   connection?: { subscribeMessage<T>(cb: (m: T) => void, msg: Record<string, unknown>): Promise<() => void>; subscribeEvents?<T>(cb: (e: T) => void, type: string): Promise<() => void> };
   callWS?<T>(msg: Record<string, unknown>): Promise<T>;
+  /** False while the frontend has lost its connection to Home Assistant. */
+  connected?: boolean;
 }
 export interface TodoItem { uid: string; summary: string; status: string; description?: string | null; due?: string | null }
 
