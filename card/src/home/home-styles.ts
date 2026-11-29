@@ -799,8 +799,8 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 /* ---- a story opened on the phone: a full-screen sheet ---- */
 .pstory{position:fixed;inset:0;z-index:60;overflow-y:auto;-webkit-overflow-scrolling:touch;color:var(--ink)}
 .pstory.dark{color:#F3EDE3}
-.pclose{position:sticky;top:10px;float:right;margin:10px 12px 0 0;z-index:2;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid rgba(0,0,0,.12);background:rgba(252,248,241,.92);font:inherit;font-size:15px;font-weight:600;color:var(--ink);cursor:pointer}
-.pstory .story{padding:22px 18px 40px!important;gap:16px!important;justify-content:flex-start!important;min-height:auto}
+.pclose{position:fixed;top:12px;right:12px;z-index:62;box-shadow:0 2px 10px rgba(0,0,0,.12);min-height:44px;padding:0 16px;border-radius:999px;border:1px solid rgba(0,0,0,.12);background:rgba(252,248,241,.92);font:inherit;font-size:15px;font-weight:600;color:var(--ink);cursor:pointer}
+.pstory .shead>.pik{display:none}.pstory .story{padding:66px 18px 40px!important;gap:16px!important;justify-content:flex-start!important;min-height:auto}
 .pstory .h1{font-size:30px!important;line-height:1.1;max-width:none!important}
 .pstory .shead{gap:12px;align-items:flex-start}.pstory .shead .pik{width:52px!important;height:52px!important;flex:none}
 .pstory .kicker{font-size:11px;letter-spacing:1.3px}
