@@ -957,4 +957,5 @@ button:focus-visible,[role=button]:focus-visible,a:focus-visible{outline:2px sol
 .home.hy .hyf .trtile:not(.big) .trart{min-height:110px}
 .wkmini .wkms{margin-top:auto}.tile.wkmini{gap:6px;padding:14px 16px}
 .home.hy .f-hikes .htile.big{padding-bottom:14px}.home.hy .f-hikes .hrows{gap:6px}
+.home.hy .f-hikes .hmapw{contain:size;min-height:80px}
 `;
