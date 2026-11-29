@@ -1226,7 +1226,7 @@ button.edlink{all:unset;cursor:pointer;font-size:13px;font-weight:700;text-decor
 .cmdr,.cmdc{all:unset;cursor:pointer;flex:none;font-weight:700;text-decoration:underline;text-underline-offset:2px;padding:6px 4px;margin:-6px 0}
 .cmdc{text-decoration:none;font-size:15px;padding:6px 8px;opacity:.75}
 .cmdr:focus-visible,.cmdc:focus-visible{outline:2px solid currentColor;outline-offset:2px;border-radius:4px}
-.cmdn.sheet{margin:2px 0 8px;font-size:13.5px}
+.cmdn.insheet{margin:2px 0 8px;font-size:13.5px}
 .cmdn.row{grid-column:1/-1;margin:2px 0 4px 0;font-size:12px}
 .cmdn.mus{position:relative;z-index:2;justify-content:center;margin-top:4px}
 .cmdtoast{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);z-index:60;background:#2F261F;color:#FFF4E7;border-radius:999px;padding:8px 16px 8px 14px;box-shadow:0 10px 30px rgba(40,25,15,.25);max-width:min(640px,92%)}

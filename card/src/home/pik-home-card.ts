@@ -2396,12 +2396,12 @@ ${pic ? html`<img class="bimg" src=${pic} alt="Live view" @click=${() => this.mo
     }, 50);
     return html`<div class="scrim" @click=${close}></div><div class="sheet lsheet">
 <div class="shtop"><h2>Lights</h2>${anyOn || this.cmds.get("lights:all") ? html`<button type="button" class="chip" ?disabled=${this.cmds.busy("lights:all")} @click=${() => this.lightsCmd("lights:all", rooms.flatMap((r) => r.ids.filter((id) => this.S(id)?.state === "on")), false, "every light")}>All off</button>` : nothing}<button type="button" class="done" @click=${close}>Close</button></div>
-${this.cmdNote("lights:all", "sheet")}
+${this.cmdNote("lights:all", "insheet")}
 <div class="lrooms">${rooms.map((r) => {
       const on = r.ids.filter((id) => this.S(id)?.state === "on").length;
       return html`<section class="lroom" data-room=${r.name}>
 <div class="lrh"><b>${r.name}</b><span>${on ? on + " on" : "all off"}</span><button type="button" class="chip" ?disabled=${this.cmds.busy("room:" + r.name) || r.ids.every((id) => this.S(id)?.state === "unavailable")} @click=${() => this.lightsCmd("room:" + r.name, on ? r.ids.filter((id) => this.S(id)?.state === "on") : r.ids, !on, "the " + r.name.toLowerCase() + " lights")}>${on ? "Room off" : "Room on"}</button></div>
-${this.cmdNote("room:" + r.name, "sheet")}
+${this.cmdNote("room:" + r.name, "insheet")}
 ${r.ids.map((id) => {
         const e = this.S(id)!;
         const isOn = e.state === "on";
@@ -2411,7 +2411,7 @@ ${r.ids.map((id) => {
 <button type="button" class="ltog" role="switch" aria-checked=${isOn ? "true" : "false"} aria-busy=${this.cmds.busy("light:" + id) ? "true" : "false"} aria-label=${name + (e.state === "unavailable" ? ", unavailable" : "")} ?disabled=${e.state === "unavailable" || this.cmds.busy("light:" + id)} @click=${() => this.lightsCmd("light:" + id, [id], !isOn, name)}>
 <span class="lbulb"></span><span class="lname">${name}</span><span class="lstate">${e.state === "unavailable" ? "offline" : isOn ? (pct ? pct + "%" : "on") : "off"}</span><span class="sw"><i></i></span></button>
 ${dimmable(e) && isOn ? html`<input class="ldim" type="range" min="1" max="100" .value=${String(pct || 100)} aria-label=${name + " brightness"} @change=${(ev: Event) => { const v = Number((ev.target as HTMLInputElement).value); this.cmds.run("light:" + id, { doing: "Setting " + name + " to " + v + "%", ok: name + " at " + v + "%", device: name, needs: [id], replace: true, retry: true, timeout: 12000, call: () => this.H.callService("light", "turn_on", { brightness_pct: v }, { entity_id: id }), confirm: () => { const b = Number(this.S(id)?.attributes.brightness); return isFinite(b) && Math.abs(Math.round((b / 255) * 100) - v) <= 2; } }); }}>` : nothing}
-${this.cmdNote("light:" + id, "sheet")}
+${this.cmdNote("light:" + id, "insheet")}
 </div>`;
       })}</section>`;
     })}</div></div>`;
