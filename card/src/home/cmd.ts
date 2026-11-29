@@ -27,6 +27,8 @@ export interface RunOpts {
   doing: string;
   /** The confirmed line: "Set to 71°". */
   ok: string;
+  /** The failure line, without the reason: "Couldn't set 71°". Defaults to "That didn't go through". */
+  fail?: string;
   /** Sends the request. */
   call: () => Promise<unknown>;
   /** True once Home Assistant reports the state we asked for. Omit when a resolved call is the confirmation. */
@@ -79,7 +81,7 @@ export class Commands {
     }, (e: unknown) => {
       if (this.m.get(key) !== c) return;
       const why = reason(e);
-      this.set(key, o, "fail", "Couldn't " + lower(o.doing) + (why ? ": " + why : "") + "." + (o.now ? " " + o.now() + "." : ""), again);
+      this.set(key, o, "fail", (o.fail || "That didn't go through") + (why ? ": " + why : "") + "." + (o.now && o.now() ? " " + o.now() + "." : ""), again);
     });
   }
 
@@ -91,7 +93,7 @@ export class Commands {
       if (c.st === "pending" || c.st === "slow") {
         if (c.o.confirm && c.o.confirm()) { this.done(c); continue; }
         if (now > c.deadline) {
-          this.set(k, c.o, "timeout", (c.o.device ? cap(c.o.device) : "The device") + " hasn't confirmed it." + (c.o.now ? " " + c.o.now() + "." : ""), c.retry);
+          this.set(k, c.o, "timeout", (c.o.device ? cap(c.o.device) : "The device") + " hasn't confirmed it." + (c.o.now && c.o.now() ? " " + c.o.now() + "." : ""), c.retry);
           continue;
         }
         if (c.st === "pending" && now > c.slowAt) { c.st = "slow"; c.msg = "Sent. Waiting for " + (c.o.device || "the device") + " to confirm…"; dirty = true; }
@@ -109,7 +111,6 @@ export class Commands {
 }
 
 function cap(s: string): string { return s ? s[0].toUpperCase() + s.slice(1) : s; }
-function lower(s: string): string { return s ? s[0].toLowerCase() + s.slice(1) : s; }
 /** A short, human reason from a Home Assistant error, without internals. */
 export function reason(e: unknown): string {
   const m = String((e as { message?: string; code?: string })?.message || (e as { code?: string })?.code || "").trim();

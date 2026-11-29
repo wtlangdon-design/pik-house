@@ -610,7 +610,7 @@ export class PikHomeCard extends LitElement {
     this._thermoTo = t;
     this.log("inside", "tap");
     this.cmds.run("thermo", {
-      doing: "Setting " + t + "°", ok: "Set to " + t + "°", device: "the thermostat", needs: [id], replace: true, retry: true, timeout: 60000, slowAfter: 5000,
+      doing: "Setting " + t + "°", ok: "Set to " + t + "°", fail: "Couldn't set " + t + "°", device: "the thermostat", needs: [id], replace: true, retry: true, timeout: 60000, slowAfter: 5000,
       call: () => this.H.callService("climate", "set_temperature", { temperature: t }, { entity_id: id }),
       confirm: () => Number(this.S(id)?.attributes.temperature) === t,
       now: () => { const v = Number(this.S(id)?.attributes.temperature); return isFinite(v) ? "It's still set to " + v + "°" : ""; },
@@ -624,7 +624,7 @@ export class PikHomeCard extends LitElement {
     const word = svc === "media_play" ? "Playing" : svc === "media_pause" ? "Pausing" : svc === "media_next_track" ? "Skipping ahead" : "Going back";
     this.log("music", "tap");
     this.cmds.run("music", {
-      doing: word, ok: svc === "media_pause" ? "Paused" : "Playing" + (svc === "media_play" ? "" : ": " + "new track"), device: "the Echo", needs: [id], timeout: 15000, slowAfter: 3000,
+      doing: word, fail: "Couldn't reach the Echo", ok: svc === "media_pause" ? "Paused" : "Playing" + (svc === "media_play" ? "" : ": " + "new track"), device: "the Echo", needs: [id], timeout: 15000, slowAfter: 3000,
       call: () => this.H.callService("media_player", svc, {}, { entity_id: id }),
       confirm: () => { const e = this.S(id); if (!e) return false; if (svc === "media_play") return e.state === "playing"; if (svc === "media_pause") return e.state !== "playing"; return String(e.attributes.media_title || "") !== before; },
       now: () => { const e = this.S(id); return e ? "The Echo reports " + (e.state === "playing" ? "it's playing " + String(e.attributes.media_title || "") : e.state) : ""; },
@@ -639,7 +639,7 @@ export class PikHomeCard extends LitElement {
     if (!live.length) { this.cmds.run(key, { doing: "Turning " + what + " " + want, ok: "", needs: ids.slice(0, 1), device: what, call: () => Promise.resolve() }); return; }
     this.log("inside", "tap");
     this.cmds.run(key, {
-      doing: "Turning " + what + " " + want, ok: cap1(what) + " " + (ids.length > 1 ? "are" : "is") + " " + want + (skipped ? " (" + skipped + " unavailable)" : ""), device: live.length > 1 ? "the lights" : "the light", timeout: 12000, slowAfter: 3000,
+      doing: "Turning " + what + " " + want, fail: "Couldn't turn " + what + " " + want, ok: cap1(what) + " " + (ids.length > 1 ? "are" : "is") + " " + want + (skipped ? " (" + skipped + " unavailable)" : ""), device: live.length > 1 ? "the lights" : "the light", timeout: 12000, slowAfter: 3000,
       call: () => Promise.all(live.map((id) => this.H.callService(id.split(".")[0], on ? "turn_on" : "turn_off", {}, { entity_id: id }))),
       confirm: () => live.every((id) => this.S(id)?.state === want),
       now: () => { const late = live.filter((id) => this.S(id)?.state !== want); return late.length ? (late.length === live.length ? "None reported " + want : (live.length - late.length) + " of " + live.length + " are " + want + "; not yet: " + late.slice(0, 3).map(name).join(", ")) : ""; },
@@ -940,7 +940,7 @@ ${pts.map((p, i) => html`<div class=${"trpt" + (i === 0 ? " first" : i === n - 1
     const ck = this.ckId();
     const confirm = () => (this.S(ck)?.state || "").split(",").includes(k) === on;
     const call = this.S("script.pik_check") ? () => this.H.callService("script", "pik_check", { key: k, checked: on }) : () => this.H.callService("input_text", "set_value", { value: next.join(",") }, { entity_id: ck });
-    this.cmds.run("ck:" + k, { doing: on ? "Checking it off" : "Unchecking", ok: on ? "Checked off on every screen" : "Back on the list", needs: [ck], timeout: 10000, retry: true, call, confirm,
+    this.cmds.run("ck:" + k, { doing: on ? "Checking it off" : "Unchecking", fail: "Couldn't save that", ok: on ? "Checked off on every screen" : "Back on the list", needs: [ck], timeout: 10000, retry: true, call, confirm,
       now: () => (confirm() ? "" : "Other screens still show it " + (on ? "unchecked" : "checked")) });
     this.requestUpdate();
   }
@@ -1682,7 +1682,7 @@ ${this.cmdNote("music", "dark mus")}
     const id = this.C.echo && this.C.echo.media_player;
     const before = id ? String(this.S(id)?.attributes.media_title || "") + "|" + this.S(id)?.state : "";
     this.cmds.run("music", {
-      doing: "Asking the Echo to play " + say, ok: "Playing on the Echo", device: "the Echo", timeout: 30000, slowAfter: 4000,
+      doing: "Asking the Echo to play " + say, fail: "Couldn't ask the Echo", ok: "Playing on the Echo", device: "the Echo", timeout: 30000, slowAfter: 4000,
       call: () => this.H.callService("alexa_devices", "send_text_command", { device_id: this.C.music_device, text_command: "play " + say }),
       confirm: id ? () => { const e = this.S(id); return !!e && e.state === "playing" && String(e.attributes.media_title || "") + "|" + e.state !== before; } : undefined,
       now: id ? () => { const e = this.S(id); return e ? "The Echo reports " + (e.state === "playing" ? "it's still playing " + String(e.attributes.media_title || "the same thing") : e.state) : ""; } : undefined,
@@ -1921,14 +1921,14 @@ ${big && h.why && !h.done ? html`<span class="hwhy">${h.why}</span>` : nothing}<
       const desc = Object.assign({}, h.raw, { rating: stars, hiked: String(h.raw.hiked || day) });
       this.log("hikes", "tap");
       const nm = h.name.replace(/\s+Trail$/i, "");
-      this.cmds.run("hike:" + h.uid, { doing: "Saving", ok: stars ? "Hiked · " + stars + (stars === 1 ? " star" : " stars") : "Marked as hiked", needs: [this.C.hikes!.list], timeout: 15000, retry: true,
+      this.cmds.run("hike:" + h.uid, { doing: "Saving", fail: "Couldn't save that", ok: stars ? "Hiked · " + stars + (stars === 1 ? " star" : " stars") : "Marked as hiked", needs: [this.C.hikes!.list], timeout: 15000, retry: true,
         call: () => this.H.callService("todo", "update_item", { item: h.uid, status: "completed", description: JSON.stringify(desc) }, { entity_id: this.C.hikes!.list }),
         confirm: () => this.hikeItems.some((i) => i.uid === h.uid && i.status === "completed"), now: () => nm + " is still on the list as not done" });
       close();
     };
     const undo = () => {
       const desc = Object.assign({}, h.raw); delete desc.rating; delete desc.hiked;
-      this.cmds.run("hike:" + h.uid, { doing: "Saving", ok: "Back on the list", needs: [this.C.hikes!.list], timeout: 15000, retry: true,
+      this.cmds.run("hike:" + h.uid, { doing: "Saving", fail: "Couldn't save that", ok: "Back on the list", needs: [this.C.hikes!.list], timeout: 15000, retry: true,
         call: () => this.H.callService("todo", "update_item", { item: h.uid, status: "needs_action", description: JSON.stringify(desc) }, { entity_id: this.C.hikes!.list }),
         confirm: () => this.hikeItems.some((i) => i.uid === h.uid && i.status === "needs_action") });
       close();
@@ -2586,7 +2586,7 @@ ${mp ? this.edWrap("music", lift, this.edMusic(), "r-music") : nothing}</div>
     const wrote = writeQuiet(q);
     // remember only these groups' previous values, so Undo never overwrites a change made on another screen
     const was = Object.fromEntries(which.map((g) => [g.id, parseQuiet(prev)[g.id] || 0]));
-    this.cmds.run("water", { doing: "Marking the " + names + " watered", ok: "", needs: [pq], timeout: 10000, retry: true,
+    this.cmds.run("water", { doing: "Marking the " + names + " watered", fail: "Couldn't mark the " + names + " watered", ok: "", needs: [pq], timeout: 10000, retry: true,
       call: () => this.H.callService("input_text", "set_value", { value: wrote }, { entity_id: pq }),
       confirm: () => { const cur = parseQuiet(this.S(pq)?.state || ""); return which.every((g) => cur[g.id] === until); },
       now: () => "The list hasn't changed" });
@@ -2603,7 +2603,7 @@ ${mp ? this.edWrap("music", lift, this.edMusic(), "r-music") : nothing}</div>
     // put back only what this screen changed, and only if nobody changed it since
     w.ids.forEach((id) => { if (cur[id] === w.until) { if (w.was[id]) cur[id] = w.was[id]; else delete cur[id]; } });
     const val = writeQuiet(cur);
-    this.cmds.run("water", { doing: "Undoing", ok: "Undone. The " + w.names + " are back on the list.", needs: [pq], timeout: 10000, retry: true,
+    this.cmds.run("water", { doing: "Undoing", fail: "Couldn't undo", ok: "Undone. The " + w.names + " are back on the list.", needs: [pq], timeout: 10000, retry: true,
       call: () => this.H.callService("input_text", "set_value", { value: val }, { entity_id: pq }),
       confirm: () => { const now = parseQuiet(this.S(pq)?.state || ""); return w.ids.every((id) => now[id] !== w.until); } });
     this._watered = null;
@@ -2752,7 +2752,7 @@ ${mt.length ? html`<div class="hmapw edmap" data-mapbox="tile">${bx ? trailMap(m
 <i class=${"edpin " + (h.kind === "moderate" ? "mod" : "easy")} aria-hidden="true">${n}</i>
 <div class="edtm"><button type="button" class="edto" @click=${() => this.openHike(h)} aria-label=${"Trail " + n + ", " + h.name + ", open in AllTrails"}><b>${h.name.replace(/\s+Trail$/i, "").replace(/\s+and\s+/g, " & ").replace(/\s+Loop$/i, "")}</b>
 <span>${[h.miles ? h.miles + " mi" : "", h.gain ? h.gain.toLocaleString() + " ft up" : "", hours(h) ? "about " + dur(hours(h)) : "", h.drive ? h.drive + " min drive" : ""].filter(Boolean).join(" · ")}${!p ? (h.done ? html` · <b class="edok">Hiked${h.stars ? " " + "★".repeat(h.stars) : ""}</b>` : today && !fine ? html` · <span class="edno">too late to finish before dark</span>` : fine ? html` · leave by ${hmA(new Date(lb))}` : nothing) : nothing}</span></button>
-${p ? html`<div class="edtacts"><span class=${"edtag" + (soon ? " soon" : "")}>${soon ? "Leave now · limited daylight" : "Leave by " + hmA(new Date(lb))}</span>${mark}</div>` : nothing}</div>${p ? nothing : mark}</div>`; })}</div>
+${p ? html`<div class="edtacts"><span class=${"edtag" + (soon ? " soon" : "")}>${soon ? "Leave now · limited daylight" : "Leave by " + hmA(new Date(lb))}</span>${mark}</div>` : nothing}${this.cmds.get("hike:" + h.uid) ? this.cmdNote("hike:" + h.uid) : nothing}</div>${p ? nothing : mark}</div>`; })}</div>
 ${can.length ? html`<p class="edfine">Times are estimates and leave a 30-minute daylight buffer.</p>` : nothing}${this.hikeRater(hs)}</div>`;
   }
   /** The itinerary: a schematic arc over a ridgeline (not a map), airport labels set in HTML so they never shrink below reading size. */
