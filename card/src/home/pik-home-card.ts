@@ -2594,13 +2594,14 @@ ${dfi ? this.edH("A " + kind + " worth", "opening.", "edh", true) : this.edH("Fr
     const part = hr >= 17 ? "evening" : hr >= 12 ? "afternoon" : "morning";
     const day = new Date(this.now).toLocaleDateString([], { weekday: "long" });
     const sunset = isFinite(set) && set - this.now < 20 * 3600e3 ? "Sunset " + hmA(new Date(set)) : "";
-    const mt = this.mapTrails(hs), bx = this._mapBox.tile;
+    // pins are numbered in the order the trails are listed, so the one to do first is always 1
+    const mt = this.mapTrails(ord), bx = this._mapBox.tile;
     return html`<div class="ed edhike">
 <span class="edeb">The outdoors · ${today ? day + " " + part : "This weekend"}</span>
 ${this.edH(a, b, "edh big", true)}
 <p class="eds">${[this.outTemp() + " and " + this.wxWord().toLowerCase(), sunset].filter(Boolean).join(" · ")}</p>
 ${mt.length ? html`<div class="hmapw edmap" data-mapbox="tile">${bx ? trailMap(mt, bx[0], bx[1], { pad: 30, bleed: 0, homeEdge: this.homeEdge(hs), flat: true }) : nothing}</div>` : nothing}
-<div class="edtrails">${ord.map((h, i) => { const fine = ok(h), lb = leaveBy(h), soon = lb - this.now < 20 * 60e3; const n = hs.indexOf(h) + 1; const p = i === 0 && fine;
+<div class="edtrails">${ord.map((h, i) => { const fine = ok(h), lb = leaveBy(h), soon = lb - this.now < 20 * 60e3; const n = i + 1; const p = i === 0 && fine;
       const mark = h.done ? nothing : html`<button type="button" class="edbtn2" aria-label=${"Mark " + h.name + " done"} @click=${() => { this.rateHike = h.uid; this.requestUpdate(); }}>Mark done</button>`;
       return html`<div class=${"edtrail" + (p ? " p" : "") + (h.done ? " done" : "")}>
 <i class=${"edpin " + (h.kind === "moderate" ? "mod" : "easy")} aria-hidden="true">${n}</i>
