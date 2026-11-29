@@ -1386,4 +1386,6 @@ button[disabled]{cursor:not-allowed}
 .edplant .edleaf{opacity:.6}
 .edg i{background:rgba(24,40,28,.72)}
 .edweek .edeb,.eddel .edeb{color:#7A5236}
+.edplant.act .edleaf{opacity:.14;top:-24px}
+.edplant .edleaf{opacity:.3}
 `;
