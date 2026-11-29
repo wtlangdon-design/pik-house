@@ -1787,7 +1787,7 @@ ${big ? ((mt, bx) => (mt.length ? html`<div class="hmapw" data-mapbox="tile">${b
       return html`<div class=${"hrow " + (h.kind === "moderate" ? "mod" : "easy") + (h.done ? " done" : "")}><button type="button" class="hopen" @click=${() => this.openHike(h)} aria-label=${h.name + ", open in AllTrails"}>
 ${big ? nothing : this.hikeHill(h)}
 <span class="hmain"><span class="hkind">${big ? html`<i class=${"hpin " + (h.kind === "moderate" ? "mod" : "easy")}>${hs.indexOf(h) + 1}</i>` : nothing}${h.done ? html`Hiked${h.stars ? html` · <em class="hst5">${"★".repeat(h.stars)}<i>${"★".repeat(5 - h.stars)}</i></em>` : nothing}` : html`${h.kind === "moderate" ? "Moderate" : "Easier"}${g.word ? html` · <em>${g.word}</em>` : nothing}`}</span>
-<b>${h.name.replace(/\s+Trail$/i, "")}</b>
+<b>${((n) => (this.hy ? n.replace(/\s+and\s+/g, " & ").replace(/\s+Loop$/i, "") : n))(h.name.replace(/\s+Trail$/i, ""))}</b>
 <span class="hst">${h.miles ? stat("mi", h.miles + " mi") : nothing}${h.gain && (big || !h.drive) ? stat("up", h.gain.toLocaleString() + " ft") : nothing}${big && hours(h) ? stat("time", "≈ " + dur(hours(h))) : nothing}${h.drive && !big ? stat("car", h.drive + " min") : nothing}</span>
 ${big && !h.done && (h.drive || (today && isFinite(set) && hours(h))) ? ((st: number) => html`<span class="hlog">${h.drive ? html`<span class="hchip">${stat("car", h.drive + " min drive" + (h.driveMi ? " · " + Math.round(h.driveMi) + " mi" : ""))}</span>` : nothing}${today && isFinite(set) && hours(h) && set - this.now < 14 * 3600e3 ? html`<span class=${"hchip go" + (st < this.now ? " late" : "")}>${st < this.now ? "Too late to finish before dark" : st - this.now < 15 * 60e3 ? "Leave now to finish by dark" : "Leave by " + hmA(new Date(Math.floor(st / 900e3) * 900e3))}</span>` : nothing}</span>`)(set - hours(h) * 3600e3 - 15 * 60e3 - (h.drive || 0) * 60e3) : nothing}
 ${big && h.why && !h.done ? html`<span class="hwhy">${h.why}</span>` : nothing}</span></button>
@@ -2394,7 +2394,7 @@ ${dimmable(e) && isOn ? html`<input class="ldim" type="range" min="1" max="100" 
     const st = stops(t.e.summary + "\n" + (t.e.description || "")).slice(-1)[0];
     return html`<button type="button" class="hys s-ahead" @click=${() => this.flash((st ? st.city + " · " : "") + hmA(new Date(t.dep)) + " departure")}>
 <span class="hyart plane">${ico("trip", 24)}</span>
-<span class="hytx"><span class="eb">${this.tripAheadWord()}'s flight</span><b>${st ? st.city + " · " : ""}leave at ${hmA(new Date(t.dep - 3600e3))}</b></span>${chev}</button>`;
+<span class="hytx"><span class="eb">${this.tripAheadWord()}${st ? " · " + st.city : ""}</span><b>Leave at ${hmA(new Date(t.dep - 3600e3))}</b></span>${chev}</button>`;
   }
   private houseTile(id: string, e: Energy | null, timers: PoolTimer[]): TemplateResult {
     if (id === "timers") return this.timersTile(timers);

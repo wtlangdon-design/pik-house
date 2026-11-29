@@ -934,4 +934,6 @@ button:focus-visible,[role=button]:focus-visible,a:focus-visible{outline:2px sol
 .home.hy .hym .ptile .prows{justify-content:space-evenly;gap:0}.home.hy .hym .ptile .pfoot{display:none}.home.hy .hym .ptile .plhead{margin-top:2px;gap:2px}.home.hy .hym .ptile .prow2{font-size:15px;line-height:20px}
 .home.hy .f-hikes .htile.big{gap:8px;padding:18px 20px}.home.hy .f-hikes .htile.big .hopen{padding:10px 8px 10px 16px}.home.hy .f-hikes .hmapw{margin:8px 0 6px}.home.hy .f-hikes .hh1{font-size:34px}
 .home.hy .hym .estats span{font-size:11px}.home.hy .hym .estats b{font-size:20px}
+.home.hy .hym .estats.wide{grid-template-columns:repeat(3,minmax(0,1fr))}
+.home.hy .f-hikes .hmain>b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:26px}
 `;
