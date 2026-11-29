@@ -2478,14 +2478,15 @@ ${mp ? this.edWrap("music", lift, this.edMusic(), "r-music") : nothing}</div>
     const ack = w ? html`<div class="edack" role="status"><span>Marked the ${w.names} watered · ${hmA(new Date(w.at))}</span><button type="button" class="edlink" @click=${(ev: Event) => this.undoWatered(ev)}>Undo</button></div>` : nothing;
     const foot = html`<div class="edfoot"><span>${gs.length} groups · ${allOff ? "no sensors reporting" : off.length ? off.length + " not reporting" : "all reporting"}</span><span class="edlink">View garden ›</span></div>`;
     if (dry.length) {
-      const bars = feature ? gs : dry.concat(off);
+      const bars = feature && dry.length < 2 ? gs : dry.concat(off.filter((g) => !dry.includes(g)));
+      const fine = gs.length - bars.length;
       return html`<div class=${"ed edplant act" + (feature ? " feat" : "")} role="button" tabindex="0" aria-label="Plants: open the garden" @click=${go}>${this.edLeaf()}
 <span class="edeb">The indoor garden · Needs a look</span>
 ${feature ? this.edH("Check the", list + ".", "edh", true) : this.edH("Check the " + list + ".", "", "edh sm")}
 <p class="eds">${dry.length > 1 ? "Their indicator sensors read" : "Its indicator sensor reads"} below the watering line. Check the soil; water if it's dry.</p>
 <div class="edbars" role="list">${bars.map((g) => html`<div role="listitem" class=${"edbar" + (g.dry ? " dry" : "") + (g.state === "offline" ? " off" : "")} aria-label=${g.room + ": " + (g.live ? g.m + "% moisture, line at " + g.thr + "%" : "sensor not reporting")}><span>${g.room}</span><span class="edtrack" aria-hidden="true"><i style=${"width: " + (g.live ? Math.min(100, (g.m / 60) * 100) : 0) + "%"}></i><b style=${"left: " + Math.min(100, (g.thr / 60) * 100) + "%"}></b></span><span class="num">${g.live ? g.m + "%" : "—"}</span></div>`)}</div>
-${feature ? html`<p class="edscale">Soil moisture, 0–60% · tick = watering line</p>` : nothing}
-${w ? ack : html`<div class="edfoot"><span>${dry.length === 1 ? "1 group" : dry.length + " groups"} below the line${off.length ? " · " + off.length + " not reporting" : ""}</span>${this.C.plants_quiet ? html`<span class="edacts">${dry.map((g) => html`<button type="button" class="edpill" @click=${(ev: Event) => this.markWatered(ev, [g])}>Mark ${g.room.toLowerCase()} watered</button>`)}</span>` : nothing}</div>`}</div>`;
+${feature ? html`<p class="edscale">${fine > 0 ? fine + " other groups are above their lines · " : ""}Soil moisture, 0–60% · tick = watering line</p>` : nothing}
+${w ? ack : html`<div class=${"edfoot" + (dry.length > 1 ? " stack" : "")}><span>${dry.length === 1 ? "1 group" : dry.length + " groups"} below the line${off.length ? " · " + off.length + " not reporting" : ""}</span>${this.C.plants_quiet ? html`<span class="edacts">${dry.map((g) => html`<button type="button" class="edpill" @click=${(ev: Event) => this.markWatered(ev, [g])}>Mark ${g.room.toLowerCase()} watered</button>`)}</span>` : nothing}</div>`}</div>`;
     }
     return html`<div class="ed edplant" role="button" tabindex="0" aria-label="Plants: open the garden" @click=${go}>${this.edLeaf()}
 <span class="edeb">The indoor garden</span>
@@ -2702,7 +2703,7 @@ ${rest.length ? html`<div class="edwlist">${rest.slice(0, 5).map((x) => html`<sp
     const night = this.S("sun.sun")?.state === "below_horizon";
     const kind = /rain|pour|lightning/.test(st) ? "rain" : /snow|hail/.test(st) ? "snow" : /cloud|fog/.test(st) ? "cloud" : night ? "night" : "sun";
     const alert = this.outside()[0];
-    const hrs = this.hours(14).filter((x) => x.t > this.now).filter((_, i) => i % 2 === 1).slice(0, 3);
+    const hrs = this.hours(14).filter((x) => x.t > this.now).filter((_, i) => i % 2 === 1).slice(0, 6);
     const sa = (this.S(this.C.sun)?.attributes || {}) as Record<string, unknown>;
     const set = Date.parse(String(sa.next_setting || "")), rise = Date.parse(String(sa.next_rising || ""));
     const sunLine = night ? (isFinite(rise) ? "Sunrise " + hmA(new Date(rise)) : "") : isFinite(set) ? "Sunset " + hmA(new Date(set)) : "";
@@ -2718,7 +2719,8 @@ ${sunLine ? html`<span class="edsun">${sunLine}</span>` : nothing}</button>`;
     const n = gs.reduce((a, g) => a + g.on, 0), lit = gs.filter((g) => g.on);
     const open = (room: string) => { this.log("inside", "open"); this.lightsRoom = room; this.sheet = "lights"; this.requestUpdate(); };
     const line = !n ? "All lights are off." : lit.length === 1 ? "Just the " + lit[0].name.toLowerCase() + "." : "On in " + lit.length + " rooms.";
-    const shown = lit.slice(0, 6);
+    const mp = this.C.echo && this.S(this.C.echo.media_player);
+    const shown = lit.slice(0, mp && mp.state === "playing" ? 3 : 5);
     const off = gs.length - lit.length;
     return html`<div class="ed edlights"><span class="edlb">Lights · ${n ? n + " on" : "all off"}</span><b class="edserif">${line}</b>
 ${shown.length ? html`<div class="edrooms" role="list">${shown.map((g) => html`<span role="listitem" class="edroom"><span>${g.name}</span><span class="num"><i aria-hidden="true"></i>${g.on}${g.on < g.n ? " of " + g.n : ""} on</span></span>`)}</div>` : nothing}

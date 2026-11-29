@@ -1204,4 +1204,9 @@ button.edlink{all:unset;cursor:pointer;font-size:13px;font-weight:700;text-decor
 .mode-busy .hyf>.f-plants{flex:.92 1 0}.mode-busy .hyf>.f-trip{flex:1.15 1 0}
 .hyr>.r-out{flex:1 1 auto}.hyr>.r-lights{flex:0 1 auto}.edlights .edctlbtn{margin-top:8px}
 .edout .edhrs{margin-top:auto}
+.edfoot.stack{flex-direction:column;align-items:flex-start;gap:8px}.edfoot.stack .edacts{justify-content:flex-start}
+.hyr>.r-inside{flex:0 0 auto}.hyr>.r-out{flex:1 1 0;min-height:150px}.hyr>.r-lights{flex:0 0 auto}.hyr>.r-music{flex:0 0 auto}
+.hyg.playing .hyr>.r-music{flex:0 0 215px}.hyg.playing .hyr>.r-lights{flex:0 0 auto}
+.edout{container-type:size}.edhrs{display:grid;grid-template-columns:repeat(3,1fr);row-gap:6px}.edhrs span:nth-child(n+4){display:none}
+@container (min-height:250px){.edhrs span:nth-child(n+4){display:flex}}
 `;
