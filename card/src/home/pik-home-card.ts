@@ -2651,7 +2651,7 @@ ${pts.map((p, i) => html`<div class=${"edstop" + (i === 0 ? " first" : i === n -
 ${t.change ? html`<p class="edalert">${t.change.title}</p>` : nothing}
 ${t.delays.length ? html`<p class="edalert">${(this.C.airport && this.C.airport.name) || "Airport"}: ${t.delays[0].toLowerCase()}</p>` : nothing}
 ${this.edRoute(t)}
-${big && wx.length ? html`<div class="eddests">${wx.map((w) => html`<div class=${"eddest" + (rough(w.code ?? 0) ? " rough" : "")}><span class="edeb">${w.s.city} ${w.s.final ? "arrival" : "layover"} · forecast</span><b class="num">${w.temp ?? w.hi}°</b><span>${wmoWord(w.code ?? 0)} · high ${w.hi}°, low ${w.lo}°</span></div>`)}</div>` : nothing}
+${big && wx.length ? html`<div class="eddests">${wx.map((w) => html`<div class=${"eddest" + (rough(w.code ?? 0) ? " rough" : "")}><span class="edeb">${w.s.city} ${w.s.final ? "arrival" : "layover"}</span><b class="num">${w.temp ?? w.hi}°</b><span>Forecast: ${wmoWord(w.code ?? 0).toLowerCase()} · H ${w.hi}° / L ${w.lo}°</span></div>`)}</div>` : nothing}
 ${pn.length ? html`<div class="edpack"><span>Pik's packing note</span>${pn.join(" ")}</div>` : nothing}
 <p class="edtfoot"><span>${ls.map((l) => l.flight).join(" · ")}</span>${lots.length ? html`<span>${stale ? "Last known open spaces" : "Open spaces"}: ${lots.map((l) => l.v + " " + l.n.toLowerCase()).join(" · ")}${lotAt ? " · " + hmA(new Date(lotAt)) : ""}</span>` : nothing}</p></button>`;
   }
