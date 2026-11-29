@@ -1089,7 +1089,7 @@ ${list.length > 1 ? html`<button type="button" class="skip" @click=${(ev: Event)
 <div class="shead"><div class="pik p-speak">${pikArt("Pik")}</div><div style="flex: 1; min-width: 0"><div class="kicker" style="color: var(--blue)">Your trip · ${new Date(t.dep).toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })} · departs ${hmA(new Date(t.dep))}</div><div class="h1">${name}</div></div></div>
 <div class="cards4" style=${"grid-template-columns: repeat(" + Math.max(1, ws.length) + ", minmax(0, 1fr))"}>${ws.map((w) => html`<div class=${"sc" + (rough(w.code ?? 0) ? " rough" : "")}><div class="eb" style="color: var(--blue)">${w.s.final ? "Landing in" : "Connecting in"} ${w.s.city}${w.s.at ? " · " + w.s.at : ""}</div>
 ${w.ready ? html`<div class="big">${w.temp ?? w.hi}°<span style="font-size: 22px; color: var(--mute)"> · ${wmoWord(w.code ?? 0)}</span></div><div class="sub">That day: high ${w.hi}°, low ${w.lo}°${(w.rain ?? 0) >= 30 ? ", " + w.rain + "% chance of rain or snow" : ""}.</div>` : html`<div class="sub">Getting the forecast…</div>`}</div>`)}</div>
-${ahead.length > 1 ? html`<div class="glass tdays">${ahead.map((d) => html`<div><span>${dname(d.date)}</span><b>${d.hi}°</b><small>${d.lo}° · ${wmoWord(d.code)}</small></div>`)}</div>` : nothing}
+${ahead.length > 1 ? html`<div class="kicker" style="color: var(--blue); margin-bottom: -12px">${fin!.s.city}, the next five days</div><div class="glass tdays">${ahead.map((d) => html`<div><span>${dname(d.date)}</span><b>${d.hi}°</b><small>${d.lo}° · ${wmoWord(d.code)}</small></div>`)}</div>` : nothing}
 ${notes.length ? html`<div class="tnote"><b>Pik's packing note</b>${notes.join(" ")}</div>` : nothing}
 </div>`;
   }
@@ -1519,7 +1519,7 @@ ${t.change ? html`<div class="tchg">${t.change.title}</div>` : nothing}
 ${wx.length && this.tsize !== "L" ? html`<div class="twx">${wx.map((w) => html`<span class=${rough(w.code ?? 0) ? "rough" : ""}><b>${w.s.city}${w.s.final ? "" : " · layover"}</b>${w.temp ?? w.hi}° ${wmoWord(w.code ?? 0).toLowerCase()}</span>`)}</div>` : nothing}
 ${wx.length && this.tsize === "L" ? ((fin) => html`<div class="twxl">${wx.map((w) => html`<div class=${"twxs" + (rough(w.code ?? 0) ? " rough" : "")}><span class="eb">${w.s.final ? "Landing in" : "Connecting in"} ${w.s.city}${w.s.at ? " · " + w.s.at : ""}</span>
 <div class="twxt">${w.temp ?? w.hi}°<small>${wmoWord(w.code ?? 0)}</small></div><div class="twxhl">High ${w.hi}° · low ${w.lo}°${(w.rain ?? 0) >= 30 ? " · " + w.rain + "% rain/snow" : ""}</div></div>`)}
-${fin ? html`<div class="twxd">${fin.days.filter((d) => d.date >= wx[0].date).slice(0, 5).map((d) => html`<span><i>${new Date(d.date + "T12:00:00").toLocaleDateString([], { weekday: "short" })}</i><b>${d.hi}°</b><small>${d.lo}°</small></span>`)}</div>` : nothing}</div>`)(destWx(wx[wx.length - 1].s.code)) : nothing}
+${fin ? html`<span class="eb twxdl">${wx[wx.length - 1].s.city}, the next five days</span><div class="twxd">${fin.days.filter((d) => d.date >= wx[0].date).slice(0, 5).map((d) => html`<span><i>${new Date(d.date + "T12:00:00").toLocaleDateString([], { weekday: "short" })}</i><b>${d.hi}°</b><small>${d.lo}°</small></span>`)}</div>` : nothing}</div>`)(destWx(wx[wx.length - 1].s.code)) : nothing}
 ${lots.length ? html`<div class="tlots">${lots.slice(0, 4).map((l) => html`<span><b>${l.v > 0 ? l.v : "Full"}</b>${l.n}</span>`)}</div>` : nothing}
 </button>`;
   }

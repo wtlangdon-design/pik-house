@@ -704,7 +704,7 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 .twxs.rough{background:rgba(240,178,94,.16);box-shadow:inset 0 0 0 1px rgba(240,178,94,.45)}.twxs.rough .eb{color:#F0B25E}
 .twxt{font-family:var(--serif);font-size:44px;line-height:1.05;color:#fff;display:flex;align-items:baseline;gap:10px}.twxt small{font-family:var(--sans);font-size:16px;color:#DCE2F2}
 .twxhl{font-size:13px;color:#C7CEE3;margin-top:2px}
-.twxd{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:auto}
+.twxdl{margin-top:auto;color:#A9B6D6}.twxd{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
 .twxd span{display:flex;flex-direction:column;align-items:center;background:rgba(255,255,255,.05);border-radius:14px;padding:6px 0}
 .twxd i{font-style:normal;font-size:11px;letter-spacing:1px;text-transform:uppercase;color:#A9B6D6}.twxd b{font-family:var(--serif);font-weight:400;font-size:24px;color:#fff;line-height:1.1}.twxd small{font-size:12px;color:#A9B6D6}
 .tripstory .sc.rough{border-color:#F0B25E;background:rgba(255,236,206,.8)}
