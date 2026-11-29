@@ -1454,7 +1454,7 @@ ${ring(t)}<div class="tl"><b>${t.rang ? "Done" : this.left(t)}</b><span>${t.labe
       // A · the shelf: real photos standing straight on a warm cream shelf, like the other light cards
       return html`<button type="button" class="tile wall va" @click=${go}>
 <div class="vhead"><span class="eb">Cellar · ${n}</span>${value ? html`<span class="vval">$${Math.round(value).toLocaleString()}</span>` : nothing}</div>
-<div class="vshelf">${ws.slice(0, 6).map((w) => html`<span class=${"vb" + (w.name === df ? " first" : "")}>${w.name === df ? html`<i class="vstar">Drink first</i>` : nothing}${photo(w, "vimg")}${w.count > 1 ? html`<em>×${w.count}</em>` : nothing}<small><b class=${"vdot " + w.kind}></b>${grape(w)}</small></span>`)}</div>
+<div class="vshelf">${ws.slice(0, 6).map((w) => html`<span class=${"vb" + (w.name === df ? " first" : "")}>${w.name === df ? html`<i class="vstar">Drink first</i>` : nothing}${photo(w, "vimg")}<small><b class=${"vdot " + w.kind}></b>${grape(w)}${w.count > 1 ? html` <em>×${w.count}</em>` : nothing}</small></span>`)}</div>
 <div class="vfoot">${df ? html`<b>${short(df)}</b>${why ? " · " + why : ""}` : "Something for tonight?"}</div></button>`;
     }
     if (v === "b") {

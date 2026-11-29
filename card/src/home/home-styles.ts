@@ -761,11 +761,11 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 .vdot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px;vertical-align:1px}.vdot.red{background:#8E2236}.vdot.rose{background:#E99AA6}.vdot.white{background:#E8D58C}
 .tile.wall.va{background:radial-gradient(120% 100% at 0% 0%,#FFF8F1 0%,#F6E8DE 60%,#EEDACB 100%);color:#2A221B;padding:13px 16px 12px;gap:6px}
 .va .eb{color:#9A5530}.vhead{display:flex;justify-content:space-between;align-items:baseline}.vval{font-family:var(--serif);font-size:20px;color:#6E4A36}
-.vshelf{flex:1;min-height:0;display:flex;align-items:flex-end;gap:6px;padding:14px 4px 0;border-bottom:3px solid #C9A88C;box-shadow:0 6px 8px -6px rgba(90,50,20,.35)}
+.vshelf{flex:1;min-height:0;display:flex;align-items:flex-end;gap:6px;padding:16px 4px 0;border-bottom:3px solid #C9A88C;box-shadow:0 6px 8px -6px rgba(90,50,20,.35)}
 .vb{position:relative;flex:1;min-width:0;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end}
-.vb .vimg{height:78%;max-width:100%;object-fit:contain;mix-blend-mode:multiply;filter:drop-shadow(0 4px 4px rgba(60,30,10,.18))}.vb .vimg.drawn{display:flex;justify-content:center}.vb .vimg.drawn svg{height:100%;width:auto}
+.vb .vimg{height:92%;max-width:100%;object-fit:contain;mix-blend-mode:multiply;filter:drop-shadow(0 4px 4px rgba(60,30,10,.18))}.vb .vimg.drawn{display:flex;justify-content:center}.vb .vimg.drawn svg{height:100%;width:auto}
 .vb small{position:absolute;bottom:-21px;left:0;right:0;text-align:center;font-size:10.5px;color:#6E5E50;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.vb em{position:absolute;top:10%;right:6%;font-style:normal;font-size:10px;font-weight:700;color:#fff;background:#8E2236;border-radius:99px;padding:1px 6px}
+.vb small em{font-style:normal;font-weight:700;color:#8E2236}
 .vstar{position:absolute;top:-12px;font-style:normal;font-size:9.5px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:#9A5530;white-space:nowrap}
 .va .vfoot{margin-top:22px;font-size:13px;color:#5E5145}.va .vfoot b{font-weight:600;color:#2A221B}
 .tile.wall.vbb{background:radial-gradient(120% 100% at 100% 100%,#6B2433 0%,#3E1420 50%,#230A12 100%);color:#F7E6E8;padding:13px 16px 12px;gap:6px;overflow:hidden}
