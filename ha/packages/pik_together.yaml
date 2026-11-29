@@ -216,13 +216,16 @@ automation:
     triggers:
       - trigger: time_pattern
         minutes: "/5"
+    # Flights don't need Maps or an address: leave time is always takeoff minus 60 minutes.
+    # Other events need an address and the Maps integration (drive time decides the leave time).
+    # Any event whose description says "no alert" / "don't alert" is skipped, same as the morning digest.
     conditions:
-      - "{{ states('input_text.pik_maps_entry') not in ['', 'unknown', 'unavailable'] }}"
       - "{{ states('input_text.pik_calendars') not in ['', 'unknown', 'unavailable'] }}"
     actions:
       - variables:
           cals: >-
             {{ (states('input_text.pik_calendars') | replace(' ', '') | lower).split(',') | select('match', '^calendar\.') | list }}
+          maps_ok: "{{ states('input_text.pik_maps_entry') not in ['', 'unknown', 'unavailable'] }}"
       - action: calendar.get_events
         target: { entity_id: "{{ cals }}" }
         data:
@@ -233,47 +236,53 @@ automation:
           sent: "{{ states('input_text.pik_leave_sent').split(',') }}"
           todo_events: >-
             {% set ns = namespace(seen=[], out=[]) %}
-            {% for cal in got %}{% for e in got[cal].events if 'T' in e.start and e.location | default('', true) %}
+            {% for cal in got %}{% for e in got[cal].events if 'T' in e.start %}
               {% set key = as_datetime(e.start).strftime('%m%d%H%M') ~ (e.summary | slugify)[:12] %}
-              {% if key not in ns.seen and key not in sent and as_datetime(e.start) > now() %}
+              {% set is_flight = e.summary is search('(?i)\\bflight\\b') %}
+              {% set quiet = (e.description | default('', true)) is search("(?i)\\bno alert\\b|don'?t alert") %}
+              {% if key not in ns.seen and key not in sent and as_datetime(e.start) > now() and not quiet and (is_flight or (maps_ok and e.location | default('', true))) %}
                 {% set ns.seen = ns.seen + [key] %}
-                {% set ns.out = ns.out + [{'key': key, 'summary': e.summary, 'start': e.start, 'location': e.location}] %}
+                {% set ns.out = ns.out + [{'key': key, 'summary': e.summary, 'start': e.start, 'location': e.location | default('', true), 'flight': is_flight}] %}
               {% endif %}
             {% endfor %}{% endfor %}{{ ns.out }}
       - repeat:
           for_each: "{{ todo_events }}"
           sequence:
-            - action: google_travel_time.get_travel_times
-              data:
-                config_entry_id: "{{ states('input_text.pik_maps_entry') }}"
-                origin: zone.home
-                destination: "{{ repeat.item.location }}"
-                mode: driving
-                units: imperial
-              response_variable: trip
-              continue_on_error: true
             - variables:
-                secs: "{{ ((trip | default({})).routes | default([{}]))[0].duration | default(0) | int }}"
-                flight: "{{ repeat.item.summary is search('(?i)\\bflight\\b') }}"
+                trip: {}
+            - if: "{{ maps_ok and repeat.item.location }}"
+              then:
+                - action: google_travel_time.get_travel_times
+                  data:
+                    config_entry_id: "{{ states('input_text.pik_maps_entry') }}"
+                    origin: zone.home
+                    destination: "{{ repeat.item.location }}"
+                    mode: driving
+                    units: imperial
+                  response_variable: trip
+                  continue_on_error: true
+            - variables:
+                route: "{{ ((trip | default({}, true)).routes | default([{}], true) or [{}])[0] }}"
+                secs: "{{ route.duration | default(0) | int(0) }}"
+                drive: "{{ route.duration_text | default('', true) }}"
+                flight: "{{ repeat.item.flight }}"
                 # flights: Tyler leaves the house an hour before takeoff, whatever the drive
                 leave_at: >-
                   {{ (as_datetime(repeat.item.start) - (timedelta(minutes=60) if flight else timedelta(seconds=secs | int))).isoformat() }}
-            - if: "{{ flight and secs | int > 0 }}"
+            - if: "{{ flight }}"
               then:
                 - action: input_text.set_value
                   target: { entity_id: input_text.pik_trip }
                   data:
                     value: >-
-                      {{ {'t': repeat.item.summary[:60], 'start': repeat.item.start, 'drive': trip.routes[0].duration_text, 'leave_at': leave_at, 'at': now().isoformat()} | to_json }}
-            - if: "{{ secs | int > 0 and now() >= as_datetime(leave_at) - timedelta(minutes=30) }}"
+                      {{ {'t': repeat.item.summary[:60], 'start': repeat.item.start, 'drive': drive, 'leave_at': leave_at, 'at': now().isoformat()} | to_json }}
+            - if: "{{ (flight or secs | int > 0) and now() >= as_datetime(leave_at) - timedelta(minutes=30) }}"
               then:
                 - variables:
-                    drive: "{{ trip.routes[0].duration_text }}"
                     parking: >-
                       {% if flight and states('sensor.rno_parking_summary') not in ['unknown', 'unavailable'] %} RNO parking right now: {{ states('sensor.rno_parking_summary') }}.{% endif %}
                     msg: >-
-                      Leave by {{ as_datetime(leave_at).strftime('%-I:%M') }} for {{ repeat.item.summary }}{{ ' (an hour before the flight)' if flight else '' }}.
-                      It's {{ drive }} with traffic.{{ parking }}
+                      Leave by {{ as_datetime(leave_at).strftime('%-I:%M') }} for {{ repeat.item.summary }}{{ ' (an hour before the flight)' if flight else '' }}.{{ (" It's " ~ drive ~ " with traffic.") if drive else '' }}{{ parking }}
                 - action: script.pik_push
                   data:
                     title: "Time to get ready"
@@ -283,8 +292,8 @@ automation:
                     id: "leave-{{ repeat.item.key }}"
                     title: "Leave by {{ as_datetime(leave_at).strftime('%-I:%M %p') }}"
                     category: reminder
-                    label: "Drive time · Google Maps"
-                    detail: "{{ repeat.item.summary }}. It's {{ drive }} with traffic right now.{{ parking }}"
+                    label: "{{ 'Flight · leave an hour before' if flight else 'Drive time · Google Maps' }}"
+                    detail: "{{ repeat.item.summary }}.{{ (\" It's \" ~ drive ~ ' with traffic right now.') if drive else '' }}{{ parking }}"
                     primary_label: On our way
                     expires_hours: 2
                 # The kitchen screen's "Time to go" moment reads this (see pik_screen.yaml).

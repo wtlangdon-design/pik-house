@@ -362,12 +362,13 @@ export class PikHomeCard extends LitElement {
     this.H.callWS<Record<string, Array<{ s: string; lu: number }>>>({ type: "history/history_during_period", start_time: new Date(t0 - 864e5).toISOString(), entity_ids: ids, minimal_response: true, no_attributes: true, significant_changes_only: false })
       .then((r) => {
         const pts = (id?: string): Pt[] => ((id && r[id]) || []).map((x) => [x.lu * 1000, parseFloat(x.s)] as Pt).filter((p) => isFinite(p[1]));
-        const kw = (l: Pt[]) => (l.some((p) => Math.abs(p[1]) > 50) ? l.map((p) => [p[0], p[1] / 1000] as Pt) : l);
+        // scale by each sensor's own unit (W or kW), not by guessing from the size of the numbers
+        const kwOf = (id?: string) => (l: Pt[]) => { const k = this.kwScale(id); return k === 1 ? l : l.map((p) => [p[0], p[1] * k] as Pt); };
         const pos = (l: Pt[]) => l.map((p) => [p[0], Math.max(0, p[1])] as Pt);
         /** Today's points, starting from the last value before midnight. */
         const today = (l: Pt[]): Pt[] => { const before = l.filter((p) => p[0] < t0); const after = l.filter((p) => p[0] >= t0); return before.length ? ([[t0, before[before.length - 1][1]]] as Pt[]).concat(after) : after; };
-        const sol = pos(kw(pts(en.solar_power)));
-        this.hist = { solar: today(sol), load: today(pos(kw(pts(en.load_power)))), pct: today(pts(en.battery_level)), ysolar: sol.filter((p) => p[0] < t0).map((p) => [p[0] + 864e5, p[1]] as Pt) };
+        const sol = pos(kwOf(en.solar_power)(pts(en.solar_power)));
+        this.hist = { solar: today(sol), load: today(pos(kwOf(en.load_power)(pts(en.load_power)))), pct: today(pts(en.battery_level)), ysolar: sol.filter((p) => p[0] < t0).map((p) => [p[0] + 864e5, p[1]] as Pt) };
         this.requestUpdate();
       })
       .catch(() => { this.histAt = Date.now() - 240000; });
@@ -546,27 +547,57 @@ export class PikHomeCard extends LitElement {
   private person(key: string): Person | undefined { return (this.C.people || []).find((p) => p.key === key); }
   private colorFor(key: string): string { return key === "both" ? "#5E8A5A" : this.person(key)?.color || "#7A6C5E"; }
 
+  /** kW per unit of a power sensor, from its own unit (Teslemetry reports kW; some integrations report W). */
+  private kwScale(id?: string): number {
+    const u = String(this.S(id)?.attributes.unit_of_measurement || "").trim().toLowerCase();
+    return u === "w" ? 0.001 : u === "mw" ? 1000 : 1;
+  }
+
   private energy(): Energy | null {
     const en = this.C.energy;
-    if (!en || !this.S(en.battery_level)) return null;
-    const v = (id?: string) => num(this.S(id)) || 0;
+    if (!en) return null;
+    // a missing reading is missing, not zero: no battery or house reading means no energy story at all
+    const v = (id?: string): number | null => { const n = num(this.S(id)); return n === null ? null : n * this.kwScale(id); };
+    const pctRaw = num(this.S(en.battery_level)), load = v(en.load_power);
+    if (pctRaw === null || load === null) return null;
+    // only a confirmed "off" is an outage; an unavailable grid sensor is just unknown
     const out = !!en.grid_status && this.S(en.grid_status)?.state === "off";
-    let solar = Math.max(0, v(en.solar_power)), house = Math.max(0, v(en.load_power)), bat = -v(en.battery_power), grid: number | null = out ? null : -v(en.grid_power);
-    if (Math.abs(solar) > 50 || Math.abs(house) > 50) { solar /= 1000; house /= 1000; bat /= 1000; if (grid !== null) grid /= 1000; }
-    const pct = Math.round(v(en.battery_level));
+    const sol = v(en.solar_power), batRaw = v(en.battery_power), gridRaw = v(en.grid_power);
+    const solar = Math.max(0, sol ?? 0), house = Math.max(0, load), bat = batRaw === null ? 0 : -batRaw;
+    const grid: number | null = out || gridRaw === null ? null : -gridRaw; // + = sending to the grid, - = buying
+    const pct = Math.round(pctRaw);
     const hours = bat < -0.05 ? Math.round((pct / 100) * (en.capacity_kwh || 13.5) / -bat) : null;
     const dark = (this.S(this.C.sun)?.state || "") === "below_horizon";
+    const buying = grid !== null && grid < -0.05, sunny = sol !== null && solar > 0.1, draining = bat < -0.05;
+    const batLine = bat > 0.05 ? "Charging the Powerwall, " + pct + "%" : draining ? "Powerwall at " + pct + "%" : "The Powerwall is resting at " + pct + "%";
     let main = "", sub = "";
     if (out) { main = "Power's out. The Powerwall has it."; sub = hours ? "About " + hours + " hours left at this rate" : "Solar is keeping it charged"; }
-    else if (solar > 0.1 && solar >= house) { main = "The sun is running the house"; sub = bat > 0.05 ? "Charging the Powerwall, " + pct + "%" : (grid || 0) > 0.05 ? "Sending the extra to the grid" : "Right on balance"; }
-    else if (bat < -0.05) { main = "The Powerwall is running the house"; sub = (dark ? "Solar's asleep until morning · " : "") + pct + "% left"; }
-    else { main = "The grid is running the house"; sub = "The Powerwall is resting at " + pct + "%"; }
+    else if (sunny && !buying && !draining) { main = "The sun is running the house"; sub = bat > 0.05 ? batLine : (grid || 0) > 0.05 ? "Sending the extra to the grid" : "Right on balance"; }
+    else if (sunny && buying) { main = "Solar and the grid are sharing the load"; sub = batLine; }
+    else if (sunny && draining) { main = "Solar and the Powerwall are sharing the load"; sub = pct + "% left"; }
+    else if (draining && !buying) { main = "The Powerwall is running the house"; sub = (dark ? "Solar's asleep until morning · " : "") + pct + "% left"; }
+    else if (draining && buying) { main = "The Powerwall and the grid are sharing the load"; sub = pct + "% left"; }
+    else if (buying) { main = "The grid is running the house"; sub = batLine; }
+    else { main = "The house is using " + house.toFixed(1) + " kW"; sub = batLine; }
     return { solar, house, bat, grid, pct, hours, main, sub, out };
   }
 
   private groups() {
     const q = parseQuiet(this.S(this.C.plants_quiet)?.state), now = this.now;
-    return liveGroups(this.C, this.H, this.plantItems).map((g) => Object.assign({}, g, { dry: g.live && g.m <= g.thr && !((q[g.id] || 0) > now) }));
+    // three separate facts per group: is its sensor reading, is it at its line, and was it just marked watered
+    return liveGroups(this.C, this.H, this.plantItems).map((g) => {
+      const below = g.live && g.m <= g.thr, snoozed = below && (q[g.id] || 0) > now;
+      return Object.assign({}, g, { dry: below && !snoozed, snoozed, state: !g.live ? "offline" : below ? (snoozed ? "snoozed" : "dry") : "ok" });
+    });
+  }
+  /** One honest line for the plants: who needs a look, or what we actually know. */
+  private plantsLine(): { text: string; tone: "dry" | "ok" | "quiet" } {
+    const gs = this.groups(), dry = gs.filter((g) => g.dry), off = gs.filter((g) => g.state === "offline"), snz = gs.filter((g) => g.snoozed);
+    if (dry.length) return { text: "Check soil: " + dry.map((g) => g.room).join(", "), tone: "dry" };
+    if (gs.length && off.length === gs.length) return { text: "Plants · sensors offline", tone: "quiet" };
+    if (off.length) return { text: "Plants · " + off.length + " sensor" + (off.length > 1 ? "s" : "") + " offline", tone: "quiet" };
+    if (snz.length) return { text: "Plants · " + snz.map((g) => g.room).join(", ") + " just watered", tone: "ok" };
+    return { text: "Plants · no watering due", tone: "ok" };
   }
 
   private bottles(): Array<{ name: string; kind: "red" | "rose" | "white"; vintage: number | null; from: number; by: number }> {
@@ -1122,7 +1153,7 @@ ${!evs.length && !allDay.length ? html`<div class="empty" style="padding-bottom:
 </div>
 <div class="cards4">
 <div class="sc"><div class="eb">Outside</div><div class="big">${this.outTemp()}${this.hi !== null ? html` <span style="font-size: 22px; color: var(--mute)">→ ${this.hi}°</span>` : nothing}</div><div class="sub">${this.wxWord()}${this.low !== null ? ". Low " + this.low + "°" + (this.low <= 32 ? ", a freeze" : "") : ""}.</div></div>
-<div class="sc"><div class="eb" style="color: var(--green)">Water today</div><div class="big">${dry.length ? dry.map((g) => g.room).join(", ") : "Nobody"}</div><div class="sub">${dry.length ? dry.reduce((n, g) => n + g.plants, 0) + " plants. Start with the " + dry[0].ind + "." : "All " + this.groups().length + " groups are fine."}</div></div>
+<div class="sc"><div class="eb" style="color: var(--green)">Plants</div><div class="big">${dry.length ? dry.map((g) => g.room).join(", ") : this.groups().some((g) => g.state === "offline") ? "Sensors offline" : "Nothing due"}</div><div class="sub">${dry.length ? dry.reduce((n, g) => n + g.plants, 0) + " plants. Start with the " + dry[0].ind + "." : "All " + this.groups().length + " groups are fine."}</div></div>
 <div class="sc"><div class="eb" style="color: var(--clay)">Energy</div><div class="big">${e ? e.pct + "%" : "—"}</div><div class="sub">${e ? e.main + "." : ""}</div></div>
 <div class="sc"><div class="eb" style="color: var(--blue)">Next up</div><div class="big" style="font-size: 28px">${nx ? nx.summary : "Nothing planned"}</div><div class="sub">${nx ? (nx === nxT ? whenWord(nx.start) : "Today" + (allDay.length > 1 ? " · and " + (allDay.length - 1) + " more" : "")) : "Send Pik a plan and it shows up here."}</div></div>
 </div></div>`;
@@ -1260,7 +1291,7 @@ ${t ? html`<div class="chips"><span class="echip"><b>${t.solar.toFixed(1)}</b> k
     };
     return html`<div class="tile ptile" role="button" tabindex="0" @click=${() => this.open("plants", () => this.C.plants_path && this.navigate(this.C.plants_path))}>
 <svg class="leaves" viewBox="0 0 200 200" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">${svg`<g fill="#9FD18B" fill-opacity=".07"><path d="M200 60 C150 70 120 110 130 170 C170 160 200 120 200 60Z"></path><path d="M170 200 C160 150 180 110 230 95 C235 140 215 180 170 200Z"></path><path d="M120 200 C105 165 120 130 160 120 C165 155 150 185 120 200Z"></path></g>`}</svg>
-<span class="eb" style=${"position: relative; color: " + (dry.length ? "#FFB27A" : "#A8D99A")}>${dry.length ? "Water: " + dry.map((g) => g.room).join(", ") : gs.some((g) => g.m !== null && g.m !== undefined) ? "Plants · all happy" : "Plants · waiting on the sensors"}</span>
+${((pl) => html`<span class="eb" style=${"position: relative; color: " + (pl.tone === "dry" ? "#FFB27A" : pl.tone === "quiet" ? "#C9D6C2" : "#A8D99A")}>${pl.text}</span>`)(this.plantsLine())}
 <div class="prows">${gs.map((g) => html`<div class=${"prow2" + (g.dry ? " dry" : "")}><span class="pi">${plantIcon(g.room, 15, g.dry ? "#FFB27A" : "#A8D99A")}</span><span class="pn">${g.room}</span><span class="pb"><i style=${"width: " + (g.live ? Math.min(100, (g.m / 60) * 100) : 0) + "%"}></i><u style=${"left: " + Math.min(100, (g.thr / 60) * 100) + "%"}></u></span><b>${g.live ? g.m + "%" : "—"}</b></div>`)}</div><div class="pfoot"><span>${total ? total + " plants · " : ""}${dry.length ? (dry.length > 1 ? dry.length + " groups need water" : "below its line") : next ? "next up: " + next.room + ", " + (next.m - next.thr) + " pts to spare" : gs.length + " groups"}</span>${dry.length && this.C.plants_quiet ? html`<button type="button" class="pwater" @click=${watered}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 C5.5 5 4 7.2 4 9.6 a4 4 0 0 0 8 0 C12 7.2 10.5 5 8 1.5Z" fill="currentColor"></path></svg>Watered</button>` : nothing}</div></div>`;
   }
 
@@ -1669,7 +1700,7 @@ ${big && h.why && !h.done ? html`<span class="hwhy">${h.why}</span>` : nothing}<
       const gap = g.m - g.thr;
       const fill = g.live ? Math.max(2, Math.min(100, (g.m / 60) * 100)) : 0;
       const line = Math.max(0, Math.min(100, (g.thr / 60) * 100));
-      const status = !g.live ? "No reading" : g.dry ? "Water today" : gap <= 3 ? "Water soon" : gap + " points to spare";
+      const status = !g.live ? "Sensor offline" : g.dry ? "Check soil; water if dry" : g.snoozed ? "Watered today" : gap <= 3 ? "Near its watering line" : gap + " points to spare";
       return html`<div class=${"pcard" + (g.dry ? " dry" : gap <= 3 && g.live ? " soon" : "")}>
 ${groupRing(g, 76)}
 <div class="pcmain"><div class="pchead"><b>${g.room}</b><span class="pcpct">${g.live ? g.m + "%" : "—"}</span></div>
@@ -1685,7 +1716,7 @@ ${focus ? html`${groupRing(focus, 300)}<div class="bigpct">${focus.m}%<small> so
 <div class="pfsub">${focus.dry ? focus.plants + " plants. Start with the " + focus.ind + "." : (focus.m - focus.thr) + (focus.m - focus.thr === 1 ? " point" : " points") + " above its thirst line. The " + focus.ind + " tells you first."}</div></div>` : nothing}
 </div>
 <div class="pright">
-<div class="h1" style="font-size: 50px">${dry.length ? dry.map((g) => g.room).join(" and ") + (dry.length === 1 ? " needs" : " need") + " water." : "Everyone's happy. No watering today."}</div>
+<div class="h1" style="font-size: 50px">${dry.length ? dry.map((g) => g.room).join(" and ") + (dry.length === 1 ? " needs" : " need") + " water." : (gs.some((g) => g.state === "offline") ? (gs.every((g) => g.state === "offline") ? "The plant sensors aren't reporting." : "Nothing due where the sensors can see.") : "No watering due today.")}</div>
 <div class="pgrid">${gs.map(card)}
 <div class="pcard pkey"><div class="pcmain"><b>${total ? total + " plants in " + gs.length + " groups" : gs.length + " groups"}</b>
 <div class="pcsub">Each bar fills as the soil gets wetter. The tick is that group's thirst line: at or below it, water.</div>
