@@ -225,9 +225,18 @@ export class PikHomeCard extends LitElement {
   protected updated(): void {
     if (!this.narrow) {
       const box = this.shadowRoot?.querySelector(".now .rows") as HTMLElement | null;
-      const row = box?.querySelector(".nrow") as HTMLElement | null;
-      if (box && row && row.offsetHeight > 0) {
-        const fit = Math.max(2, Math.floor((box.clientHeight - 2) / (row.offsetHeight + 1)));
+      const rows = box ? ([...box.querySelectorAll(".nrow")] as HTMLElement[]) : [];
+      if (box && rows.length && rows[0].offsetHeight > 0) {
+        // count from the real rows (some carry a second line), then see if the leftover space takes more
+        const top = box.getBoundingClientRect().top, bottom = top + box.clientHeight;
+        const more = box.querySelector(".nmore") as HTMLElement | null;
+        const limit = bottom - (more ? more.offsetHeight + 4 : 0);
+        const fitting = rows.filter((r) => r.getBoundingClientRect().bottom <= limit + 1).length;
+        const tall = Math.max(...rows.map((r) => r.offsetHeight));
+        const last = rows[rows.length - 1].getBoundingClientRect().bottom;
+        let fit = fitting < rows.length ? Math.max(2, fitting) : rows.length + Math.max(0, Math.floor((limit - last) / (tall + 1)));
+        if (!more && fitting === rows.length) fit = Math.max(fit, this._nowFit);
+        fit = Math.max(2, fit);
         if (fit !== this._nowFit) { this._nowFit = fit; this.requestUpdate(); }
       }
     }
@@ -2019,16 +2028,16 @@ ${first ? html`<div style="color: #F0B25E">• Tomorrow ${/T/.test(first.start) 
     // a busy day: Pik moves up beside the clock so Up next gets the room (Pik keeps full size while talking)
     const busy = !talking && today.filter((r) => !r.past).length > 2;
     const halo = html`<div class=${"halo" + (busy ? " sm" : "")}><button type="button" class=${"pikbtn pik " + pikCls} aria-label="Talk to Pik" @click=${() => this.tapPik()}>${pikArt("Pik")}</button></div>`;
-    const top = html`<div class="clock"><b>${hm(d)}</b><span>${d.toLocaleTimeString([], { hour: "numeric" }).replace(/^\d+\s?/, "")} · ${d.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })}</span></div>
-<div class="wxl">${this.outTemp()} ${this.wxWord().toLowerCase()}${this.hi !== null ? ", high of " + this.hi : ""}${this.S(this.C.thermostat) ? " · " + Math.round(Number(this.S(this.C.thermostat)!.attributes.current_temperature || 0)) + "° inside" : ""}</div>
-<div class="uschips">${people.map((p) => {
+    const chips = html`<div class="uschips">${people.map((p) => {
       const st = this.S(p.person);
       const where = !st ? "" : st.state === "home" ? "home" : "away";
       return html`<span class="uchip"><span class="av xs" style=${"background: " + p.color}>${p.name[0]}<span class="dot" style=${"background: " + (where === "home" ? "#6FBF73" : "#C9BBA8")}></span></span>${p.name}${where ? " · " + where : ""}</span>`;
     })}</div>`;
+    const top = html`<div class="clock"><b>${hm(d)}</b><span>${d.toLocaleTimeString([], { hour: "numeric" }).replace(/^\d+\s?/, "")} · ${d.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })}</span></div>
+<div class="wxl">${this.outTemp()} ${this.wxWord().toLowerCase()}${this.hi !== null ? ", high of " + this.hi : ""}${this.S(this.C.thermostat) ? " · " + Math.round(Number(this.S(this.C.thermostat)!.attributes.current_temperature || 0)) + "° inside" : ""}</div>`;
     return html`<div class=${"home" + (talking ? " talking" : "") + (busy ? " busy" : "")}>
 <div class="left">
-${busy ? html`<div class="lhead">${halo}<div class="lhtx">${top}</div></div>` : html`${top}${halo}`}
+${busy ? html`<div class="lhead">${halo}<div class="lhtx">${top}</div></div>${chips}` : html`${top}${chips}${halo}`}
 <div class="bubble" aria-live=${talking ? "off" : "polite"}>
 <div class="who"><span>Pik</span></div>
 <div class=${"line" + (this.headline().length > 110 ? " s3" : this.headline().length > 70 ? " s2" : "")}>${this.headline()}</div>
