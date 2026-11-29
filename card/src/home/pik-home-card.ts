@@ -2450,8 +2450,8 @@ ${this.cmdNote("light:" + id, "sheet")}
       if (feat.length < 2 && edit.length) feat.push(edit[0]);
     }
     else {
-      feat = edit.slice(0, 2);
-      if (!feat.length && acts.length) feat = acts.slice(0, 1);
+      // something to do today (dinner to start, plants to check) comes before something nice to browse
+      feat = acts.concat(edit.filter((x) => !acts.includes(x))).slice(0, 2);
       // never a lone, forced hero on a quiet day: the next trip or the week shares the space instead
       if (feat.length === 1 && !acts.length) feat.push(this.week() || this.calEvents.length ? "week" : "ahead");
     }
@@ -2465,6 +2465,19 @@ ${this.cmdNote("light:" + id, "sheet")}
     const under = mode === "priority" ? rest.slice(0, 2) : [];
     const strips = mode === "priority" ? ahead : (mode === "busy" ? rest.slice(0, 2) : ahead.concat(rest.slice(0, 1)));
     return { mode, feat, mid, strips, under };
+  }
+  /** The layout doesn't reshuffle on small changes: a new plan has to hold for 90 seconds before it's used, unless
+   *  something that needs action arrived or cleared (a trip, the smoker, a delivery), which applies at once. */
+  private _plan: { sig: string; p: ReturnType<PikHomeCard["hyPlan"]>; cand?: string; candAt?: number } | null = null;
+  private hyPlanStable(busyCal: boolean): ReturnType<PikHomeCard["hyPlan"]> {
+    const p = this.hyPlan(busyCal);
+    const sig = JSON.stringify(p);
+    const cur = this._plan;
+    const urgent = (x: ReturnType<PikHomeCard["hyPlan"]>) => x.feat.concat(x.mid, x.strips).filter((a) => ["smoker", "trip", "deliveries", "plants"].includes(a) && x.feat.includes(a)).sort().join() + "|" + x.mode;
+    if (!cur || cur.sig === sig || urgent(p) !== urgent(cur.p)) { this._plan = { sig, p }; return p; }
+    if (cur.cand !== sig) { cur.cand = sig; cur.candAt = this.now; return cur.p; }
+    if (this.now - (cur.candAt || 0) >= 90e3) { this._plan = { sig, p }; return p; }
+    return cur.p;
   }
   /** A hike is worth featuring when one can still be finished in daylight today, or the weekend is coming (Thu/Fri). */
   private hikeDoable(): boolean {
@@ -2480,7 +2493,7 @@ ${this.cmdNote("light:" + id, "sheet")}
   private hybridGrid(lift: string, busyCal: boolean): TemplateResult {
     this._accents = 0;
     const e = this.energy();
-    const pl = this.hyPlan(busyCal);
+    const pl = this.hyPlanStable(busyCal);
     this._hyShown = [...pl.feat, ...pl.mid, ...pl.strips, ...pl.under, "outside"];
     const mp = this.C.echo && this.S(this.C.echo.media_player);
     const playing = !!mp && mp.state === "playing";
