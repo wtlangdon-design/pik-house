@@ -1673,7 +1673,7 @@ ${ring(t)}<div class="tl"><b>${t.rang ? "Done" : this.left(t)}</b><span>${t.labe
 ${strip}
 ${t.change ? html`<div class="tchg">${t.change.title}</div>` : nothing}
 ${wx.length && this.tsize !== "L" ? html`<div class="twx">${wx.map((w) => html`<span class=${rough(w.code ?? 0) ? "rough" : ""}><b>${w.s.city}${w.s.final ? "" : " · layover"}</b>${w.temp ?? w.hi}° ${wmoWord(w.code ?? 0).toLowerCase()}</span>`)}</div>` : nothing}
-${wx.length && this.tsize === "L" ? ((fin) => html`<div class="twxl">${wx.map((w) => html`<div class=${"twxs" + (rough(w.code ?? 0) ? " rough" : "")}><span class="eb">${w.s.final ? "Landing in" : "Connecting in"} ${w.s.city}${w.s.at ? " · " + w.s.at : ""}</span>
+${wx.length && this.tsize === "L" ? ((fin) => html`<div class="twxl">${wx.map((w) => html`<div class=${"twxs" + (rough(w.code ?? 0) ? " rough" : "")}><span class="eb">${this.hy ? w.s.city + (w.s.final ? " arrival" : " layover") : html`${w.s.final ? "Landing in" : "Connecting in"} ${w.s.city}${w.s.at ? " · " + w.s.at : ""}`}</span>
 <div class="twxt">${w.temp ?? w.hi}°<small>${wmoWord(w.code ?? 0)}</small></div><div class="twxhl">High ${w.hi}° · low ${w.lo}°${(w.rain ?? 0) >= 30 ? " · " + w.rain + "% rain/snow" : ""}</div></div>`)}
 ${((pn) => (pn.length ? html`<div class="tpack"><b>Pik's packing note</b>${pn.join(" ")}</div>` : nothing))(this.packNotes(t))}
 ${fin ? html`<span class="eb twxdl">${wx[wx.length - 1].s.city}, the next five days</span><div class="twxd">${fin.days.filter((d) => d.date >= wx[0].date).slice(0, 5).map((d) => html`<span><i>${new Date(d.date + "T12:00:00").toLocaleDateString([], { weekday: "short" })}</i><b>${d.hi}°</b><small>${d.lo}°</small></span>`)}</div>` : nothing}</div>`)(destWx(wx[wx.length - 1].s.code)) : nothing}

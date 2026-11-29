@@ -2712,7 +2712,7 @@ ${e(i)}<div class="tl"><b>${i.rang?"Done":this.left(i)}</b><span>${i.label}</spa
 ${r}
 ${t.change?c`<div class="tchg">${t.change.title}</div>`:f}
 ${s.length&&this.tsize!=="L"?c`<div class="twx">${s.map(l=>c`<span class=${ge(l.code??0)?"rough":""}><b>${l.s.city}${l.s.final?"":" \xB7 layover"}</b>${l.temp??l.hi}° ${vt(l.code??0).toLowerCase()}</span>`)}</div>`:f}
-${s.length&&this.tsize==="L"?(l=>c`<div class="twxl">${s.map(u=>c`<div class=${"twxs"+(ge(u.code??0)?" rough":"")}><span class="eb">${u.s.final?"Landing in":"Connecting in"} ${u.s.city}${u.s.at?" \xB7 "+u.s.at:""}</span>
+${s.length&&this.tsize==="L"?(l=>c`<div class="twxl">${s.map(u=>c`<div class=${"twxs"+(ge(u.code??0)?" rough":"")}><span class="eb">${this.hy?u.s.city+(u.s.final?" arrival":" layover"):c`${u.s.final?"Landing in":"Connecting in"} ${u.s.city}${u.s.at?" \xB7 "+u.s.at:""}`}</span>
 <div class="twxt">${u.temp??u.hi}°<small>${vt(u.code??0)}</small></div><div class="twxhl">High ${u.hi}° · low ${u.lo}°${(u.rain??0)>=30?" \xB7 "+u.rain+"% rain/snow":""}</div></div>`)}
 ${(u=>u.length?c`<div class="tpack"><b>Pik's packing note</b>${u.join(" ")}</div>`:f)(this.packNotes(t))}
 ${l?c`<span class="eb twxdl">${s[s.length-1].s.city}, the next five days</span><div class="twxd">${l.days.filter(u=>u.date>=s[0].date).slice(0,5).map(u=>c`<span><i>${new Date(u.date+"T12:00:00").toLocaleDateString([],{weekday:"short"})}</i><b>${u.hi}°</b><small>${u.lo}°</small></span>`)}</div>`:f}</div>`)(Ut(s[s.length-1].s.code)):f}
