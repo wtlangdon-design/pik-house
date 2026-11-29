@@ -220,7 +220,17 @@ export class PikHomeCard extends LitElement {
   }
   /** The trail maps draw to the size their box actually is, measured after each render. */
   private _mapBox: Record<string, [number, number]> = {};
+  /** How many Now rows fit in the panel (measured), so nothing is silently cut off below the fold. */
+  private _nowFit = 6;
   protected updated(): void {
+    if (!this.narrow) {
+      const box = this.shadowRoot?.querySelector(".now .rows") as HTMLElement | null;
+      const row = box?.querySelector(".nrow") as HTMLElement | null;
+      if (box && row && row.offsetHeight > 0) {
+        const fit = Math.max(2, Math.floor((box.clientHeight - 2) / (row.offsetHeight + 1)));
+        if (fit !== this._nowFit) { this._nowFit = fit; this.requestUpdate(); }
+      }
+    }
     const root = this.shadowRoot;
     if (!root) return;
     let changed = false;
@@ -1973,19 +1983,25 @@ ${talking ? this.stage(pikCls, side) : nothing}
       return true;
     });
   }
+  /** Calendar rows to show: what fits after the feed cards, leaving a line for "+N more" when some won't fit. */
+  private nowCap(n: number, feed: number): number {
+    if (this.narrow) return n > 6 ? 5 : 6;
+    const room = Math.max(1, this._nowFit - feed);
+    return n > room ? Math.max(1, room - 1) : room;
+  }
   private nowPanel(today: TodayRow[], allFeed: FeedRow[], shown: string[]): TemplateResult {
     const people = this.C.people || [];
     const feed = this.nowFeed(allFeed, shown);
     return html`<div class="panel now">
 <div class="phead"><span class="eb">Now</span><span class="legend">${people.map((p) => html`<i style=${"background: " + p.color}></i>${p.name}`)}<i style="background: #5E8A5A"></i>Both</span></div>
-<div class="rows">${repeat(today.map((r, i) => ({ r, i, done: !!r.ck && this.isChecked(r.ck) })).sort((a, b) => (a.done === b.done ? a.i - b.i : a.done ? 1 : -1)).slice(0, today.length > 6 ? 5 : 6), (x) => x.r.key, ({ r, done }) => html`<div class=${"nrow" + (r.past ? " past" : "") + (done ? " ticked" : "")}><button type="button" class="nmain" @click=${() => r.tap && r.tap()}>
+<div class="rows">${repeat(today.map((r, i) => ({ r, i, done: !!r.ck && this.isChecked(r.ck) })).sort((a, b) => (a.done === b.done ? a.i - b.i : a.done ? 1 : -1)).slice(0, this.nowCap(today.length, feed.length)), (x) => x.r.key, ({ r, done }) => html`<div class=${"nrow" + (r.past ? " past" : "") + (done ? " ticked" : "")}><button type="button" class="nmain" @click=${() => r.tap && r.tap()}>
 <span class="t">${r.t}${r.tsub ? html`<small>${r.tsub}</small>` : nothing}</span><span class="c" style=${"background: " + r.color}></span><span class="w"><b>${r.what}</b>${r.note ? html`<small>${r.note}</small>` : nothing}</span></button>${r.ck ? html`<button type="button" class=${"nck" + (done ? " on" : "")} aria-label=${done ? "Mark not done" : "Mark done"} @click=${() => this.toggleCheck(r.ck!)}></button>` : nothing}</div>`)}${repeat(feed, (f) => f.uid, (f) => {
       const p = this.person(f.who);
       return html`<div class=${"nrow f" + (f.urgent ? " urgent" : "")}>
 <span class="t">${p ? p.name : "House"}</span>${p ? html`<span class="av xs" style=${"background: " + p.color}>${p.name[0]}</span>` : html`<span class="av xs house" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M3 11 12 4l9 7v9H3z"></path></svg></span>`}
 <button type="button" class="w fb" @click=${f.primary}><b>${f.title}</b><small>${[p ? p.name + "'s Pik" : f.label, !p && f.detail ? f.detail : ""].filter(Boolean).join(" · ")}</small></button>
 <button type="button" class="fx" aria-label=${f.secLabel} @click=${f.secondary}>×</button></div>`;
-    })}${today.length > 6 ? html`<button type="button" class="nmore" @click=${() => this.openStory("day")}>+${today.length - 5} more today · see the whole day</button>` : nothing}
+    })}${today.length > this.nowCap(today.length, feed.length) ? html`<button type="button" class="nmore" @click=${() => this.openStory("day")}>+${today.length - this.nowCap(today.length, feed.length)} more today · see the whole day</button>` : nothing}
 ${!today.length && !feed.length ? (this.calFailed && !this.calOkAt ? html`<div class="empty">Couldn't reach the calendar. Trying again in a few minutes.</div>` : html`<div class="empty">You're all caught up.<small>Send Pik a plan and it shows up here.</small></div>`) : nothing}
 ${this.calFailed && this.calOkAt ? html`<div class="calstale">Calendar as of ${hmA(new Date(this.calOkAt))} · couldn't refresh</div>` : nothing}</div>
 </div>`;

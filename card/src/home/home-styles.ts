@@ -16,7 +16,7 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 .av.xs{width:26px;height:26px;font-size:12px}.av.xs .dot{width:10px;height:10px;right:-2px;bottom:-2px}
 .halo{align-self:center;width:172px;height:172px;border-radius:50%;background:#F7EEDF;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;flex:none;margin:2px 0}
 .halo .pikbtn{margin:0}.halo .pikbtn svg{width:152px;height:152px}
-.panel.now{flex:1;min-height:0;padding:14px 16px}
+.panel.now{flex:1;min-height:0;padding:14px 16px}.panel.now .rows{flex:1}
 .phonewrap .panel.now{flex:none}
 .ph-halo{width:88px;height:88px;margin:0}.ph-halo .pikbtn svg{width:76px;height:76px}
 .ph-card .tile.itile.compact{height:100%}
