@@ -2249,7 +2249,7 @@ ${dimmable(e) && isOn ? html`<input class="ldim" type="range" min="1" max="100" 
       return card("pc-pl" + (dry ? " warn" : ""), "plants", "Plants", dry ? dry + " dry" : off === g.length ? "Offline" : "All good", pl.text.replace(/^Plants · /, "").replace(/^./, (c) => c.toUpperCase()), () => this.openStory("plants"));
     }
     if (id === "energy" && e) {
-      return card("pc-en", "solar", "Energy", html`${e.house.toFixed(1)}<small> kW</small>`, e.main.replace(/\.$/, ""), () => { this.log("energy", "open"); this.sheet = "energy"; this.requestUpdate(); }, html`<i class="pcbat" style=${"--p:" + Math.round(e.pct) + "%"}><span>${Math.round(e.pct)}%</span></i>`);
+      return card("pc-en", "solar", "Energy", html`${e.house.toFixed(1)}<small> kW in use</small>`, e.main.replace(/\.$/, ""), () => { this.log("energy", "open"); this.sheet = "energy"; this.requestUpdate(); }, html`<span class="pcbat"><i style=${"--p:" + Math.round(e.pct) + "%"}></i>${Math.round(e.pct)}%</span>`);
     }
     return html`<div class="pc pc-wide">${this.houseTile(id, e, timers)}</div>`;
   }
