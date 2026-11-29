@@ -2468,13 +2468,16 @@ ${this.cmdNote("light:" + id, "sheet")}
   }
   /** The layout doesn't reshuffle on small changes: a new plan has to hold for 90 seconds before it's used, unless
    *  something that needs action arrived or cleared (a trip, the smoker, a delivery), which applies at once. */
+  private _born = Date.now();
   private _plan: { sig: string; p: ReturnType<PikHomeCard["hyPlan"]>; cand?: string; candAt?: number } | null = null;
   private hyPlanStable(busyCal: boolean): ReturnType<PikHomeCard["hyPlan"]> {
     const p = this.hyPlan(busyCal);
     const sig = JSON.stringify(p);
     const cur = this._plan;
     const urgent = (x: ReturnType<PikHomeCard["hyPlan"]>) => x.feat.concat(x.mid, x.strips).filter((a) => ["smoker", "trip", "deliveries", "plants"].includes(a) && x.feat.includes(a)).sort().join() + "|" + x.mode;
-    if (!cur || cur.sig === sig || urgent(p) !== urgent(cur.p)) { this._plan = { sig, p }; return p; }
+    // while data is still arriving (the first minute, or nothing to feature yet) the newest plan always wins
+    const settling = Date.now() - this._born < 60e3 || !cur || !cur.p.feat.length;
+    if (settling || cur.sig === sig || urgent(p) !== urgent(cur.p)) { this._plan = { sig, p }; return p; }
     if (cur.cand !== sig) { cur.cand = sig; cur.candAt = this.now; return cur.p; }
     if (this.now - (cur.candAt || 0) >= 90e3) { this._plan = { sig, p }; return p; }
     return cur.p;
