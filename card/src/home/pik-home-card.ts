@@ -2068,7 +2068,7 @@ ${first ? html`<div style="color: #F0B25E">• Tomorrow ${/T/.test(first.start) 
 <div class="left">
 ${busy ? html`<div class="lhead">${halo}<div class="lhtx">${top}</div></div>${chips}` : html`${top}${chips}${halo}`}
 <div class="bubble" aria-live=${talking ? "off" : "polite"}>
-<div class="who"><span>Pik</span></div>
+<div class="who"><span>${this.hy ? "A word from Pik" : "Pik"}</span></div>
 <div class=${"line" + (this.headline().length > 110 ? " s3" : this.headline().length > 70 ? " s2" : "")}>${this.headline()}</div>
 ${this.weekNote()}
 </div>
@@ -2116,7 +2116,7 @@ ${talking ? this.stage(pikCls, side) : nothing}
     const feed = this.nowFeed(allFeed, shown);
     return html`<div class="panel now">
 <div class="phead"><span class="eb">${ico("plans")}Up next</span><span class="legend">${people.map((p) => html`<i style=${"background: " + p.color}></i>${p.name}`)}<i style="background: #5E8A5A"></i>Both</span></div>
-<div class="rows">${repeat(today.map((r, i) => ({ r, i, done: !!r.ck && this.isChecked(r.ck) })).sort((a, b) => (a.done === b.done ? a.i - b.i : a.done ? 1 : -1)).slice(0, this.nowCap(today.length, feed.length)), (x) => x.r.key, ({ r, done }) => html`<div class=${"nrow" + (r.past ? " past" : "") + (done ? " ticked" : "")}><button type="button" class="nmain" @click=${() => r.tap && r.tap()}>
+<div class="rows">${repeat(today.map((r, i) => ({ r, i, done: !!r.ck && this.isChecked(r.ck) })).sort((a, b) => (a.done === b.done ? a.i - b.i : a.done ? 1 : -1)).slice(0, this.nowCap(today.length, feed.length)), (x) => x.r.key, ({ r, done }) => html`<div class=${"nrow" + (r.past ? " past" : "") + (done ? " ticked" : "") + (this.hy && !r.past && !done && r === today.find((q) => !q.past) ? " next" : "")}><button type="button" class="nmain" @click=${() => r.tap && r.tap()}>
 <span class="t">${r.t}${r.tsub ? html`<small>${r.tsub}</small>` : nothing}</span><span class="c" style=${"background: " + r.color}></span><span class="w"><b>${r.what}</b>${r.note ? html`<small>${r.note}</small>` : nothing}</span></button>${r.ck ? html`<button type="button" class=${"nck" + (done ? " on" : "")} aria-label=${done ? "Mark not done" : "Mark done"} @click=${() => this.toggleCheck(r.ck!)}></button>` : nothing}</div>`)}${repeat(feed, (f) => f.uid, (f) => {
       const p = this.person(f.who);
       return html`<div class=${"nrow f" + (f.urgent ? " urgent" : "")}>
@@ -2355,39 +2355,39 @@ ${dimmable(e) && isOn ? html`<input class="ldim" type="range" min="1" max="100" 
     return { mode, feat, mid, strips, under };
   }
   private hybridGrid(lift: string, busyCal: boolean): TemplateResult {
-    const timers = poolTimers(this.H, this.C.timers || 12);
     const e = this.energy();
     const pl = this.hyPlan(busyCal);
-    const { stack } = this.tiles();
-    const body = (id: string): (() => TemplateResult) => {
-      if (id === "trip") return () => this.tripTile();
-      if (id === "smoker") return () => this.smokeTile();
-      if (id === "deliveries") return () => this.deliveriesTile();
-      if (id === "plants") return () => this.plantsTile();
-      if (id === "dinners") return () => this.dinnersTile();
-      if (id === "hikes") return () => this.hikesTile();
-      if (id === "cellar") return () => this.cellarTile();
-      if (id === "energy" && e) return () => this.energyTile(e);
-      if (id === "week") return () => this.weekMini();
-      return () => html``;
+    const mp = this.C.echo && this.S(this.C.echo.media_player);
+    const playing = !!mp && mp.state === "playing";
+    const feat = (id: string): TemplateResult => {
+      const hero = pl.mode === "priority";
+      if (id === "trip") return this.edWrap(id, lift, this.edTrip(hero), "f-trip" + (hero ? " hero" : ""));
+      if (id === "plants") return this.edWrap(id, lift, this.edPlants(true), "f-plants");
+      if (id === "hikes") return this.edWrap(id, lift, this.edHikes(), "f-hikes");
+      if (id === "cellar") return this.edWrap(id, lift, this.edCellar(), "f-cellar");
+      if (id === "smoker") return this.edWrap(id, lift, this.smokeTile(), "f-smoker");
+      if (id === "deliveries") return this.edWrap(id, lift, this.deliveriesTile(), "f-del");
+      if (id === "dinners") return this.edWrap(id, lift, this.dinnersTile(), "f-din");
+      return html``;
     };
-    const TOPIC: Record<string, Topic> = { week: "week", trip: "trip", smoker: "smoker", deliveries: "deliveries", plants: "plants", dinners: "dinners", hikes: "hikes", cellar: "cellar", energy: "energy" };
-    // feature sizes: a hero takes everything; two shared cards split by weight (a map or a hero-ish trip gets more)
-    const W: Record<string, number> = { hikes: 2, trip: 1.1, smoker: 1.2, plants: 1, cellar: 0.8, dinners: 0.8, deliveries: 0.8 };
-    const fslot = (id: string) => {
-      const big = pl.mode === "priority" || (id === "hikes" && pl.feat.length === 1);
-      const s: Slot = { id, topic: TOPIC[id] || "calendar", area: "", size: id === "hikes" || big ? "L" : "W", cols: [1, 3], body: body(id) };
-      return html`<div class=${"hyw f-" + id + (big ? " hero" : "")} style=${"flex: " + (pl.feat.length > 1 ? W[id] || 1 : 1) + " 1 0"}>${this.tslot(s, lift)}</div>`;
+    // the middle column: plants and energy at steady sizes, then the week (busy or travelling) or the next trip ahead
+    const third = pl.mode === "quiet" ? (this.tripAhead() ? "ahead" : this.week() ? "week" : "") : this.week() || this.calEvents.length ? "week" : "";
+    const mids = pl.mid.concat(third ? [third] : []);
+    const mid = (id: string): TemplateResult => {
+      if (id === "plants") return this.edWrap(id, lift, this.edPlants(), "m-plants");
+      if (id === "energy" && e) return this.edWrap(id, lift, this.edEnergy(e), "m-energy");
+      if (id === "week") return this.edWrap(id, lift, this.edWeek(), "m-week");
+      if (id === "ahead") return this.edWrap(id, lift, this.edAhead(), "m-ahead");
+      return html``;
     };
-    const mslot = (id: string) => {
-      const s: Slot = { id, topic: TOPIC[id], area: "", size: "W", cols: [3, 4], body: body(id) };
-      return html`<div class=${"hyw m-" + id} style=${"flex: " + (id === "energy" && pl.mid.length === 1 ? 1.6 : id === "week" ? 0.5 : 1) + " 1 0"}>${this.tslot(s, lift)}</div>`;
-    };
-    void timers;
-    return html`<div class=${"hyg mode-" + pl.mode}>
-<div class="hyf">${pl.feat.map(fslot)}${pl.under.length ? html`<div class="hystrips">${pl.under.map((id) => this.hyStrip(id))}</div>` : nothing}</div>
-<div class="hym">${pl.mid.map(mslot)}${pl.strips.length ? html`<div class="hystack">${pl.strips.map((id) => this.hyStrip(id))}</div>` : nothing}</div>
-<div class="tstack">${stack.map((t) => this.tslot(t, lift))}</div>
+    const strips = pl.mode === "busy" ? pl.strips.filter((x) => x !== "ahead").slice(0, 1) : [];
+    return html`<div class=${"hyg ed-on mode-" + pl.mode + (playing ? " playing" : "")}>
+<div class="hyf">${pl.feat.map(feat)}${pl.under.length ? html`<div class="hystrips">${pl.under.map((id) => this.edStrip(id))}</div>` : nothing}</div>
+<div class="hym">${mids.map(mid)}${strips.map((id) => this.edStrip(id))}</div>
+<div class="hyr">${this.S(this.C.thermostat) ? this.edWrap("inside", lift, this.edInside(), "r-inside") : nothing}
+${this.S(this.C.weather) ? this.edWrap("weather", lift, this.edOutside(), "r-out") : nothing}
+${(this.C.lights || []).length ? this.edWrap("lights", lift, this.edLights(), "r-lights") : nothing}
+${mp ? this.edWrap("music", lift, this.edMusic(), "r-music") : nothing}</div>
 </div>`;
   }
   /** The week at a glance: seven days, the flight and plans marked, Pik's week headline. Tap for the full week. */
@@ -2400,6 +2400,272 @@ ${dimmable(e) && isOn ? html`<input class="ldim" type="range" min="1" max="100" 
     return html`<button type="button" class="tile wkmini" @click=${() => this.openWeekStory()}>
 <span class="eb">${ico("plans")}This week</span>${w ? html`<b class="wkmh">${w.head}</b>` : nothing}
 <div class="wkms">${days.map((d, i) => { const ev = on(d), fl = ev.some((e) => /\bflight\b/i.test(e.summary)); return html`<span class=${"wkmd" + (i === 0 ? " today" : "") + (fl ? " fl" : ev.length ? " on" : "")}><i>${d.toLocaleDateString([], { weekday: "narrow" })}</i><b>${d.getDate()}</b><em>${fl ? ico("trip", 12) : ev.length ? html`${[...Array(Math.min(3, ev.length))].map(() => html`<u></u>`)}` : nothing}</em></span>`; })}</div></button>`;
+  }
+  // ------------------------------------------------------------------ editorial tiles (hybrid home, art direction 03)
+  /** An editorial headline: a roman line and, where it earns it, an italic second line. */
+  private edH(a: string, b = "", cls = "edh"): TemplateResult {
+    return html`<h2 class=${cls}>${a}${b ? html`<br><em>${b}</em>` : nothing}</h2>`;
+  }
+  private edWrap(id: string, lift: string, body: TemplateResult, cls = ""): TemplateResult {
+    return html`<div class=${"slot hyed " + cls + (lift === id ? " lift" : "")}>${body}${lift === id ? html`<span class="liftbadge">Pik is talking about this</span>` : nothing}</div>`;
+  }
+  private edLeaf(): TemplateResult {
+    return html`<svg class="edleaf" viewBox="0 0 160 210" aria-hidden="true">${svg`<g fill="#e0e6b9"><path d="M74 205Q20 40 148 0Q175 138 74 205Z"></path><path d="M74 205Q-10 169 5 68Q91 91 74 205Z"></path></g><path d="M74 205Q102 78 144 12M74 205Q40 118 12 82" stroke="#eef0d4" stroke-width="1.5" fill="none"></path>`}</svg>`;
+  }
+  /** Plants: seven botanical markers and one plain sentence when all is well; real bars and lines when a group needs a look. */
+  private edPlants(feature = false): TemplateResult {
+    const gs = this.groups(), dry = gs.filter((g) => g.dry), off = gs.filter((g) => g.state === "offline");
+    const live = gs.filter((g) => g.live && !g.dry).sort((x, y) => (x.m - x.thr) - (y.m - y.thr));
+    const next = live[0];
+    const go = () => this.open("plants", () => this.C.plants_path && this.navigate(this.C.plants_path));
+    const watered = (ev: Event, which: typeof gs) => {
+      ev.stopPropagation();
+      if (!this.C.plants_quiet) return;
+      const q = parseQuiet(this.S(this.C.plants_quiet)?.state), until = Date.now() + 12 * 3600e3;
+      which.forEach((g) => { q[g.id] = until; });
+      this.log("plants", "tap");
+      this.svc("input_text", "set_value", { value: writeQuiet(q) }, { entity_id: this.C.plants_quiet });
+      this.flash("Nice. " + which.map((g) => g.room).join(" and ") + (which.length > 1 ? " are" : " is") + " off the list for today.");
+    };
+    if (dry.length || feature) {
+      const names = dry.map((g) => g.room.toLowerCase());
+      return html`<div class="ed edplant act" role="button" tabindex="0" @click=${go}>${this.edLeaf()}
+<span class="edeb">The indoor garden</span>
+${dry.length ? this.edH("Check the", (names.length > 2 ? names.slice(0, -1).join(", ") + " and " + names.slice(-1) : names.join(" and ")) + ".") : this.edH("All is", "growing well.")}
+<p class="eds">${dry.length ? (dry.length > 1 ? "Their indicator sensors are" : "Its indicator sensor is") + " below the watering line. Check the soil; water if it's dry." : "No watering due today."}</p>
+<div class="edrule"></div>
+<div class="edbars">${gs.map((g) => html`<div class=${"edbar" + (g.dry ? " dry" : "") + (g.state === "offline" ? " off" : "")}><span>${g.room}</span><span class="edtrack"><i style=${"width: " + (g.live ? Math.min(100, (g.m / 60) * 100) : 0) + "%"}></i><b style=${"left: " + Math.min(100, (g.thr / 60) * 100) + "%"}></b></span><span class="num">${g.live ? g.m + "%" : "—"}</span>${g.dry && dry.length > 1 && this.C.plants_quiet ? html`<button type="button" class="edmini" @click=${(ev: Event) => watered(ev, [g])}>Watered</button>` : nothing}</div>`)}</div>
+<div class="edfoot"><span>${dry.length ? (dry.length > 1 ? dry.length + " groups" : "1 group") + " below its line" : gs.length + " groups"}${off.length ? " · " + off.length + " offline" : ""}</span>${dry.length === 1 && this.C.plants_quiet ? html`<button type="button" class="edpill" @click=${(ev: Event) => watered(ev, dry)}>Mark watered</button>` : nothing}</div></div>`;
+    }
+    const allOff = gs.length > 0 && off.length === gs.length;
+    const sprig = (c: string) => svg`<g fill=${c}><path d="M14 32Q-4 18 5 7Q19 13 14 32M14 32Q32 12 23 3Q10 10 14 32"></path><circle cx="14" cy="38" r="2.5"></circle></g><path d="M14 19V34" stroke="#e2e7c8" fill="none"></path>`;
+    return html`<div class="ed edplant" role="button" tabindex="0" @click=${go}>${this.edLeaf()}
+<span class="edeb">The indoor garden</span>
+${allOff ? this.edH("The sensors", "are quiet.") : this.edH("All is", "growing well.")}
+<p class="eds">${allOff ? "No plant readings right now." : html`No watering due today.${next ? html`<br>Check the ${next.room.toLowerCase()} next.` : nothing}`}</p>
+<div class="edsprigs">${gs.map((g) => { const st = g.state === "offline" ? "offline" : g === next ? "next to check" : "fine"; return html`<svg class="edsprig" viewBox="0 0 28 42" role="img" aria-label=${g.room + ": " + st}><title>${g.room}</title>${sprig(g.state === "offline" ? "#9DA596" : g === next ? "#EFC68C" : "#B9D0A4")}</svg>`; })}</div>
+<div class="edrule"></div>
+<div class="edfoot"><span>${gs.length} groups · ${off.length ? (allOff ? "sensors offline" : off.length + " offline") : "All reporting"}</span></div></div>`;
+  }
+  private edSrc(e: Energy): string {
+    const buying = e.grid !== null && e.grid < -0.05, sunny = e.solar > 0.1, draining = e.bat < -0.05;
+    if (e.out) return "grid down · on the Powerwall";
+    if (sunny && buying) return "solar and grid";
+    if (sunny && draining) return "solar and Powerwall";
+    if (sunny) return "on solar";
+    if (draining && buying) return "Powerwall and grid";
+    if (draining) return "on the Powerwall";
+    if (buying) return "on grid power";
+    return e.grid === null ? "grid reading unavailable" : "on balance";
+  }
+  /** A restrained solar line for today, 6 AM to 6 PM: gaps stay gaps, the future stays empty. */
+  private edSpark(): TemplateResult {
+    const d0 = new Date(this.now); d0.setHours(6, 0, 0, 0);
+    const a = d0.getTime(), b = a + 12 * 3600e3, W = 320, H = 64;
+    const pts = ((this.hist && this.hist.solar) || []).filter((p) => p[0] >= a && p[0] <= Math.min(b, this.now));
+    const mx = Math.max(1, ...pts.map((p) => p[1]));
+    const X = (t: number) => ((t - a) / (b - a)) * W, Y = (v: number) => H - 10 - (Math.max(0, v) / mx) * (H - 18);
+    let d = "", prev = 0;
+    pts.forEach((p) => { d += (!d || p[0] - prev > 30 * 60e3 ? "M" : "L") + X(p[0]).toFixed(1) + " " + Y(p[1]).toFixed(1); prev = p[0]; });
+    const nx = X(Math.min(b, Math.max(a, this.now)));
+    return html`<svg class="edspark" viewBox="0 0 ${W} ${H + 14}" preserveAspectRatio="none" aria-hidden="true">${svg`
+<defs><linearGradient id="edsun" x2="0" y2="1"><stop stop-color="#f3ce9a" stop-opacity=".26"></stop><stop offset="1" stop-color="#f3ce9a" stop-opacity="0"></stop></linearGradient></defs>
+${d ? svg`<path d=${d + "L" + nx.toFixed(1) + " " + (H - 10) + "L" + X(pts[0][0]).toFixed(1) + " " + (H - 10) + "Z"} fill="url(#edsun)"></path><path d=${d} stroke="#efd09a" stroke-width="2" fill="none" stroke-linejoin="round" vector-effect="non-scaling-stroke"></path>` : nothing}
+${this.now < b ? svg`<path d=${"M" + nx.toFixed(1) + " " + (H - 10) + "H" + W} stroke="#b1bec8" stroke-dasharray="3 5" opacity=".65" vector-effect="non-scaling-stroke"></path>` : nothing}
+${this.now >= a && this.now <= b ? svg`<circle cx=${nx} cy=${H - 10} r="3.5" fill="#f5d4a4"></circle>` : nothing}`}</svg>
+<div class="edaxis"><span>6 AM</span><span>Noon</span><span>6 PM</span></div>`;
+  }
+  private edEnergy(e: Energy): TemplateResult {
+    const t = this.energyToday();
+    const p = Math.max(0, Math.min(100, e.pct));
+    return html`<button type="button" class="ed edenergy" @click=${() => this.open("energy", () => { this.sheet = "energy"; })}>
+<span class="edeb">The house · Energy</span>
+<div class="edrow"><div style="min-width: 0"><div class="edread num">${e.house.toFixed(1)}<small> kW</small></div><p class="eds">House load · ${this.edSrc(e)}</p></div>
+<div class="edbat"><svg viewBox="0 0 30 58" aria-hidden="true">${svg`<rect x="10" y="1" width="10" height="5" rx="2" fill="#bdc9c8"></rect><rect x="3" y="7" width="24" height="48" rx="6" fill="#344c51" stroke="#9fb9b0"></rect><rect x="7" y=${11 + 40 * (1 - p / 100)} width="16" height=${40 * (p / 100)} rx="4" fill="#b0cfa6"></rect>`}</svg><span class="num">${e.pct}%</span></div></div>
+<div class="edchart">${this.edSpark()}</div>
+${t ? html`<div class="edrule"></div><div class="edstats"><span><b class="num">${t.solar.toFixed(1)} kWh</b>Generated</span><span><b class="num">${t.usage.toFixed(1)} kWh</b>Consumed</span><span><b class="num">${t.self}%</b>Self-powered</span></div>` : nothing}</button>`;
+  }
+  private edCellarPick(): { w: Wine | undefined; dfi: { name: string; by: number; past: boolean } | null; kind: string } {
+    const all = this.wines(); const dfi = this.drinkFirstInfo();
+    const w = (dfi && all.find((x) => x.name === dfi.name)) || all[0];
+    return { w, dfi, kind: !w ? "wine" : w.kind === "rose" ? "rosé" : w.kind };
+  }
+  private edCellar(): TemplateResult {
+    const { w, dfi, kind } = this.edCellarPick();
+    const short = (x: string) => x.replace(/^(19|20)\d\d\s+/, "");
+    const eve = new Date(this.now).getHours() >= 14;
+    return html`<button type="button" class="ed edwine" @click=${() => this.open("cellar", () => this.C.cellar && this.C.cellar.path && this.navigate(this.C.cellar.path))}>
+<span class="edarch">${w && w.image ? html`<img src=${w.image} alt="" referrerpolicy="no-referrer" style=${bottleCrop(w.image)}>` : w ? bottleArt(w, 150) : nothing}</span>
+<div class="edwtx"><span class="edeb">From the cellar${eve ? " · For tonight" : ""}</span>
+${dfi ? this.edH("A " + kind + " worth", "opening.") : this.edH("Something", "worth opening.")}
+<p class="edname">${w ? short(w.name) : ""}</p>
+<p class="edmeta">${[w && w.vintage, dfi ? (dfi.past ? "Past its suggested drinking window" : dfi.by ? "Best by " + dfi.by : "") : ""].filter(Boolean).join(" · ")}</p></div></button>`;
+  }
+  /** Hikes: the trail that still works today comes first, with real map, attribution and daylight. */
+  private edHikes(): TemplateResult {
+    const hs = this.hikes();
+    const hours = (h: Hike) => (h.miles ? h.miles / 2.5 : 0) + (h.gain ? (h.gain / 1000) * 0.5 : 0);
+    const dur = (x: number) => { const m = Math.round((x * 60) / 15) * 15; return m < 60 ? m + " min" : Math.floor(m / 60) + "h" + (m % 60 ? " " + (m % 60) + "m" : ""); };
+    const set = Date.parse(String(this.S(this.C.sun)?.attributes.next_setting || ""));
+    const wd = new Date(this.now).getDay();
+    const weekend = wd === 6 || wd === 0;
+    const leaveBy = (h: Hike) => set - hours(h) * 3600e3 - 15 * 60e3 - (h.drive || 0) * 60e3;
+    const ok = (h: Hike) => weekend && isFinite(set) && set - this.now < 14 * 3600e3 && !h.done && hours(h) > 0 && leaveBy(h) > this.now;
+    const open = hs.filter((h) => !h.done);
+    const can = open.filter(ok);
+    const ord = can.concat(hs.filter((h) => !can.includes(h)));
+    const [a, b] = !weekend ? ["This weekend,", "get outside."] : can.length && can.length === open.length && open.length > 1 ? ["Two ways", "to get outside."] : can.length ? ["One more chance", "to get outside."] : ["Save the trails", "for another day."];
+    const hr = new Date(this.now).getHours();
+    const part = hr >= 17 ? "evening" : hr >= 12 ? "afternoon" : "morning";
+    const day = new Date(this.now).toLocaleDateString([], { weekday: "long" });
+    const sunset = isFinite(set) && set - this.now < 20 * 3600e3 ? "Sunset " + hmA(new Date(set)) : "";
+    const mt = this.mapTrails(hs), bx = this._mapBox.tile;
+    return html`<div class="ed edhike">
+<span class="edeb">The outdoors · ${weekend ? day + " " + part : "This weekend"}</span>
+${this.edH(a, b, "edh big")}
+<p class="eds">${[this.outTemp() + " and " + this.wxWord().toLowerCase(), sunset].filter(Boolean).join(" · ")}</p>
+${mt.length ? html`<div class="hmapw edmap" data-mapbox="tile">${bx ? trailMap(mt, bx[0], bx[1], { pad: 30, bleed: 0, homeEdge: this.homeEdge(hs), flat: true }) : nothing}</div>` : nothing}
+<div class="edtrails">${ord.map((h, i) => { const fine = ok(h); return html`<div class=${"edtrail" + (i === 0 && fine ? " p" : "") + (h.done ? " done" : "")}>
+<button type="button" class="edto" @click=${() => this.openHike(h)} aria-label=${h.name + ", open in AllTrails"}><b>${h.name.replace(/\s+Trail$/i, "").replace(/\s+and\s+/g, " & ").replace(/\s+Loop$/i, "")}</b>
+<span>${[h.miles ? h.miles + " mi" : "", hours(h) ? dur(hours(h)) : "", h.done ? "Hiked" + (h.stars ? " · " + "★".repeat(h.stars) : "") : h.kind === "moderate" ? "Moderate" : "Gentle", fine && h.drive ? h.drive + " min drive" : !h.done && weekend ? "Save for another day" : h.drive ? h.drive + " min drive" : ""].filter(Boolean).join(" · ")}</span></button>
+${fine ? html`<span class="edtag">Leave by ${hmA(new Date(leaveBy(h))).replace(/\s?(AM|PM)$/, "")}</span>` : nothing}
+<button type="button" class="eddid" aria-label=${h.done ? "Change stars for " + h.name : "We did " + h.name} @click=${() => { this.rateHike = h.uid; this.requestUpdate(); }}>${h.done ? "★" : "✓"}</button></div>`; })}</div>${this.hikeRater(hs)}</div>`;
+  }
+  /** The itinerary as artwork: a dashed arc over the ridgeline, each stop in its own local time, layovers spelled out. */
+  private edRoute(t: { e: CalEvent; dep: number }, big: boolean): TemplateResult {
+    const ls = legs(t.e.summary + "\n" + (t.e.description || ""));
+    const mins = (s: string) => { const m = /(\d{1,2}):(\d{2})\s*([AP]M)/i.exec(s); return m ? ((+m[1] % 12) + (/p/i.test(m[3]) ? 12 : 0)) * 60 + +m[2] : NaN; };
+    const pts: Array<{ code: string; time: string; what: string }> = [];
+    if (ls.length) {
+      pts.push({ code: ls[0].from, time: ls[0].dep, what: "Depart" });
+      ls.forEach((l, i) => {
+        const nx = ls[i + 1];
+        let what = "Arrive";
+        if (nx) { const d = mins(nx.dep) - mins(l.arr); what = isFinite(d) && d > 0 ? Math.floor(d / 60) + "h " + (d % 60) + "m layover" : "Connect"; }
+        pts.push({ code: l.to, time: l.arr, what });
+      });
+    } else {
+      pts.push({ code: (this.C.airport && this.C.airport.name) || "RNO", time: hmA(new Date(t.dep)), what: "Depart" });
+      stops(t.e.summary + "\n" + (t.e.description || "")).forEach((st) => pts.push({ code: st.code, time: st.at || "", what: st.final ? "Arrive" : "Connect" }));
+    }
+    const n = pts.length, W = 470, H = big ? 165 : 150;
+    const X = (i: number) => (n < 2 ? W / 2 : 40 + (390 * i) / (n - 1)), Y = (i: number) => [53, 65, 47, 60][i % 4];
+    const d = pts.map((_, i) => (i ? `Q ${(X(i - 1) + X(i)) / 2} ${i % 2 ? -5 : 92} ${X(i)} ${Y(i)}` : `M ${X(0)} ${Y(0)}`)).join(" ");
+    const anchor = (i: number) => (i === 0 ? "start" : i === n - 1 ? "end" : "middle");
+    const tx = (i: number) => (i === 0 ? 12 : i === n - 1 ? W - 12 : X(i));
+    return html`<svg class="edroute" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label=${pts.map((p) => p.code + " " + p.time).join(", ")}>${svg`
+<g fill="#a9bbcc" opacity=".13"><path d="M0 114L64 74L109 105L159 61L212 104L260 86L321 114L381 73L470 112V${H}H0Z"></path><path d="M0 134L66 110L120 132L188 100L240 130L307 104L375 128L435 100L470 116V${H}H0Z"></path></g>
+<path d=${d} stroke="#f5d0a1" stroke-width="1.8" stroke-dasharray="4 5" fill="none"></path>
+${pts.map((_, i) => svg`<circle cx=${X(i)} cy=${Y(i)} r="5" fill="#f8d4a0"></circle>`)}
+${pts.map((p, i) => svg`<text x=${tx(i)} y=${Y(i) + 37} text-anchor=${anchor(i)} class="edrc">${p.code}</text><text x=${tx(i)} y=${Y(i) + 57} text-anchor=${anchor(i)} class="edrt">${p.time}${((z) => (z ? " " + z : ""))(tzAbbr(p.code, t.dep))}</text><text x=${tx(i)} y=${Y(i) + 75} text-anchor=${anchor(i)} class="edrw">${p.what}</text>`)}`}</svg>`;
+  }
+  private edTrip(big: boolean): TemplateResult {
+    const t = this.trip()!;
+    const leave = new Date(t.leave || t.dep - 3600e3);
+    const wx = this.tripWx(t).filter((w) => w.ready);
+    const fin = stops(t.e.summary + "\n" + (t.e.description || "")).slice(-1)[0];
+    const lots = ((this.C.airport && this.C.airport.lots) || []).map((l) => ({ n: l.short || l.name, v: num(this.S(l.entity)) })).filter((x) => x.v !== null && (x.v as number) > 0).slice(0, 2) as Array<{ n: string; v: number }>;
+    const ls = legs(t.e.summary + "\n" + (t.e.description || ""));
+    const pn = this.packNotes(t);
+    const when = whenWord(t.e.start, this.now).replace(/\s+\d.*$/, "");
+    const lt = hmA(leave);
+    return html`<button type="button" class=${"ed edtrip" + (big ? " big" : "")} @click=${() => this.openStory("trip")}>
+<span class="edeb">${when}${fin ? " · " + fin.city : ""}</span>
+<h2 class="edh edleave">Leave at <em>${lt}.</em></h2>
+<p class="eds">${new Date(t.dep).toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })} · One hour before takeoff${t.drive ? " · " + t.drive + " drive now" : ""}</p>
+${t.change ? html`<p class="edalert">${t.change.title}</p>` : nothing}
+${t.delays.length ? html`<p class="edalert">${(this.C.airport && this.C.airport.name) || "Airport"}: ${t.delays[0].toLowerCase()}</p>` : nothing}
+<div class="edroutew">${this.edRoute(t, big)}</div>
+${big && wx.length ? html`<div class="edrule"></div><div class="eddests">${wx.map((w) => html`<div class=${"eddest" + (rough(w.code ?? 0) ? " rough" : "")}><span class="edeb">${w.s.city} ${w.s.final ? "arrival" : "layover"}</span><b class="num">${w.temp ?? w.hi}°</b><span>${wmoWord(w.code ?? 0)}</span></div>`)}</div><div class="edrule"></div>` : nothing}
+${pn.length ? html`<div class="edpack"><span>Pik's packing note</span>${pn.join(" ")}</div>` : nothing}
+<p class="edtfoot">${[ls.map((l) => l.flight).join(" · "), lots.length ? "Open spaces: " + lots.map((l) => l.n + " " + l.v).join(" · ") : ""].filter(Boolean).join(" · ")}</p></button>`;
+  }
+  /** Looking ahead: the next flight this week, as a quiet travel card. */
+  private edAhead(): TemplateResult {
+    const t = this.tripAhead()!;
+    const st = stops(t.e.summary + "\n" + (t.e.description || "")).slice(-1)[0];
+    return html`<button type="button" class="ed edahead" @click=${() => this.flash((st ? st.city + " · " : "") + hmA(new Date(t.dep)) + " departure")}>
+<span class="edeb">Looking ahead · ${this.tripAheadWord()}</span>
+<b class="edserif">${st ? st.city + " · " : ""}${hmA(new Date(t.dep - 3600e3))}</b>
+<p class="eds">Leave home · ${hmA(new Date(t.dep))} flight</p><i class="edchev" aria-hidden="true">›</i></button>`;
+  }
+  /** The week ahead, in the cream of the left column: Pik's week headline and seven days. */
+  private edWeek(): TemplateResult {
+    const d0 = new Date(this.now); d0.setHours(0, 0, 0, 0);
+    const ymd = (d: Date) => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
+    const days = [...Array(7)].map((_, i) => { const d = new Date(d0); d.setDate(d0.getDate() + i); return d; });
+    const on = (d: Date) => { const k = ymd(d); return this.calEvents.filter((e) => (/T/.test(e.start) ? ymd(new Date(e.start)) === k : e.start <= k && String(e.end || e.start) > k)); };
+    const w = this.week();
+    const head = w ? w.head : "";
+    const cut = head.length <= 64 ? head.lastIndexOf(", ") : -1;
+    return html`<button type="button" class="ed edweek" @click=${() => this.openWeekStory()}>
+<span class="edeb">The week ahead</span>
+${head ? (cut > 0 ? this.edH(head.slice(0, cut + 1), head.slice(cut + 2), "edh mid") : this.edH(head, "", "edh mid")) : nothing}
+<div class="edrule"></div>
+<div class="eddays">${days.map((d) => { const ev = on(d), fl = ev.some((e) => /\bflight\b/i.test(e.summary)); return html`<span class=${"edday" + (fl ? " fl" : "")}><i>${d.toLocaleDateString([], { weekday: "narrow" })}</i><b>${d.getDate()}</b><u>${fl ? "✈" : ev.length ? "•".repeat(Math.min(3, ev.length)) : "·"}</u></span>`; })}</div></button>`;
+  }
+  private edInside(): TemplateResult {
+    const c = this.S(this.C.thermostat)!;
+    const cur = Number(c.attributes.current_temperature), sp = Number(c.attributes.temperature);
+    const act = String(c.attributes.hvac_action || "");
+    const nudge = (d: number) => { if (!isFinite(sp)) return; this.log("inside", "tap"); this.svc("climate", "set_temperature", { temperature: Math.round((sp + d) * 2) / 2 }, { entity_id: this.C.thermostat }); };
+    return html`<div class=${"ed edinside" + (act === "heating" ? " heat" : act === "cooling" ? " cool" : "")}><span class="edlb">Inside${act === "heating" ? " · heating" : act === "cooling" ? " · cooling" : ""}</span>
+<div class="edctl"><button type="button" class="edbtn" aria-label="Cooler" @click=${() => nudge(-0.5)}>−</button><button type="button" class="edread num" @click=${() => this.moreInfo(this.C.thermostat!)}>${isFinite(cur) ? Math.round(cur) + "°" : "—"}</button><button type="button" class="edbtn" aria-label="Warmer" @click=${() => nudge(0.5)}>+</button></div>
+<span class="eds">${isFinite(sp) ? (act === "heating" ? "Heating to " : act === "cooling" ? "Cooling to " : "Set to ") + sp + "°" : ""}</span></div>`;
+  }
+  private edOutside(): TemplateResult {
+    const w = this.S(this.C.weather);
+    const st = w ? w.state : "";
+    const night = this.S("sun.sun")?.state === "below_horizon";
+    const kind = /rain|pour|lightning/.test(st) ? "rain" : /snow|hail/.test(st) ? "snow" : /cloud|fog/.test(st) ? "cloud" : night ? "night" : "sun";
+    const alert = this.outside()[0];
+    const hrs = this.hours(14).filter((x) => x.t > this.now).filter((_, i) => i % 2 === 1).slice(0, 3);
+    return html`<button type="button" class=${"ed edout " + kind + (alert ? " warn" : "")} @click=${() => w && this.moreInfo(this.C.weather!)}><span class="edlb">Outside</span>
+<div class="edrow"><b class="edread num">${this.outTemp()}</b><svg class="edcloud" viewBox="0 0 90 60" aria-hidden="true">${kind === "sun" ? svg`<circle cx="52" cy="28" r="15" fill="#F7D79C"></circle><circle cx="52" cy="28" r="24" fill="#F7D79C" opacity=".25"></circle>` : kind === "night" ? svg`<path d="M58 10 a18 18 0 1 0 12 30 a14 14 0 1 1 -12 -30z" fill="#F3E7C6"></path>` : svg`<ellipse cx="39" cy="36" rx="31" ry="15" fill="#e4ebed"></ellipse><ellipse cx="59" cy="26" rx="28" ry="17" fill="#f7faf6"></ellipse><ellipse cx="37" cy="29" rx="17" ry="18" fill="#eff3ee"></ellipse>${kind === "rain" ? svg`<path d="M30 52l-3 6M46 52l-3 6M62 52l-3 6" stroke="#7E9CB4" stroke-width="2" stroke-linecap="round"></path>` : kind === "snow" ? svg`<circle cx="30" cy="55" r="2" fill="#fff"></circle><circle cx="46" cy="57" r="2" fill="#fff"></circle><circle cx="62" cy="55" r="2" fill="#fff"></circle>` : nothing}`}</svg></div>
+<span class="eds">${alert ? html`<b class="edwarn">${alert.eb}: ${alert.big}</b>` : html`${night && /^(sunny|clear-night)$/.test(st) ? "Clear" : condWord(st)}${this.hi !== null ? " · H " + this.hi + "°" : ""}${this.low !== null ? " / L " + this.low + "°" : ""}`}</span>
+${hrs.length ? html`<div class="edrule"></div><div class="edhrs">${hrs.map((x) => html`<span>${new Date(x.t).toLocaleTimeString([], { hour: "numeric" })}<b class="num">${x.temp}°</b></span>`)}</div>` : nothing}</button>`;
+  }
+  private edLights(): TemplateResult {
+    const gs = (this.C.lights || []).map((g) => ({ name: g.name, on: g.entities.filter((id) => this.S(id)?.state === "on").length }));
+    const n = gs.reduce((a, g) => a + g.on, 0), lit = gs.filter((g) => g.on);
+    const open = (room: string) => { this.log("inside", "open"); this.lightsRoom = room; this.sheet = "lights"; this.requestUpdate(); };
+    const line = !n ? "All quiet." : lit.length === 1 ? "Just the " + lit[0].name.toLowerCase() + "." : "A warm house.";
+    const rows = lit.concat(gs.filter((g) => !g.on));
+    return html`<div class="ed edlights"><span class="edlb">Lights · ${n ? n + " on" : "all off"}</span><b class="edserif">${line}</b>
+<div class="edrooms">${rows.map((g) => html`<button type="button" class=${"edroom" + (g.on ? " on" : "")} @click=${() => open(g.name)}><span>${g.name}</span><span class="num">${g.on ? g.on + " on" : "off"}</span></button>`)}</div>
+<button type="button" class="edall" @click=${() => open("")}>All rooms ›</button></div>`;
+  }
+  /** Music: compact while idle (the album cover is the cue); the full tile only while something plays. */
+  private edMusic(): TemplateResult {
+    const id = this.C.echo!.media_player!;
+    const st = this.S(id);
+    if (st && st.state === "playing") return this.musicTile();
+    const a = (st ? st.attributes : {}) as Record<string, unknown>;
+    const pic = String(a.entity_picture || "");
+    const title = String(a.media_title || "");
+    return html`<button type="button" class="ed edmusic" @click=${() => this.svc("media_player", "media_play", {}, { entity_id: id })}><span class="edlb">Recently played</span>
+<div class="edrow">${pic ? html`<img src=${pic} alt="" referrerpolicy="no-referrer">` : html`<span class="edcover"></span>`}<span class="edmt"><b class="edserif">${title.replace(/\s*\(feat\..*?\)/i, "") || "Music"}</b><span>Play again ›</span></span></div></button>`;
+  }
+  /** A low-relevance subject as a small editorial strip, still recognisable by its artwork. */
+  private edStrip(id: string): TemplateResult {
+    if (id === "cellar") {
+      const { w, dfi, kind } = this.edCellarPick();
+      const short = (x: string) => x.replace(/^(19|20)\d\d\s+/, "");
+      return html`<button type="button" class="ed edstrip edwine" @click=${() => this.open("cellar", () => this.C.cellar && this.C.cellar.path && this.navigate(this.C.cellar.path))}>
+<span class="edarch sm">${w && w.image ? html`<img src=${w.image} alt="" referrerpolicy="no-referrer" style=${bottleCrop(w.image)}>` : w ? bottleArt(w, 48) : nothing}</span>
+<span class="edstx"><b class="edserif">${dfi ? "A " + kind + " worth opening." : "From the cellar."}</b><span>${w ? short(w.name) : ""}</span></span></button>`;
+    }
+    if (id === "hikes") {
+      const hs = this.hikes().filter((h) => !h.done);
+      return html`<button type="button" class="ed edstrip edhike" @click=${() => this.openStory("hikes")}>
+<svg class="edmtn" viewBox="0 0 48 32" aria-hidden="true">${svg`<path d="M2 30L16 10L24 20L32 8L46 30Z" fill="rgba(255,240,220,.35)"></path><path d="M2 30L16 10L24 20L32 8L46 30" fill="none" stroke="#FFF1DD" stroke-width="1.6" stroke-linejoin="round"></path>`}</svg>
+<span class="edstx"><b class="edserif">${hs.length > 1 ? "Two ways to get outside." : "A trail for the weekend."}</b><span>${hs.map((h) => h.name.replace(/\s+Trail$/i, "")).slice(0, 2).join(" · ")}</span></span></button>`;
+    }
+    if (id === "dinners") {
+      const d = this.dinners()[0];
+      return html`<button type="button" class="ed edstrip eddin" @click=${() => this.openStory("dinners")}><span class="edstx"><b class="edserif">${d ? this.dayWord(d.day) + ": " + d.title : "Dinners"}</b><span>Dinners this week</span></span></button>`;
+    }
+    return this.edAhead();
   }
   /** A low-relevance subject, small but recognisable: its own colour, a miniature of its artwork, one line. */
   private hyStrip(id: string): TemplateResult {
