@@ -756,4 +756,16 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 .mtile.idle .mpicks{display:none}
 .mtile.idle .midle{align-items:stretch}.mtile.idle .magain{align-self:stretch;justify-content:center;position:relative;padding:4px 18px}.mtile.idle .magain .mplay{position:absolute;left:4px;top:50%;transform:translateY(-50%)}.mtile.idle .magain{min-height:42px}
 }
+
+/* ---- the cellar tile ---- */
+.vdot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px;vertical-align:1px}.vdot.red{background:#8E2236}.vdot.rose{background:#E99AA6}.vdot.white{background:#E8D58C}
+.tile.wall.vc{flex-direction:row;align-items:stretch;gap:16px;padding:14px 18px 14px 14px;background:radial-gradient(120% 100% at 0% 0%,#5A1F2B 0%,#35121C 55%,#1F0A10 100%);color:#F7E6E8}
+.varch{position:relative;flex:none;width:36%;border-radius:999px 999px 18px 18px;background:radial-gradient(90% 70% at 50% 30%,#FFF6EC,#F1DDCF);display:flex;align-items:flex-end;justify-content:center;padding:10% 0 6%;overflow:hidden;box-shadow:0 0 30px rgba(240,178,94,.18)}
+.varch .vimg{height:100%;max-width:90%;object-fit:contain;mix-blend-mode:multiply}.varch .vimg.drawn{height:100%;display:flex;align-items:flex-end}.varch .vimg.drawn svg{height:100%;width:auto}
+.vside{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:6px;text-align:left}.vc .eb{color:#F0B25E}
+.vname{font-family:var(--serif);font-size:clamp(22px,9cqh,32px);line-height:1.05;color:#FFF4F0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.vwhy{font-size:13px;color:#E7AEB6}
+.vbar{display:flex;gap:3px;height:8px;margin-top:8px}.vbar i{border-radius:4px}.vbar .red{background:#B23A4E}.vbar .rose{background:#E99AA6}.vbar .white{background:#E8D58C}
+.vkeys{display:flex;gap:10px;font-size:11.5px;color:#E3C9CC}.vkeys .vdot.red{background:#B23A4E}
+.vtot{font-size:12px;color:#BFA3A7;margin-top:2px}
 `;

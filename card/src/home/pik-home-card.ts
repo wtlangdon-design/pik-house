@@ -13,7 +13,7 @@ import { LitElement, html, nothing, svg, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { homeStyles } from "./home-styles";
 import { onTrailGeo, trailGeo, trailMap, type LL, type MapTrail } from "./trailmap";
-import { batteryGauge, energyChart, groupRing, niche, onBottleBox, plantIcon, type DayHist, type Pt, type Wine } from "./art";
+import { batteryGauge, bottleArt, bottleCrop, energyChart, groupRing, niche, onBottleBox, plantIcon, type DayHist, type Pt, type Wine } from "./art";
 import { pikStyles } from "../styles";
 import { pikArt } from "../pik-art";
 import { condWord, fetchEvents, liveGroups, num, parseDesc, parseQuiet, poolTimers, whenWord, writeQuiet, type CalEvent, type Hass, type HState, type LiveConfig, type PoolTimer, type TodoItem } from "../live";
@@ -1430,14 +1430,26 @@ ${ring(t)}<div class="tl"><b>${t.rang ? "Done" : this.left(t)}</b><span>${t.labe
     const dfi = this.drinkFirstInfo();
     const df = dfi ? dfi.name : "";
     const ws = all.filter((w) => w.name === df).concat(all.filter((w) => w.name !== df));
-    return html`<button type="button" class="tile wall" @click=${() => this.open("cellar", () => this.C.cellar && this.C.cellar.path && this.navigate(this.C.cellar.path))}>
-<div class="minirack">${ws.slice(0, 8).map((w) => {
-      const grape = (w.grape || "").replace(/^Cabernet Sauvignon$/i, "Cabernet").replace(/^Sauvignon Blanc$/i, "Sauv Blanc").replace(/\s*blend$/i, " blend");
-      const yr = /\d{4}/.test(String(w.vintage)) ? "’" + String(w.vintage).slice(-2) : "";
-      const who = (w.producer || w.name.replace(/^(19|20)\d\d\s+/, "")).replace(/\s+(Winery|Vineyards?|Wines|Cellars|Estate)$/i, "");
-      return html`<div class="wcell">${niche(w, 96, undefined, w.name === df)}<div class=${"wtag " + w.kind}><b>${grape || (w.kind === "rose" ? "Rosé" : w.kind === "white" ? "White" : "Red")}</b><span>${who}${yr ? " " + yr : ""}</span></div></div>`;
-    })}</div>
-<div class="wtxt"><span class="eb">Cellar · ${n}</span><div class="sub">${df ? "Drink first: " + df.replace(/^(19|20)\d\d\s+/, "") + (dfi && dfi.by ? (dfi.past ? " · past its best" : " · best by " + dfi.by) : "") : this.dayPart === "evening" ? "Something for tonight?" : ws.length + " wines"}</div></div></button>`;
+    return this.cellarFeature(ws, n, df, dfi);
+  }
+
+  /** The cellar tile: the bottle to drink first, big in a lit arch, with the cellar in numbers beside it. */
+  private cellarFeature(ws: Wine[], n: number, df: string, dfi: { name: string; by: number; past: boolean } | null): TemplateResult {
+    const go = () => this.open("cellar", () => this.C.cellar && this.C.cellar.path && this.navigate(this.C.cellar.path));
+    const value = ws.reduce((a, w) => a + w.value * w.count, 0);
+    const why = dfi ? (dfi.past ? "past its best" : dfi.by ? "best by " + dfi.by : "") : "";
+    const short = (x: string) => x.replace(/^(19|20)\d\d\s+/, "");
+    const photo = (w: Wine, cls: string) => w.image ? html`<img class=${cls} src=${w.image} alt="" referrerpolicy="no-referrer" style=${bottleCrop(w.image)}>` : html`<span class=${cls + " drawn"}>${bottleArt(w, 120)}</span>`;
+    const f = ws[0];
+    const kinds = (["red", "rose", "white"] as const).map((k) => ({ k, c: ws.filter((w) => w.kind === k).reduce((a, w) => a + w.count, 0) })).filter((x) => x.c);
+    return html`<button type="button" class="tile wall vc" @click=${go}>
+<div class="varch">${f ? photo(f, "vimg") : nothing}</div>
+<div class="vside"><span class="eb">${df ? "Drink first" : "From the cellar"}</span>
+<div class="vname">${f ? short(f.name) : "The cellar"}</div>
+<div class="vwhy">${[why, f && f.value ? "$" + Math.round(f.value) : ""].filter(Boolean).join(" · ")}</div>
+<div class="vbar">${kinds.map((x) => html`<i class=${x.k} style=${"flex: " + x.c}></i>`)}</div>
+<div class="vkeys">${kinds.map((x) => html`<span><b class=${"vdot " + x.k}></b>${x.c} ${x.k === "rose" ? "rosé" : x.k}</span>`)}</div>
+<div class="vtot">${n} bottles${value ? " · $" + Math.round(value).toLocaleString() : ""}</div></div></button>`;
   }
 
   private tripTile(): TemplateResult {
