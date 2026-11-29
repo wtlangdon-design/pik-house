@@ -1199,4 +1199,5 @@ button.edlink{all:unset;cursor:pointer;font-size:13px;font-weight:700;text-decor
 .edtm{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
 .edtacts{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:40px}.edtacts .edno{font-size:13px}
 .edtrail{align-items:flex-start;padding:9px 0}.edtrail:not(.p) .edtacts{min-height:36px}.edtrail:not(.p) .edbtn2{height:36px}
+.edtrail:not(.p){align-items:center}.edtrail:not(.p) .edto b{font-size:21px}.hyf>.f-hikes{flex:2.9 1 0}.edmap{min-height:150px}
 `;

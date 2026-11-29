@@ -2595,12 +2595,13 @@ ${dfi ? this.edH("A " + kind + " worth", "opening.", "edh", true) : this.edH("Fr
 ${this.edH(a, b, "edh big", true)}
 <p class="eds">${[this.outTemp() + " and " + this.wxWord().toLowerCase(), sunset].filter(Boolean).join(" · ")}</p>
 ${mt.length ? html`<div class="hmapw edmap" data-mapbox="tile">${bx ? trailMap(mt, bx[0], bx[1], { pad: 30, bleed: 0, homeEdge: this.homeEdge(hs), flat: true }) : nothing}</div>` : nothing}
-<div class="edtrails">${ord.map((h, i) => { const fine = ok(h), lb = leaveBy(h), soon = lb - this.now < 20 * 60e3; const n = hs.indexOf(h) + 1; return html`<div class=${"edtrail" + (i === 0 && fine ? " p" : "") + (h.done ? " done" : "")}>
+<div class="edtrails">${ord.map((h, i) => { const fine = ok(h), lb = leaveBy(h), soon = lb - this.now < 20 * 60e3; const n = hs.indexOf(h) + 1; const p = i === 0 && fine;
+      const mark = h.done ? nothing : html`<button type="button" class="edbtn2" aria-label=${"Mark " + h.name + " done"} @click=${() => { this.rateHike = h.uid; this.requestUpdate(); }}>Mark done</button>`;
+      return html`<div class=${"edtrail" + (p ? " p" : "") + (h.done ? " done" : "")}>
 <i class=${"edpin " + (h.kind === "moderate" ? "mod" : "easy")} aria-hidden="true">${n}</i>
 <div class="edtm"><button type="button" class="edto" @click=${() => this.openHike(h)} aria-label=${"Trail " + n + ", " + h.name + ", open in AllTrails"}><b>${h.name.replace(/\s+Trail$/i, "").replace(/\s+and\s+/g, " & ").replace(/\s+Loop$/i, "")}</b>
-<span>${[h.miles ? h.miles + " mi" : "", h.gain ? h.gain.toLocaleString() + " ft up" : "", hours(h) ? "about " + dur(hours(h)) : "", h.drive ? h.drive + " min drive" : ""].filter(Boolean).join(" · ")}</span></button>
-<div class="edtacts">${fine ? html`<span class=${"edtag" + (soon ? " soon" : "")}>${soon ? "Leave now · limited daylight" : "Leave by " + hmA(new Date(lb))}</span>` : h.done ? html`<b class="edok">Hiked${h.stars ? " " + "★".repeat(h.stars) : ""}</b>` : today ? html`<span class="edno">Too late to finish before dark</span>` : html`<span></span>`}
-${h.done ? nothing : html`<button type="button" class="edbtn2" aria-label=${"Mark " + h.name + " done"} @click=${() => { this.rateHike = h.uid; this.requestUpdate(); }}>Mark done</button>`}</div></div></div>`; })}</div>
+<span>${[h.miles ? h.miles + " mi" : "", h.gain ? h.gain.toLocaleString() + " ft up" : "", hours(h) ? "about " + dur(hours(h)) : "", h.drive ? h.drive + " min drive" : ""].filter(Boolean).join(" · ")}${!p ? (h.done ? html` · <b class="edok">Hiked${h.stars ? " " + "★".repeat(h.stars) : ""}</b>` : today && !fine ? html` · <span class="edno">too late to finish before dark</span>` : fine ? html` · leave by ${hmA(new Date(lb))}` : nothing) : nothing}</span></button>
+${p ? html`<div class="edtacts"><span class=${"edtag" + (soon ? " soon" : "")}>${soon ? "Leave now · limited daylight" : "Leave by " + hmA(new Date(lb))}</span>${mark}</div>` : nothing}</div>${p ? nothing : mark}</div>`; })}</div>
 ${can.length ? html`<p class="edfine">Times are estimates and leave a 30-minute daylight buffer.</p>` : nothing}${this.hikeRater(hs)}</div>`;
   }
   /** The itinerary: a schematic arc over a ridgeline (not a map), airport labels set in HTML so they never shrink below reading size. */
