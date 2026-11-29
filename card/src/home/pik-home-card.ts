@@ -237,11 +237,12 @@ export class PikHomeCard extends LitElement {
       const rows = box ? ([...box.querySelectorAll(".nrow")] as HTMLElement[]) : [];
       if (box && rows.length && rows[0].offsetHeight > 0) {
         // count from the real rows (some carry a second line), then see if the leftover space takes more
-        const top = box.getBoundingClientRect().top, bottom = top + box.clientHeight;
+        // measure everything in the same (possibly scaled) coordinates: the screen may scale the card to fit
+        const bottom = box.getBoundingClientRect().bottom;
         const more = box.querySelector(".nmore") as HTMLElement | null;
-        const limit = bottom - (more ? more.offsetHeight + 4 : 0);
+        const limit = bottom - (more ? more.getBoundingClientRect().height + 4 : 0);
         const fitting = rows.filter((r) => r.getBoundingClientRect().bottom <= limit + 1).length;
-        const tall = Math.max(...rows.map((r) => r.offsetHeight));
+        const tall = Math.max(...rows.map((r) => r.getBoundingClientRect().height));
         const last = rows[rows.length - 1].getBoundingClientRect().bottom;
         let fit = fitting < rows.length ? Math.max(2, fitting) : rows.length + Math.max(0, Math.floor((limit - last) / (tall + 1)));
         if (!more && fitting === rows.length) fit = Math.max(fit, this._nowFit);
