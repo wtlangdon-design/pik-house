@@ -37,6 +37,8 @@ export interface PikHomeConfig extends LiveConfig {
   smoke?: { active: string; probes: string[]; path?: string };
   cooking?: { script: string; done_script?: string };
   plants_path?: string;
+  /** "hybrid": the relevance-sized home page (prototype, waiting for approval). Anything else: today's grid. */
+  home_layout?: string;
   sky?: string;
   music_device?: string;  // the Echo's device id, for "play …" quick picks (alexa_devices.send_text_command)
   music_picks?: Array<{ label: string; say: string }>;          // a weather entity with cloud_coverage (the energy scene's clouds)
@@ -185,6 +187,9 @@ export class PikHomeCard extends LitElement {
   }
   get hass(): unknown { return this._hass; }
   getCardSize(): number { return 16; }
+  /** The relevance-sized home page. Off unless the card config says home_layout: hybrid (or a test turns it on). */
+  hybrid = false;
+  private get hy(): boolean { return this.hybrid || this.C.home_layout === "hybrid"; }
   static getStubConfig(): PikHomeConfig { return { type: "custom:pik-home-card" }; }
 
   private get H(): Hass { return this._hass as Hass; }
@@ -1398,7 +1403,7 @@ ${t ? html`<div class="edaily col"><div><b>${t.solar.toFixed(1)}<small> kWh</sma
     return html`<div class="tile ptile" role="button" tabindex="0" @click=${() => this.open("plants", () => this.C.plants_path && this.navigate(this.C.plants_path))}>
 <svg class="leaves" viewBox="0 0 200 200" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">${svg`<g fill="#9FD18B" fill-opacity=".07"><path d="M200 60 C150 70 120 110 130 170 C170 160 200 120 200 60Z"></path><path d="M170 200 C160 150 180 110 230 95 C235 140 215 180 170 200Z"></path><path d="M120 200 C105 165 120 130 160 120 C165 155 150 185 120 200Z"></path></g>`}</svg>
 ${((pl) => html`<span class="eb" style=${"position: relative; color: " + (pl.tone === "dry" ? "#FFB27A" : pl.tone === "quiet" ? "#C9D6C2" : "#A8D99A")}>${ico("plants")}${pl.text}</span>`)(this.plantsLine())}
-<div class="plhead"><b>${dry.length ? "Water " + dry.map((g) => g.room.toLowerCase()).join(" and ") + "." : gs.length && gs.every((g) => g.state === "offline") ? "The sensors aren't reporting." : "No watering due today."}</b><span>${dry.length ? "Check the soil first; water if it's dry." : next ? next.room + " is closest to its line, " + (next.m - next.thr) + " points to spare." : ""}</span></div>
+<div class="plhead"><b>${dry.length ? "Check the " + dry.map((g) => g.room.toLowerCase()).join(" and ") + "." : gs.length && gs.every((g) => g.state === "offline") ? "The sensors aren't reporting." : "No watering due today."}</b><span>${dry.length ? (dry.length > 1 ? "Their sensors are" : "Its sensor is") + " below the watering line. Check the soil; water if it's dry." : next ? next.room + " is closest to its line, " + (next.m - next.thr) + " points to spare." : ""}</span></div>
 <div class="prows">${gs.map((g) => html`<div class=${"prow2" + (g.dry ? " dry" : "")}><span class="pi">${plantIcon(g.room, 15, g.dry ? "#FFB27A" : "#A8D99A")}</span><span class="pn">${g.room}</span><span class="pb"><i style=${"width: " + (g.live ? Math.min(100, (g.m / 60) * 100) : 0) + "%"}></i><u style=${"left: " + Math.min(100, (g.thr / 60) * 100) + "%"}></u></span><b>${g.live ? g.m + "%" : "—"}</b></div>`)}</div><div class="pfoot"><span>${total ? total + " plants · " : ""}${dry.length ? (dry.length > 1 ? dry.length + " groups need water" : "below its line") : next ? "next up: " + next.room + ", " + (next.m - next.thr) + " pts to spare" : gs.length + " groups"}</span>${dry.length && this.C.plants_quiet ? html`<button type="button" class="pwater" @click=${watered}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 C5.5 5 4 7.2 4 9.6 a4 4 0 0 0 8 0 C12 7.2 10.5 5 8 1.5Z" fill="currentColor"></path></svg>Watered</button>` : nothing}</div></div>`;
   }
 
@@ -2033,7 +2038,9 @@ ${first ? html`<div style="color: #F0B25E">• Tomorrow ${/T/.test(first.start) 
     const side = !liftSlot ? "mid" : liftSlot.cols[0] === 5 ? "leftmost" : liftSlot.cols[1] - liftSlot.cols[0] >= 4 ? "mid" : liftSlot.cols[0] === 1 ? "right" : "left";
     // a busy day: Pik moves up beside the clock so Up next gets the room (Pik keeps full size while talking)
     const busy = !talking && today.filter((r) => !r.past).length > 2;
-    const halo = html`<div class=${"halo" + (busy ? " sm" : "")}><button type="button" class=${"pikbtn pik " + pikCls} aria-label="Talk to Pik" @click=${() => this.tapPik()}>${pikArt("Pik")}</button></div>`;
+    // hybrid: on an empty day Pik gets room to breathe and Up next shrinks to what it holds
+    const idle = this.hy && !talking && !today.filter((r) => !r.past).length && !this.nowFeed(feed, []).length;
+    const halo = html`<div class=${"halo" + (busy ? " sm" : idle ? " lg" : "")}><button type="button" class=${"pikbtn pik " + pikCls} aria-label="Talk to Pik" @click=${() => this.tapPik()}>${pikArt("Pik")}</button></div>`;
     const chips = html`<div class="uschips">${people.map((p) => {
       const st = this.S(p.person);
       const where = !st ? "" : st.state === "home" ? "home" : "away";
@@ -2041,7 +2048,8 @@ ${first ? html`<div style="color: #F0B25E">• Tomorrow ${/T/.test(first.start) 
     })}</div>`;
     const top = html`<div class="clock"><b>${hm(d)}</b><span>${d.toLocaleTimeString([], { hour: "numeric" }).replace(/^\d+\s?/, "")} · ${d.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })}</span></div>
 <div class="wxl">${this.outTemp()} ${this.wxWord().toLowerCase()}${this.hi !== null ? ", high of " + this.hi : ""}${this.S(this.C.thermostat) ? " · " + Math.round(Number(this.S(this.C.thermostat)!.attributes.current_temperature || 0)) + "° inside" : ""}</div>`;
-    return html`<div class=${"home" + (talking ? " talking" : "") + (busy ? " busy" : "")}>
+    const hyg = this.hy ? this.hybridGrid(lift, busy) : null;
+    return html`<div class=${"home" + (talking ? " talking" : "") + (busy ? " busy" : "") + (idle ? " idle" : "") + (this.hy ? " hy" : "")}>
 <div class="left">
 ${busy ? html`<div class="lhead">${halo}<div class="lhtx">${top}</div></div>${chips}` : html`${top}${chips}${halo}`}
 <div class="bubble" aria-live=${talking ? "off" : "polite"}>
@@ -2055,10 +2063,10 @@ ${v ? html`<button type="button" class=${"chip" + (this.muted ? " on" : "")} ari
 <button type="button" class="chip" @click=${() => { this.sheet = "notes"; this.requestUpdate(); }}>Pik's notes${sug ? html` <b style="color: var(--clay)">· ${sug} new</b>` : nothing}</button>
 </div>
 </div>
-<div class=${"tgrid" + (stack.length ? "" : " nostack")}>
+${hyg || html`<div class=${"tgrid" + (stack.length ? "" : " nostack")}>
 <div class="tmain">${main.map((t) => this.tslot(t, lift))}</div>
 ${stack.length ? html`<div class="tstack">${stack.map((t) => this.tslot(t, lift))}</div>` : nothing}
-</div>
+</div>`}
 ${talking ? this.stage(pikCls, side) : nothing}
 </div>`;
   }
@@ -2101,7 +2109,7 @@ ${talking ? this.stage(pikCls, side) : nothing}
 <button type="button" class="w fb" @click=${f.primary}><b>${f.title}</b><small>${[p ? p.name + "'s Pik" : f.label, !p && f.detail ? f.detail : ""].filter(Boolean).join(" · ")}</small></button>
 <button type="button" class="fx" aria-label=${f.secLabel} @click=${f.secondary}>×</button></div>`;
     })}${today.length > this.nowCap(today.length, feed.length) ? html`<button type="button" class="nmore" @click=${() => this.openStory("day")}>+${today.length - this.nowCap(today.length, feed.length)} more today · see the whole day</button>` : nothing}
-${!today.length && !feed.length ? (this.calFailed && !this.calOkAt ? html`<div class="empty">Couldn't reach the calendar. Trying again in a few minutes.</div>` : html`<div class="empty">You're all caught up.<small>Send Pik a plan and it shows up here.</small></div>`) : nothing}
+${!today.length && !feed.length ? (this.calFailed && !this.calOkAt ? html`<div class="empty">Couldn't reach the calendar. Trying again in a few minutes.</div>` : html`<div class="empty">You're all caught up.<small>${this.hy && this.tripAhead() ? "Next: " + this.tripAheadWord() + "'s flight." : "Send Pik a plan and it shows up here."}</small></div>`) : nothing}
 ${this.calFailed && this.calOkAt ? html`<div class="calstale">Calendar as of ${hmA(new Date(this.calOkAt))} · couldn't refresh</div>` : nothing}</div>
 </div>`;
   }
@@ -2273,6 +2281,121 @@ ${dimmable(e) && isOn ? html`<input class="ldim" type="range" min="1" max="100" 
     return html`<div class="pc pc-wide">${this.houseTile(id, e, timers)}</div>`;
   }
 
+  // ------------------------------------------------------------------ hybrid home (prototype)
+  /** The next flight in the coming week, for "looking ahead" (trip() only looks 30 hours out). */
+  private tripAhead(): { e: CalEvent; dep: number } | null {
+    const e = this.calEvents.find((x) => /\bflight\b/i.test(x.summary) && /T/.test(x.start) && startMs(x) > this.now && startMs(x) - this.now < 7 * 864e5);
+    return e ? { e, dep: startMs(e) } : null;
+  }
+  private tripAheadWord(): string {
+    const t = this.tripAhead();
+    if (!t) return "";
+    const k = Math.round((new Date(t.dep).setHours(0, 0, 0, 0) - new Date(this.now).setHours(0, 0, 0, 0)) / 864e5);
+    return k === 0 ? "Today" : k === 1 ? "Tomorrow" : new Date(t.dep).toLocaleDateString([], { weekday: "long" });
+  }
+  /**
+   * How the house arranges itself right now.
+   *  priority: one thing really matters (a flight within a day, a cook on the smoker) and the day is otherwise clear: one hero.
+   *  busy: a full calendar or several things to act on: they share the feature area, Pik moves beside the clock.
+   *  quiet: nothing pressing: two or three editorial picks (hikes, a wine, dinner) share the space.
+   * Inside, Outside, Lights and music never move (right rail).
+   */
+  private hyPlan(busyCal: boolean): { mode: "quiet" | "priority" | "busy"; feat: string[]; mid: string[]; strips: string[]; under: string[] } {
+    const t = this.trip();
+    const tripSoon = !!t && t.dep - this.now < 24 * 3600e3;
+    const smokeOn = !!this.C.smoke && this.S(this.C.smoke.active)?.state === "on";
+    const dry = this.groups().some((g) => g.dry);
+    const e = this.energy();
+    const acts: string[] = [];
+    if (smokeOn) acts.push("smoker");
+    if (tripSoon) acts.push("trip");
+    if (this.deliveries().length) acts.push("deliveries");
+    if (dry) acts.push("plants");
+    if (this.dinnersScore() >= 5) acts.push("dinners");
+    const edit: string[] = [];
+    if (this.hikes().length && !this.hikes().every((h) => h.done)) edit.push("hikes");
+    if (this.cellarItems.length) edit.push("cellar");
+    if (this.dinners().length && !acts.includes("dinners")) edit.push("dinners");
+    const hero = acts.find((a) => a === "smoker" || a === "trip");
+    let mode: "quiet" | "priority" | "busy" = "quiet";
+    let feat: string[];
+    if (hero && !busyCal && acts.length === 1) { mode = "priority"; feat = [hero]; }
+    else if (busyCal || acts.length >= 2) { mode = "busy"; feat = acts.slice(0, 2); if (feat.length < 2 && edit.length) feat.push(edit[0]); }
+    else { feat = edit.slice(0, 2); if (!feat.length && acts.length) feat = acts.slice(0, 1); }
+    // the middle column: plants and energy, unless plants moved up; whatever's left becomes a recognisable strip
+    const mid = [!feat.includes("plants") && this.groups().length ? "plants" : "", e ? "energy" : ""].filter(Boolean);
+    const rest = edit.filter((x) => !feat.includes(x));
+    const ahead = !feat.includes("trip") && this.tripAhead() ? ["ahead"] : [];
+    // under a hero the extras sit as strips beneath it; otherwise they go to the foot of the middle column
+    const under = mode === "priority" ? rest.slice(0, 2) : [];
+    const strips = mode === "priority" ? ahead : (mode === "busy" ? rest.slice(0, 2) : ahead.concat(rest.slice(0, 1)));
+    return { mode, feat, mid, strips, under };
+  }
+  private hybridGrid(lift: string, busyCal: boolean): TemplateResult {
+    const timers = poolTimers(this.H, this.C.timers || 12);
+    const e = this.energy();
+    const pl = this.hyPlan(busyCal);
+    const { stack } = this.tiles();
+    const body = (id: string): (() => TemplateResult) => {
+      if (id === "trip") return () => this.tripTile();
+      if (id === "smoker") return () => this.smokeTile();
+      if (id === "deliveries") return () => this.deliveriesTile();
+      if (id === "plants") return () => this.plantsTile();
+      if (id === "dinners") return () => this.dinnersTile();
+      if (id === "hikes") return () => this.hikesTile();
+      if (id === "cellar") return () => this.cellarTile();
+      if (id === "energy" && e) return () => this.energyTile(e);
+      return () => html``;
+    };
+    const TOPIC: Record<string, Topic> = { trip: "trip", smoker: "smoker", deliveries: "deliveries", plants: "plants", dinners: "dinners", hikes: "hikes", cellar: "cellar", energy: "energy" };
+    // feature sizes: a hero takes everything; two shared cards split by weight (a map or a hero-ish trip gets more)
+    const W: Record<string, number> = { hikes: 1.35, trip: 1.1, smoker: 1.2, plants: 1, cellar: 0.8, dinners: 0.8, deliveries: 0.8 };
+    const fslot = (id: string) => {
+      const big = pl.mode === "priority" || (id === "hikes" && pl.feat.length === 1);
+      const s: Slot = { id, topic: TOPIC[id] || "calendar", area: "", size: id === "hikes" || big ? "L" : "W", cols: [1, 3], body: body(id) };
+      return html`<div class=${"hyw f-" + id + (big ? " hero" : "")} style=${"flex: " + (pl.feat.length > 1 ? W[id] || 1 : 1) + " 1 0"}>${this.tslot(s, lift)}</div>`;
+    };
+    const mslot = (id: string) => {
+      const s: Slot = { id, topic: TOPIC[id], area: "", size: "W", cols: [3, 4], body: body(id) };
+      return html`<div class=${"hyw m-" + id} style=${"flex: " + (id === "energy" && pl.mid.length === 1 ? 1.6 : 1) + " 1 0"}>${this.tslot(s, lift)}</div>`;
+    };
+    void timers;
+    return html`<div class=${"hyg mode-" + pl.mode}>
+<div class="hyf">${pl.feat.map(fslot)}${pl.under.length ? html`<div class="hystrips">${pl.under.map((id) => this.hyStrip(id))}</div>` : nothing}</div>
+<div class="hym">${pl.mid.map(mslot)}${pl.strips.length ? html`<div class="hystack">${pl.strips.map((id) => this.hyStrip(id))}</div>` : nothing}</div>
+<div class="tstack">${stack.map((t) => this.tslot(t, lift))}</div>
+</div>`;
+  }
+  /** A low-relevance subject, small but recognisable: its own colour, a miniature of its artwork, one line. */
+  private hyStrip(id: string): TemplateResult {
+    const chev = html`<i class="hyx" aria-hidden="true">›</i>`;
+    if (id === "cellar") {
+      const all = this.wines(); const dfi = this.drinkFirstInfo();
+      const w = (dfi && all.find((x) => x.name === dfi.name)) || all[0];
+      const short = (x: string) => x.replace(/^(19|20)\d\d\s+/, "");
+      return html`<button type="button" class="hys s-cellar" @click=${() => this.open("cellar", () => this.C.cellar && this.C.cellar.path && this.navigate(this.C.cellar.path))}>
+<span class="hyart arch">${w && w.image ? html`<img src=${w.image} alt="" referrerpolicy="no-referrer" style=${bottleCrop(w.image)}>` : w ? bottleArt(w, 44) : nothing}</span>
+<span class="hytx"><span class="eb">${dfi ? "Open soon" : "The cellar"}</span><b>${w ? short(w.name) : "The cellar"}</b></span>${chev}</button>`;
+    }
+    if (id === "hikes") {
+      const hs = this.hikes().filter((h) => !h.done);
+      const h = hs[0];
+      return html`<button type="button" class="hys s-hikes" @click=${() => this.openStory("hikes")}>${ridge()}
+<span class="hyart">${h ? this.hikeHill(h) : nothing}</span>
+<span class="hytx"><span class="eb">${ico("hikes")}${hs.length > 1 ? hs.length + " hikes" : "Hike"}</span><b>${h ? h.name.replace(/\s+Trail$/i, "") + (h.miles ? " · " + h.miles + " mi" : "") : ""}</b></span>${chev}</button>`;
+    }
+    if (id === "dinners") {
+      const ds = this.dinners(); const d = ds[0];
+      return html`<button type="button" class="hys s-dinners" @click=${() => this.openStory("dinners")}>
+<span class="hyart">${ico("plans", 22)}</span><span class="hytx"><span class="eb">Dinners</span><b>${d ? this.dayWord(d.day) + ": " + d.title : ""}</b></span>${chev}</button>`;
+    }
+    // looking ahead: the next flight this week
+    const t = this.tripAhead()!;
+    const st = stops(t.e.summary + "\n" + (t.e.description || "")).slice(-1)[0];
+    return html`<button type="button" class="hys s-ahead" @click=${() => this.flash((st ? st.city + " · " : "") + hmA(new Date(t.dep)) + " departure")}>
+<span class="hyart plane">${ico("trip", 24)}</span>
+<span class="hytx"><span class="eb">Looking ahead</span><b>${this.tripAheadWord()}${st ? " · " + st.city : ""} · leave at ${hmA(new Date(t.dep - 3600e3))}</b></span>${chev}</button>`;
+  }
   private houseTile(id: string, e: Energy | null, timers: PoolTimer[]): TemplateResult {
     if (id === "timers") return this.timersTile(timers);
     if (id === "smoker") return this.smokeTile();

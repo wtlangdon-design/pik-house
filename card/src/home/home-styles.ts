@@ -908,4 +908,28 @@ button:focus-visible,[role=button]:focus-visible,a:focus-visible{outline:2px sol
 .home.busy .clock b{font-size:50px}
 .plhead{display:none;position:relative;flex-direction:column;gap:6px;margin-top:10px}.plhead b{font-family:var(--serif);font-weight:400;font-size:38px;line-height:1.05;color:#F4F8EE}.plhead span{font-size:15px;color:#B9CDB0;line-height:1.35}
 @container (min-height: 560px){.ptile .plhead{display:flex}.ptile .prows{justify-content:flex-end;padding-bottom:6px}}
+
+/* ---- hybrid home (prototype): sized by what matters ---- */
+.home.hy .halo.lg{width:212px;height:212px}.home.hy .halo.lg .pikbtn svg{width:190px;height:190px}
+.home.hy.idle .halo{margin:auto 0}.home.hy.idle .panel.now{flex:none}.home.hy.idle .panel.now .rows{flex:none}
+.hyg{display:grid;grid-template-columns:minmax(0,2.45fr) minmax(0,1.55fr) minmax(0,1fr);gap:14px;min-height:0}
+.hyf,.hym{display:flex;flex-direction:column;gap:14px;min-height:0;min-width:0}
+.hyw{display:flex;min-height:0;min-width:0}.hyw>.slot{flex:1}
+.hystrips{display:flex;gap:14px;flex:none}.hystrips>.hys{flex:1;min-width:0}
+.hystack{display:flex;flex-direction:column;gap:12px;flex:none}
+.hys{all:unset;box-sizing:border-box;position:relative;overflow:hidden;display:flex;align-items:center;gap:14px;height:76px;padding:0 16px 0 12px;border-radius:20px;cursor:pointer;color:#FFF8F0;-webkit-tap-highlight-color:transparent}
+.hys:focus-visible{outline:2px solid var(--clay);outline-offset:2px}
+.hys .eb{font-size:10.5px;letter-spacing:1.3px;color:rgba(255,240,225,.78);display:flex;align-items:center;gap:5px}
+.hytx{position:relative;display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}.hytx b{font-weight:500;font-size:16.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hyx{position:relative;font-style:normal;font-size:26px;line-height:1;opacity:.75}
+.hyart{position:relative;flex:none;width:52px;height:52px;display:grid;place-items:center}
+.hyart.arch{width:42px;height:56px;border-radius:21px 21px 8px 8px;background:linear-gradient(180deg,#FBF1E6,#EBD9C9);overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,.25)}.hyart.arch img{width:100%;height:100%;object-fit:cover}.hyart.arch svg{height:52px;width:auto}
+.hyart.plane{border-radius:50%;background:rgba(245,196,138,.16);color:#F5C48A}
+.s-cellar{background:radial-gradient(ellipse at 20% 30%,#6A3038 0%,#4A2228 55%,#2E1519 100%)}
+.s-hikes{background:linear-gradient(100deg,#E7A66C 0%,#C27652 45%,#6E5468 100%)}.s-hikes .ridge{position:absolute;left:0;right:0;bottom:0;width:100%;height:70%;opacity:.8}
+.s-hikes .hyart svg{width:52px;height:40px}
+.s-ahead{background:linear-gradient(120deg,#2F416A 0%,#253451 55%,#1C2741 100%)}
+.s-dinners{background:linear-gradient(120deg,#7A5A34,#4D3E2A)}
+.home.hy .ptile .plhead{display:flex}.home.hy .hym .ptile .plhead b{font-size:32px}.home.hy .hym .ptile .plhead span{font-size:14px}
+.home.hy .hym .ptile .prows{justify-content:flex-end}
 `;
