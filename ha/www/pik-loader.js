@@ -1,0 +1,24 @@
+// Pik House loader: the one dashboard resource. Each browser picks its build:
+//   - every screen gets the STABLE build (today's dashboard, unchanged) ...
+//   - ... unless that browser has opted into the release candidate (pik-home-layout = "new").
+// Opt a screen in:   open the dashboard once with ?pik_home=new   (or "Preview the new home here" in Pik's notes)
+// Opt it back out:   ?pik_home=classic, or "Use the classic home here" in Pik's notes
+// Forget the choice: ?pik_home=reset
+// If the release candidate fails to load, the screen falls back to the stable build by itself.
+const STABLE = "/local/pik-house-card-388e42a.js";
+const RC = "/local/pik-house-card-rc-__RC__.js";
+
+let choice = null;
+try {
+  const q = new URLSearchParams(location.search).get("pik_home");
+  if (q === "new" || q === "classic") localStorage.setItem("pik-home-layout", q);
+  else if (q === "reset") localStorage.removeItem("pik-home-layout");
+  choice = localStorage.getItem("pik-home-layout");
+} catch (e) { /* private mode or blocked storage: stable */ }
+
+try {
+  await import(choice === "new" ? RC : STABLE);
+} catch (e) {
+  console.error("Pik House: the preview build didn't load; using the stable one.", e);
+  if (choice === "new") await import(STABLE);
+}

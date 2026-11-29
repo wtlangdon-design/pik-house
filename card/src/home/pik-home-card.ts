@@ -210,8 +210,10 @@ export class PikHomeCard extends LitElement {
   private setDevLayout(v: "" | "new" | "classic"): void {
     setDeviceLayout(v);
     this.sheet = "";
-    this.flash(v === "new" ? "This screen now shows the new home." : v === "classic" ? "This screen is back on the classic home." : "This screen follows the house setting again.");
+    this.flash(v === "new" ? "Switching this screen to the new home…" : v === "classic" ? "Switching this screen back to the classic home…" : "This screen follows the house setting again…");
     this.requestUpdate();
+    // reload so the loader (ha/www/pik-loader.js) picks the matching build for this screen
+    window.setTimeout(() => location.reload(), 900);
   }
   static getStubConfig(): PikHomeConfig { return { type: "custom:pik-home-card" }; }
 
@@ -265,7 +267,7 @@ export class PikHomeCard extends LitElement {
       if (!el) return;
       const hk = (k + "H") as "midH" | "railH";
       if (el.clientHeight !== this._tight[hk]) { this._tight[hk] = el.clientHeight; if (this._tight[k]) { this._tight[k] = false; changed = true; return; } }
-      const over = [...el.children].some((c) => { const r = (c as HTMLElement).getBoundingClientRect(), b = el.getBoundingClientRect(); return r.bottom > b.bottom + 2; }) || [...el.querySelectorAll(".ed")].some((e) => (e as HTMLElement).scrollHeight > (e as HTMLElement).clientHeight + 2);
+      const over = [...el.children].some((c) => { const r = (c as HTMLElement).getBoundingClientRect(), b = el.getBoundingClientRect(); return r.bottom > b.bottom + 2; }) || [...el.querySelectorAll(".ed, .tile")].some((e) => (e as HTMLElement).scrollHeight > (e as HTMLElement).clientHeight + 2);
       if (over && !this._tight[k]) { this._tight[k] = true; changed = true; }
     });
     if (changed) this.requestUpdate();

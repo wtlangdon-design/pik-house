@@ -1363,4 +1363,10 @@ button[disabled]{cursor:not-allowed}
 .hyr.tight .edhrs{display:none}
 .hyr.tight .edrooms .edroom:nth-child(n+3){display:none}
 .hyr.tight .edmusic .edmtitle{font-size:18px}
+.hym.tight .edenergy .edsparkw{min-height:64px;margin-top:6px}
+.hym.tight .edenergy .edsvgw{min-height:38px}
+.hym.tight .edweek .edwlist{display:none}
+.hym.tight .edweek .edlink.edwk{margin-top:6px}
+.hym.tight .ed{gap:6px;padding-top:16px;padding-bottom:16px}
+.hyr.tight .mtile .mprog{display:none}
 `;
