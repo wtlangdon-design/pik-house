@@ -1371,4 +1371,8 @@ button[disabled]{cursor:not-allowed}
 .hyr.tight .mtile .mprog{display:none}
 .nw{white-space:nowrap}
 
+.edroom span.num{color:#FFE7C2!important}
+.edg i{background:rgba(32,52,36,.55);color:#FFE9C6!important;padding:2px 6px;border-radius:6px}
+.bubble .who span,.home.hy .panel.now .phead .eb,.home .bubble .who span{color:#84573A!important}
+.edtrail .edto span,.edtrail .edno{opacity:1!important}
 `;
