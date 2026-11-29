@@ -1516,7 +1516,10 @@ ${ring(t)}<div class="tl"><b>${t.rang ? "Done" : this.left(t)}</b><span>${t.labe
 <div class="big">${name || t.e.summary}</div>
 <div class="sub">${t.leave ? html`<b>Leave by ${hmA(new Date(t.leave))}</b> · ${t.drive} drive` : html`Departs ${hmA(dep)} · leave home by ${hmA(arrive)}`}</div>
 ${t.change ? html`<div class="tchg">${t.change.title}</div>` : nothing}
-${wx.length ? html`<div class="twx">${wx.map((w) => html`<span class=${rough(w.code ?? 0) ? "rough" : ""}><b>${w.s.city}${w.s.final ? "" : " · layover"}</b>${w.temp ?? w.hi}° ${wmoWord(w.code ?? 0).toLowerCase()}</span>`)}</div>` : nothing}
+${wx.length && this.tsize !== "L" ? html`<div class="twx">${wx.map((w) => html`<span class=${rough(w.code ?? 0) ? "rough" : ""}><b>${w.s.city}${w.s.final ? "" : " · layover"}</b>${w.temp ?? w.hi}° ${wmoWord(w.code ?? 0).toLowerCase()}</span>`)}</div>` : nothing}
+${wx.length && this.tsize === "L" ? ((fin) => html`<div class="twxl">${wx.map((w) => html`<div class=${"twxs" + (rough(w.code ?? 0) ? " rough" : "")}><span class="eb">${w.s.final ? "Landing in" : "Connecting in"} ${w.s.city}${w.s.at ? " · " + w.s.at : ""}</span>
+<div class="twxt">${w.temp ?? w.hi}°<small>${wmoWord(w.code ?? 0)}</small></div><div class="twxhl">High ${w.hi}° · low ${w.lo}°${(w.rain ?? 0) >= 30 ? " · " + w.rain + "% rain/snow" : ""}</div></div>`)}
+${fin ? html`<div class="twxd">${fin.days.filter((d) => d.date >= wx[0].date).slice(0, 5).map((d) => html`<span><i>${new Date(d.date + "T12:00:00").toLocaleDateString([], { weekday: "short" })}</i><b>${d.hi}°</b><small>${d.lo}°</small></span>`)}</div>` : nothing}</div>`)(destWx(wx[wx.length - 1].s.code)) : nothing}
 ${lots.length ? html`<div class="tlots">${lots.slice(0, 4).map((l) => html`<span><b>${l.v > 0 ? l.v : "Full"}</b>${l.n}</span>`)}</div>` : nothing}
 </button>`;
   }

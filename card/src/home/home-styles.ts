@@ -698,6 +698,15 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 .twx span{display:inline-flex;align-items:baseline;gap:6px;font-size:12.5px;color:#DCE2F2;background:rgba(255,255,255,.08);border-radius:999px;padding:3px 10px;white-space:nowrap}
 .twx b{font-weight:600;color:#fff}.twx span.rough{background:rgba(240,178,94,.22);color:#FFE2B8}
 .tile.trtile{text-align:left;font:inherit;cursor:pointer}
+.trtile.big .big,.slot.sL .trtile .big{white-space:normal;font-size:30px;line-height:1.1}
+.twxl{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px;margin:12px 0 10px}
+.twxs{background:rgba(255,255,255,.07);border-radius:18px;padding:12px 16px}.twxs .eb{color:#A9B6D6}
+.twxs.rough{background:rgba(240,178,94,.16);box-shadow:inset 0 0 0 1px rgba(240,178,94,.45)}.twxs.rough .eb{color:#F0B25E}
+.twxt{font-family:var(--serif);font-size:44px;line-height:1.05;color:#fff;display:flex;align-items:baseline;gap:10px}.twxt small{font-family:var(--sans);font-size:16px;color:#DCE2F2}
+.twxhl{font-size:13px;color:#C7CEE3;margin-top:2px}
+.twxd{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:auto}
+.twxd span{display:flex;flex-direction:column;align-items:center;background:rgba(255,255,255,.05);border-radius:14px;padding:6px 0}
+.twxd i{font-style:normal;font-size:11px;letter-spacing:1px;text-transform:uppercase;color:#A9B6D6}.twxd b{font-family:var(--serif);font-weight:400;font-size:24px;color:#fff;line-height:1.1}.twxd small{font-size:12px;color:#A9B6D6}
 .tripstory .sc.rough{border-color:#F0B25E;background:rgba(255,236,206,.8)}
 .tdays{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;padding:18px 22px}
 .tdays div{display:flex;flex-direction:column;gap:2px}.tdays span{font-size:13px;letter-spacing:1px;text-transform:uppercase;color:var(--mute);font-weight:600}
