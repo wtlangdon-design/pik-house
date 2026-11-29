@@ -2332,7 +2332,7 @@ ${dimmable(e) && isOn ? html`<input class="ldim" type="range" min="1" max="100" 
     if (dry) acts.push("plants");
     if (this.dinnersScore() >= 5) acts.push("dinners");
     const edit: string[] = [];
-    if (this.hikes().length && !this.hikes().every((h) => h.done)) edit.push("hikes");
+    if (this.hikes().length && !this.hikes().every((h) => h.done) && this.hikeDoable()) edit.push("hikes");
     if (this.cellarItems.length) edit.push("cellar");
     if (this.dinners().length && !acts.includes("dinners")) edit.push("dinners");
     const hero = acts.find((a) => a === "smoker" || a === "trip");
@@ -2357,6 +2357,15 @@ ${dimmable(e) && isOn ? html`<input class="ldim" type="range" min="1" max="100" 
     const under = mode === "priority" ? rest.slice(0, 2) : [];
     const strips = mode === "priority" ? ahead : (mode === "busy" ? rest.slice(0, 2) : ahead.concat(rest.slice(0, 1)));
     return { mode, feat, mid, strips, under };
+  }
+  /** A hike is worth featuring when one can still be finished in daylight today, or the weekend is coming (Thu/Fri). */
+  private hikeDoable(): boolean {
+    const wd = new Date(this.now).getDay();
+    if (wd === 4 || wd === 5) return true;
+    if (wd !== 6 && wd !== 0) return false;
+    const set = Date.parse(String(this.S(this.C.sun)?.attributes.next_setting || ""));
+    if (!isFinite(set) || set - this.now > 14 * 3600e3) return false;
+    return this.hikes().some((h) => { const hr = (h.miles ? h.miles / 2.5 : 0) + (h.gain ? (h.gain / 1000) * 0.5 : 0); return !h.done && hr > 0 && set - 30 * 60e3 - hr * 3600e3 - (h.drive || 0) * 60e3 - 10 * 60e3 > this.now; });
   }
   private hybridGrid(lift: string, busyCal: boolean): TemplateResult {
     this._accents = 0;
@@ -2720,7 +2729,8 @@ ${shown.length ? html`<div class="edrooms" role="list">${shown.map((g) => html`<
     const play = () => { this.log("music", "tap"); if (last) this.playAgain(last); else this.svc("media_player", "media_play", {}, { entity_id: id }); this.flash("Starting it on the Echo…"); };
     const t = title.replace(/\s*\(feat\..*?\)/i, "");
     return html`<div class="ed edmusic"><span class="edlb">${title ? "Recently played" : "Music"}</span>
-<div class="edrow">${pic ? html`<img src=${pic} alt="" referrerpolicy="no-referrer">` : html`<span class="edcover" aria-hidden="true"><i>${t}</i></span>`}<span class="edmt"><b class="edserif">${t || "Nothing yet"}</b><span>${title ? artist || "Play again" : "Say “Hey Luna, play…”"}</span></span>
+<b class="edserif edmtitle">${t || "Nothing yet"}</b>
+<div class="edrow">${pic ? html`<img src=${pic} alt="" referrerpolicy="no-referrer">` : html`<span class="edcover" aria-hidden="true"><i>${t}</i></span>`}<span class="edmt"><span>${title ? artist || "Play again" : "Say “Hey Luna, play…”"}</span></span>
 ${title ? html`<button type="button" class="edplay" aria-label=${"Play " + t + " again"} @click=${play}><svg viewBox="0 0 12 14" aria-hidden="true"><path d="M2 1.5v11l9-5.5z" fill="currentColor"></path></svg></button>` : nothing}</div></div>`;
   }
   /** A low-relevance subject as a small editorial strip, still recognisable by its artwork. */

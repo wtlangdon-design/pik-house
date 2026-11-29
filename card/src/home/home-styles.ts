@@ -1188,4 +1188,8 @@ button.edlink{all:unset;cursor:pointer;font-size:13px;font-weight:700;text-decor
 .home.hy .now .c.unk{background:transparent!important;border:1.5px solid}
 /* focus */
 .ed button:focus-visible,.edbtn:focus-visible,.edplay:focus-visible,.edctlbtn:focus-visible,.edbtn2:focus-visible,.edpill:focus-visible{outline:2px solid #F5C48A;outline-offset:2px}
+.hym>.m-plants{flex:0 0 calc((100% - 28px) * .35)}.hym>.m-energy{flex:0 0 calc((100% - 28px) * .4)}
+.edmtitle{font-size:18px;line-height:1.1;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.edmusic .edrow{align-items:center}.edmusic img,.edmusic .edcover{width:36px;height:36px}.edmt{flex:1}
+.edstats b{font-size:20px}
 `;
