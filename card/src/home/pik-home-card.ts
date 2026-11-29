@@ -2040,7 +2040,7 @@ ${first ? html`<div style="color: #F0B25E">• Tomorrow ${/T/.test(first.start) 
     const busy = !talking && today.filter((r) => !r.past).length > 2;
     // hybrid: on an empty day Pik gets room to breathe and Up next shrinks to what it holds
     const idle = this.hy && !talking && !today.filter((r) => !r.past).length && !this.nowFeed(feed, ["outside", "weather", "hikes", "dinners", "trip", "deliveries"]).length;
-    const halo = html`<div class=${"halo" + (busy ? " sm" : idle ? " lg" : "")}><button type="button" class=${"pikbtn pik " + pikCls} aria-label="Talk to Pik" @click=${() => this.tapPik()}>${pikArt("Pik")}</button></div>`;
+    const halo = html`<div class=${"halo" + (busy ? " sm" : idle ? " big" : "")}><button type="button" class=${"pikbtn pik " + pikCls} aria-label="Talk to Pik" @click=${() => this.tapPik()}>${pikArt("Pik")}</button></div>`;
     const chips = html`<div class="uschips">${people.map((p) => {
       const st = this.S(p.person);
       const where = !st ? "" : st.state === "home" ? "home" : "away";

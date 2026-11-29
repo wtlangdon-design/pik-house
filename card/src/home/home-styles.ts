@@ -910,7 +910,7 @@ button:focus-visible,[role=button]:focus-visible,a:focus-visible{outline:2px sol
 @container (min-height: 560px){.ptile .plhead{display:flex}.ptile .prows{justify-content:flex-end;padding-bottom:6px}}
 
 /* ---- hybrid home (prototype): sized by what matters ---- */
-.home.hy .halo.lg{width:212px;height:212px}.home.hy .halo.lg .pikbtn svg{width:190px;height:190px}
+.home.hy .halo.big{width:212px;height:212px}.home.hy .halo.big .pikbtn svg{width:190px;height:190px}
 .home.hy.idle .halo{margin:auto 0}.home.hy.idle .panel.now{flex:none}.home.hy.idle .panel.now .rows{flex:none}
 .hyg{display:grid;grid-template-columns:minmax(0,2.45fr) minmax(0,1.55fr) minmax(0,1fr);gap:14px;min-height:0}
 .hyf,.hym{display:flex;flex-direction:column;gap:14px;min-height:0;min-width:0}
