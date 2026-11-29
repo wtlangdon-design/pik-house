@@ -1,0 +1,8 @@
+# Privacy: where Tyler and Charlie are is only ever "home" or "away" right now.
+# Home Assistant keeps no history of it: no home/away log, no location trail.
+# (Automations and the house screen only read the current state, which still works.)
+recorder:
+  exclude:
+    entity_globs:
+      - person.*
+      - device_tracker.*
