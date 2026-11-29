@@ -1240,4 +1240,53 @@ button.edlink{all:unset;cursor:pointer;font-size:13px;font-weight:700;text-decor
 button[disabled]{cursor:not-allowed}
 .lrow .ltog[disabled]{opacity:.55}
 .edoffl{grid-column:2/4;font-size:12px;font-style:italic;opacity:.9;text-align:right}
+
+/* smoker (native): charcoal and ember; live numbers lead, freshness and lost probes in words */
+.edsmoke{background:radial-gradient(ellipse at 88% 105%,#9C4D2B 0%,transparent 58%),radial-gradient(ellipse at 0% 0%,#4D3A31 0%,transparent 60%),linear-gradient(160deg,#392A24,#211714);color:#FFF1E4}
+.edsmoke .edeb{color:#F4BF97}
+.edsmoke .edh em{color:#FFC98F}
+.edsmoke.done .edh em{color:#FFD9A0}
+.edwisp{position:absolute;right:6px;bottom:0;height:100%;width:auto;z-index:-1;pointer-events:none}
+.edprobes{display:flex;flex-direction:column;gap:10px;margin-top:2px;min-height:0;overflow:hidden}
+.edprobe{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;row-gap:5px;align-items:baseline}
+.edprobe .edpn{font-size:14.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.edprobe b.num{font-family:var(--serif);font-weight:400;font-size:30px;line-height:1;letter-spacing:-.5px}
+.edprobe .edpl{font-size:13px;font-weight:700;color:#FFC2A8}
+.edprobe .edtrack{grid-column:1/-1;position:relative;height:6px;border-radius:3px;background:rgba(255,231,207,.16)}
+.edprobe .edtrack i{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:#F0A868}
+.edprobe.fin .edtrack i{background:#FFD38A}
+.edprobe .edtrack b{position:absolute;top:-3px;width:2px;height:12px;margin-left:-2px;background:#FFE9CF;border-radius:1px}
+.edprobe .edpt{grid-column:1/-1;font-size:12px;color:#EBD3BF}
+.edprobe.fin .edpt{color:#FFD9A0;font-weight:700}
+.edprobe.lost .edpt,.edprobe.stale .edpt{color:#FFC2A8;font-weight:600}
+.edsmoke .edfoot{color:#EBD3BF;border-top-color:rgba(255,231,207,.18)}
+/* deliveries (native): cream paper and a small parcel */
+.eddel{background:#FAF5EA;box-shadow:inset 0 0 0 1px #E4D8C6;color:#46382C;cursor:default}
+.eddel .edeb{color:#8E6447}
+.edparcel{position:absolute;right:14px;top:12px;width:92px;height:auto;z-index:-1;opacity:.9}
+.eddrows{display:flex;flex-direction:column;gap:10px;margin-top:4px;min-height:0;overflow:hidden}
+.eddrow{display:flex;align-items:center;gap:12px;justify-content:space-between;padding-top:10px;border-top:1px solid #E6DACB}
+.eddrow .edtx{display:flex;flex-direction:column;min-width:0;gap:2px}
+.eddrow .edtx b{font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.eddrow .edtx span{font-size:13px;color:#6B5A4B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.eddrow .edacts{display:flex;gap:8px;flex:none}
+.eddel .edpill{background:#6E4A33;color:#FFF4E7}
+.eddel .edbtn2{color:#46382C;border-color:#BCA58D}
+/* dinners (native): warm kitchen paper and a pot */
+.eddin2{background:radial-gradient(ellipse at 100% 0%,#F5D2B4 0%,transparent 62%),linear-gradient(150deg,#F7E7D6,#EECDB2);color:#43281D;cursor:default}
+.eddin2 .edeb{color:#8A4A2F}
+.eddin2 .edh em{color:#A4462A}
+.eddin2 .eds{color:#5C3B2C}
+.edpot{position:absolute;right:12px;top:10px;width:110px;height:auto;z-index:-1;opacity:.85}
+.edprep{margin:0;font-size:13.5px;line-height:1.35;background:rgba(255,255,255,.55);border-radius:12px;padding:8px 12px;color:#4A2C20}
+.edprep b{font-weight:700;margin-right:4px}
+.eddlist{display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.eddl{all:unset;cursor:pointer;display:grid;grid-template-columns:76px minmax(0,1fr) auto;gap:10px;align-items:baseline;padding:9px 0;border-top:1px solid rgba(124,72,48,.18);font-size:14px}
+.eddl i{font-style:normal;font-size:11.5px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#8A4A2F}
+.eddl span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.eddl u{text-decoration:none;font-size:12.5px;font-weight:700;color:#8A4A2F}
+.eddl:focus-visible{outline:2px solid #8A4A2F;outline-offset:2px;border-radius:6px}
+.eddin2 .edfoot{color:#5C3B2C;border-top-color:rgba(124,72,48,.2)}
+.eddin2 .edpill{background:#7A3B24;color:#FFF4E7}
+.hyf>.f-smoker,.hyf>.f-del,.hyf>.f-din{display:flex}
 `;

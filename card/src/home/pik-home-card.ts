@@ -2487,9 +2487,9 @@ ${this.cmdNote("light:" + id, "sheet")}
       if (id === "plants") return this.edWrap(id, lift, this.edPlants(true, pl.mode === "busy"), "f-plants");
       if (id === "hikes") return this.edWrap(id, lift, this.edHikes(), "f-hikes");
       if (id === "cellar") return this.edWrap(id, lift, this.edCellar(), "f-cellar");
-      if (id === "smoker") return this.edWrap(id, lift, this.smokeTile(), "f-smoker");
-      if (id === "deliveries") return this.edWrap(id, lift, this.deliveriesTile(), "f-del");
-      if (id === "dinners") return this.edWrap(id, lift, this.dinnersTile(), "f-din");
+      if (id === "smoker") return this.edWrap(id, lift, this.edSmoker(), "f-smoker");
+      if (id === "deliveries") return this.edWrap(id, lift, this.edDeliveries(), "f-del");
+      if (id === "dinners") return this.edWrap(id, lift, this.edDinners(), "f-din");
       if (id === "ahead") return this.edWrap(id, lift, this.edAhead(), "f-ahead");
       if (id === "week") return this.edWrap(id, lift, this.edWeek(), "f-week");
       return html``;
@@ -2868,6 +2868,88 @@ ${shown.length ? html`<div class="edrooms" role="list">${shown.map((g) => html`<
 <b class="edserif edmtitle">${t || "Nothing yet"}</b>
 <div class="edrow">${pic ? html`<img src=${pic} alt="" referrerpolicy="no-referrer">` : html`<span class="edcover" aria-hidden="true"><i>${t}</i></span>`}<span class="edmt"><span title=${[title, artist].filter(Boolean).join(" · ")}>${title ? artist || "Play again" : "Say “Hey Luna, play…”"}</span></span>
 ${title ? html`<button type="button" class="edplay" aria-busy=${this.cmds.busy("music") ? "true" : "false"} aria-label=${"Play " + t + (artist ? " by " + artist : "") + " again"} @click=${play}><svg viewBox="0 0 12 14" aria-hidden="true"><path d="M2 1.5v11l9-5.5z" fill="currentColor"></path></svg></button>` : nothing}</div>${this.cmdNote("music", "dark")}</div>`;
+  }
+  /**
+   * The smoker during a cook. Live probe values lead; every number says how fresh it is; a probe that stops
+   * reading mid-cook says so (it isn't hidden, and it isn't treated as the cook ending). The tile only exists
+   * while input_boolean.smoke_on is on, so a finished or abandoned cook never shows here as a fault.
+   */
+  private smokeProbes(): Array<{ id: string; n: number; food: string; kind: string; v: number; target: number; age: number; eta: number; flat: boolean; reading: boolean; named: boolean }> {
+    const sm = this.C.smoke!;
+    return sm.probes.map((id, i) => {
+      const e = this.S(id);
+      const at = (e?.attributes || {}) as Record<string, unknown>;
+      const raw = String(at.food || this.S("input_text.smoke_probe_" + (i + 1) + "_food")?.state || "");
+      const named = !!raw && !["unknown", "unavailable"].includes(raw);
+      const v = e ? parseFloat(e.state) : NaN;
+      const upd = e ? Date.parse(e.last_updated || e.last_changed || "") : NaN;
+      return { id, n: i + 1, food: named ? raw : "Probe " + (i + 1), kind: String(at.kind || (/^(smoker|pit|grill)$/i.test(raw) ? "smoker" : "food")), v, target: Number(at.target) || 0, age: isFinite(upd) ? Math.max(0, this.now - upd) : NaN, eta: Number(at.eta_min), flat: !!at.flat, reading: isFinite(v), named };
+    }).filter((p) => p.reading || p.named);
+  }
+  private edSmoker(): TemplateResult {
+    const sm = this.C.smoke!;
+    const ps = this.smokeProbes();
+    const pit = ps.find((p) => p.kind === "smoker");
+    const foods = ps.filter((p) => p.kind !== "smoker");
+    const st = this.S("input_datetime.smoke_started");
+    const ts = st ? Number(st.attributes.timestamp) : NaN;
+    const since = isFinite(ts) && ts > 0 ? ts * 1000 : st && st.state && !["unknown", "unavailable"].includes(st.state) ? Date.parse(st.state.replace(" ", "T")) : NaN;
+    const mins = isFinite(since) ? Math.max(0, Math.round((this.now - since) / 60000)) : NaN;
+    const dur = (m: number) => (m >= 60 ? Math.floor(m / 60) + "h " + p2(m % 60) + "m" : Math.round(m) + " min");
+    const stale = (p: { age: number }) => isFinite(p.age) && p.age > 5 * 60e3;
+    const done = foods.filter((p) => p.reading && p.target > 0 && p.v >= p.target);
+    const lost = ps.filter((p) => !p.reading);
+    const lead = done[0] || foods.filter((p) => p.reading && p.target).sort((a, b) => (b.v / b.target) - (a.v / a.target))[0] || foods.find((p) => p.reading);
+    const nm = (p: { food: string }) => p.food.toLowerCase();
+    const head = done.length ? ["Pull the", nm(done[0]) + "."] : lead ? [cap1(lead.food) + " at", Math.round(lead.v) + "°."] : pit && pit.reading ? ["Smoker at", Math.round(pit.v) + "°."] : ["Waiting for", "the Inkbird."];
+    const sub = done.length ? "It reached " + done[0].target + "°. Rest it before slicing."
+      : lead && lead.target ? "Pulling at " + lead.target + "°" + (lead.flat ? " · holding steady (the stall)" : isFinite(lead.eta) && lead.eta > 0 ? " · about " + dur(lead.eta) + " at this pace" : "")
+      : lead ? "No pull temperature set for it." : pit && pit.reading ? "Plug a probe into the food and it shows up here." : "No probe is reading yet.";
+    return html`<button type="button" class=${"ed edsmoke" + (done.length ? " done" : "") + (lost.length ? " warn" : "")} aria-label="Smoker: open the smoking page" @click=${() => this.open("smoker", () => sm.path && this.navigate(sm.path))}>
+<svg class="edwisp" viewBox="0 0 120 200" aria-hidden="true">${svg`${[22, 60, 98].map((x, i) => svg`<path d=${`M${x} 210 C${x - 16} 160 ${x + 18} 120 ${x} 76 C${x - 12} 46 ${x + 8} 24 ${x} -6`} fill="none" stroke="#FFE7CF" stroke-opacity=${0.09 - i * 0.02} stroke-width=${9 - i * 2} stroke-linecap="round"></path>`)}`}</svg>
+<span class="edeb">The smoker${isFinite(mins) ? " · " + dur(mins) + " in" : ""}</span>
+${this.edH(head[0], head[1], "edh", true)}
+<p class="eds">${sub}</p>
+<div class="edprobes" role="list">${foods.map((p) => { const f = p.reading && p.target ? Math.max(0, Math.min(1, (p.v - 40) / (p.target - 40))) : 0; const fin = p.reading && p.target > 0 && p.v >= p.target;
+      return html`<div role="listitem" class=${"edprobe" + (fin ? " fin" : "") + (!p.reading ? " lost" : stale(p) ? " stale" : "")} aria-label=${p.food + ": " + (p.reading ? Math.round(p.v) + "°" + (p.target ? ", pulling at " + p.target + "°" : "") : "probe not reading")}>
+<span class="edpn" title=${p.food}>${p.food}</span>
+${p.reading ? html`<b class="num">${Math.round(p.v)}°</b>` : html`<b class="edpl">Not reading</b>`}
+${p.reading && p.target ? html`<span class="edtrack" aria-hidden="true"><i style=${"width: " + f * 100 + "%"}></i><b style="left: 100%"></b></span>` : html`<span></span>`}
+<span class="edpt">${!p.reading ? "Check the probe and the Inkbird" : fin ? "Done · pull it" : p.target ? "to " + p.target + "°" : "no target"}${p.reading && stale(p) ? " · reading " + Math.round(p.age / 60000) + " min old" : ""}</span></div>`; })}</div>
+<div class="edfoot"><span>${pit ? (pit.reading ? "Smoker " + Math.round(pit.v) + "°" + (pit.target ? " · set " + pit.target + "°" : "") + (stale(pit) ? " · " + Math.round(pit.age / 60000) + " min old" : "") : "Smoker probe not reading") : "No smoker probe set"}${isFinite(since) ? " · started " + hmA(new Date(since)) : ""}</span><span class="edlink">Smoking page ›</span></div></button>`;
+  }
+  /** Deliveries on the way: what, when, the live map if the app gave one, and "Got it" (confirmed by the list). */
+  private edDeliveries(): TemplateResult {
+    const ds = this.deliveries();
+    const one = ds[0];
+    return html`<div class="ed eddel">${this.edParcel()}
+<span class="edeb">On the way${ds.length > 1 ? " · " + ds.length : ""}</span>
+${one ? this.edH(ds.length > 1 ? ds.length + " deliveries" : one.title.replace(/\.$/, "") + ".", ds.length > 1 ? "coming today." : "", "edh", ds.length > 1) : this.edH("Nothing on the way.", "", "edh sm")}
+<div class="eddrows" role="list">${ds.map((f) => html`<div role="listitem" class="eddrow"><span class="edtx"><b title=${f.title}>${f.title}</b>${f.detail ? html`<span title=${f.detail}>${f.detail}</span>` : nothing}</span>
+<span class="edacts">${f.open ? html`<button type="button" class="edbtn2" @click=${() => { this.log("deliveries", "open"); window.open(f.open, "_blank", "noopener"); }}>Live map</button>` : nothing}<button type="button" class="edpill" ?disabled=${this.cmds.busy("g:feed")} @click=${() => { this.log("deliveries", "tap"); f.done(); }}>Got it</button></span></div>`)}</div>
+${this.cmds.get("g:feed") ? this.cmdNote("g:feed") : nothing}</div>`;
+  }
+  private edParcel(): TemplateResult {
+    return html`<svg class="edparcel" viewBox="0 0 120 100" aria-hidden="true">${svg`<path d="M20 34 L60 16 L100 34 L100 78 L60 96 L20 78 Z" fill="#E9C99D"></path><path d="M20 34 L60 52 L100 34" fill="none" stroke="#C99A69" stroke-width="2"></path><path d="M60 52 V96" stroke="#C99A69" stroke-width="2"></path><path d="M40 25 L80 43 V58" fill="none" stroke="#F6E6CC" stroke-width="7"></path>`}</svg>`;
+  }
+  /** Dinners: tonight first (with its recipe), anything to do tonight for tomorrow, then the rest of the week. */
+  private edDinners(): TemplateResult {
+    const ds = this.dinners();
+    const tonight = ds.find((d) => this.dayWord(d.day) === "Tonight");
+    const tmrw = ds.find((d) => this.dayWord(d.day) === "Tomorrow");
+    const prep = tmrw && /thaw|soak|marinat|brine|overnight|defrost/i.test(tmrw.notes) ? tmrw.notes : "";
+    const rest = ds.filter((d) => d !== tonight).slice(0, 4);
+    const open = (d: { title: string; url: string; notes: string }) => { this.log("dinners", "open"); if (d.url) window.open(d.url, "_blank", "noopener"); else this.openStory("dinners"); };
+    return html`<div class="ed eddin2">${this.edPot()}
+<span class="edeb">Dinners${tonight ? " · tonight" : ""}</span>
+${tonight ? this.edH("Tonight:", tonight.title + ".", "edh", true) : this.edH("Nothing planned", "tonight.", "edh sm")}
+${tonight && tonight.notes ? html`<p class="eds">${tonight.notes}</p>` : nothing}
+${prep ? html`<p class="edprep"><b>For tomorrow</b> ${prep}</p>` : nothing}
+<div class="eddlist" role="list">${rest.map((d) => html`<button type="button" role="listitem" class="eddl" @click=${() => open(d)}><i>${this.dayWord(d.day)}</i><span title=${d.title}>${d.title}</span>${d.url ? html`<u>Recipe ›</u>` : nothing}</button>`)}</div>
+<div class="edfoot">${tonight && tonight.url ? html`<button type="button" class="edpill" @click=${() => open(tonight)}>Tonight's recipe</button>` : html`<span>${ds.length ? ds.length + (ds.length === 1 ? " dinner" : " dinners") + " planned" : "Plan dinners by asking Pik"}</span>`}<button type="button" class="edlink" @click=${() => this.openStory("dinners")}>The week's dinners ›</button></div></div>`;
+  }
+  private edPot(): TemplateResult {
+    return html`<svg class="edpot" viewBox="0 0 140 110" aria-hidden="true">${svg`<path d="M30 52 H110 V78 Q110 98 90 98 H50 Q30 98 30 78 Z" fill="#C8644A"></path><rect x="24" y="46" width="92" height="9" rx="4.5" fill="#E2896B"></rect><path d="M30 60 H14 M110 60 H126" stroke="#C8644A" stroke-width="6" stroke-linecap="round"></path><path d="M58 38 C52 28 64 22 58 10 M78 38 C72 28 84 22 78 10" fill="none" stroke="#F7D9C4" stroke-width="3" stroke-linecap="round" opacity=".7"></path>`}</svg>`;
   }
   /** A low-relevance subject as a small editorial strip, still recognisable by its artwork. */
   private edStrip(id: string): TemplateResult {
