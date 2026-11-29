@@ -2720,7 +2720,7 @@ ${sunLine ? html`<span class="edsun">${sunLine}</span>` : nothing}</button>`;
     const open = (room: string) => { this.log("inside", "open"); this.lightsRoom = room; this.sheet = "lights"; this.requestUpdate(); };
     const line = !n ? "All lights are off." : lit.length === 1 ? "Just the " + lit[0].name.toLowerCase() + "." : "On in " + lit.length + " rooms.";
     const mp = this.C.echo && this.S(this.C.echo.media_player);
-    const shown = lit.slice(0, mp && mp.state === "playing" ? 3 : 5);
+    const shown = lit.slice(0, mp && mp.state === "playing" ? 2 : 5);
     const off = gs.length - lit.length;
     return html`<div class="ed edlights"><span class="edlb">Lights · ${n ? n + " on" : "all off"}</span><b class="edserif">${line}</b>
 ${shown.length ? html`<div class="edrooms" role="list">${shown.map((g) => html`<span role="listitem" class="edroom"><span>${g.name}</span><span class="num"><i aria-hidden="true"></i>${g.on}${g.on < g.n ? " of " + g.n : ""} on</span></span>`)}</div>` : nothing}

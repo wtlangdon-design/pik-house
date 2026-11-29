@@ -1209,4 +1209,5 @@ button.edlink{all:unset;cursor:pointer;font-size:13px;font-weight:700;text-decor
 .hyg.playing .hyr>.r-music{flex:0 0 215px}.hyg.playing .hyr>.r-lights{flex:0 0 auto}
 .edout{container-type:size}.edhrs{display:grid;grid-template-columns:repeat(3,1fr);row-gap:6px}.edhrs span:nth-child(n+4){display:none}
 @container (min-height:250px){.edhrs span:nth-child(n+4){display:flex}}
+.hyg.playing .hyr>.r-music{flex:0 0 196px}.hyg.playing .hyr>.r-out{min-height:118px}.hyg.playing .edout .eds{display:none}
 `;
