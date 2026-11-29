@@ -750,7 +750,7 @@ export class PikHomeCard extends LitElement {
       stops(t.e.summary + "\n" + (t.e.description || "")).forEach((st) => pts.push({ code: st.code, time: st.at || "", what: st.final ? "Arrives" : "Connect" }));
     }
     // the hero: the itinerary as artwork (a dashed arc over the ridgeline), each airport in its own local time
-    if (this.hy && this.tsize === "L" && pts.length >= 2) {
+    if (this.hy && pts.length >= 2) {
       const n = pts.length, X = (i: number) => 8 + (84 * i) / (n - 1), Y = (i: number) => (i % 2 ? 62 : 52);
       const d = pts.map((_, i) => (i ? `Q ${(X(i - 1) + X(i)) / 2} ${i % 2 ? 8 : 92} ${X(i)} ${Y(i)}` : `M ${X(0)} ${Y(0)}`)).join(" ");
       const art = html`<div class="trart"><svg class="trsky" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${svg`
@@ -1413,9 +1413,9 @@ ${t ? html`<div class="edaily col"><div><b>${t.solar.toFixed(1)}<small> kWh</sma
     };
     return html`<div class="tile ptile" role="button" tabindex="0" @click=${() => this.open("plants", () => this.C.plants_path && this.navigate(this.C.plants_path))}>
 <svg class="leaves" viewBox="0 0 200 200" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">${svg`<g fill="#9FD18B" fill-opacity=".07"><path d="M200 60 C150 70 120 110 130 170 C170 160 200 120 200 60Z"></path><path d="M170 200 C160 150 180 110 230 95 C235 140 215 180 170 200Z"></path><path d="M120 200 C105 165 120 130 160 120 C165 155 150 185 120 200Z"></path></g>`}</svg>
-${((pl) => html`<span class="eb" style=${"position: relative; color: " + (pl.tone === "dry" ? "#FFB27A" : pl.tone === "quiet" ? "#C9D6C2" : "#A8D99A")}>${ico("plants")}${pl.text}</span>`)(this.plantsLine())}
+${((pl) => html`<span class="eb" style=${"position: relative; color: " + (pl.tone === "dry" ? "#FFB27A" : pl.tone === "quiet" ? "#C9D6C2" : "#A8D99A")}>${ico("plants")}${this.hy ? "Plants · " + (dry.length ? "today" : gs.length && gs.every((g) => g.state === "offline") ? "sensors offline" : gs.some((g) => g.state === "offline") ? gs.filter((g) => g.state === "offline").length + " offline" : "all reporting") : pl.text}</span>`)(this.plantsLine())}
 <div class="plhead"><b>${dry.length ? "Check the " + dry.map((g) => g.room.toLowerCase()).join(" and ") + "." : gs.length && gs.every((g) => g.state === "offline") ? "The sensors aren't reporting." : "No watering due today."}</b><span>${dry.length ? (dry.length > 1 ? "Their sensors are" : "Its sensor is") + " below the watering line. Check the soil; water if it's dry." : next ? "First to check: " + next.room + "." : ""}</span></div>
-<div class="prows">${gs.map((g) => html`<div class=${"prow2" + (g.dry ? " dry" : "")}><span class="pi">${plantIcon(g.room, 15, g.dry ? "#FFB27A" : "#A8D99A")}</span><span class="pn">${g.room}</span><span class="pb"><i style=${"width: " + (g.live ? Math.min(100, (g.m / 60) * 100) : 0) + "%"}></i><u style=${"left: " + Math.min(100, (g.thr / 60) * 100) + "%"}></u></span><b>${g.live ? g.m + "%" : "—"}</b></div>`)}</div><div class="pfoot"><span>${total ? total + " plants · " : ""}${dry.length ? (dry.length > 1 ? dry.length + " groups need water" : "below its line") : next ? "next up: " + next.room + ", " + (next.m - next.thr) + " pts to spare" : gs.length + " groups"}</span>${dry.length && this.C.plants_quiet ? html`<button type="button" class="pwater" @click=${watered}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 C5.5 5 4 7.2 4 9.6 a4 4 0 0 0 8 0 C12 7.2 10.5 5 8 1.5Z" fill="currentColor"></path></svg>Watered</button>` : nothing}</div></div>`;
+<div class="prows">${gs.map((g) => html`<div class=${"prow2" + (g.dry ? " dry" : "")}><span class="pi">${plantIcon(g.room, 15, g.dry ? "#FFB27A" : "#A8D99A")}</span><span class="pn">${g.room}</span><span class="pb"><i style=${"width: " + (g.live ? Math.min(100, (g.m / 60) * 100) : 0) + "%"}></i><u style=${"left: " + Math.min(100, (g.thr / 60) * 100) + "%"}></u></span><b>${g.live ? g.m + "%" : "—"}</b></div>`)}</div><div class="pfoot"><span>${total ? total + " plants · " : ""}${dry.length ? (dry.length > 1 ? dry.length + " groups need water" : "1 group below its line") : next ? "next up: " + next.room + ", " + (next.m - next.thr) + " pts to spare" : gs.length + " groups"}</span>${dry.length && this.C.plants_quiet ? html`<button type="button" class="pwater" @click=${watered}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 C5.5 5 4 7.2 4 9.6 a4 4 0 0 0 8 0 C12 7.2 10.5 5 8 1.5Z" fill="currentColor"></path></svg>Watered</button>` : nothing}</div></div>`;
   }
 
   private insideTile(): TemplateResult {
@@ -2333,10 +2333,18 @@ ${dimmable(e) && isOn ? html`<input class="ldim" type="range" min="1" max="100" 
     let mode: "quiet" | "priority" | "busy" = "quiet";
     let feat: string[];
     if (hero && !busyCal && acts.length === 1) { mode = "priority"; feat = [hero]; }
-    else if (busyCal || acts.length >= 2) { mode = "busy"; feat = acts.slice(0, 2); if (feat.length < 2 && edit.length) feat.push(edit[0]); }
+    else if (busyCal || acts.length >= 2) {
+      mode = "busy";
+      // today's things before tomorrow's: a flight more than 12 hours out waits below a task for this morning
+      const later = (a: string) => (a === "trip" && !!t && t.dep - this.now > 12 * 3600e3 ? 1 : 0);
+      feat = acts.slice().sort((a, b) => later(a) - later(b)).slice(0, 2);
+      if (feat.length < 2 && edit.length) feat.push(edit[0]);
+    }
     else { feat = edit.slice(0, 2); if (!feat.length && acts.length) feat = acts.slice(0, 1); }
     // the middle column: plants and energy, unless plants moved up; whatever's left becomes a recognisable strip
     const mid = [!feat.includes("plants") && this.groups().length ? "plants" : "", e ? "energy" : ""].filter(Boolean);
+    // a busy day: the week at a glance fills the middle column under energy
+    if (mode === "busy" && mid.length < 2 && this.calEvents.length) mid.push("week");
     const rest = edit.filter((x) => !feat.includes(x));
     const ahead = !feat.includes("trip") && this.tripAhead() ? ["ahead"] : [];
     // under a hero the extras sit as strips beneath it; otherwise they go to the foot of the middle column
@@ -2358,9 +2366,10 @@ ${dimmable(e) && isOn ? html`<input class="ldim" type="range" min="1" max="100" 
       if (id === "hikes") return () => this.hikesTile();
       if (id === "cellar") return () => this.cellarTile();
       if (id === "energy" && e) return () => this.energyTile(e);
+      if (id === "week") return () => this.weekMini();
       return () => html``;
     };
-    const TOPIC: Record<string, Topic> = { trip: "trip", smoker: "smoker", deliveries: "deliveries", plants: "plants", dinners: "dinners", hikes: "hikes", cellar: "cellar", energy: "energy" };
+    const TOPIC: Record<string, Topic> = { week: "week", trip: "trip", smoker: "smoker", deliveries: "deliveries", plants: "plants", dinners: "dinners", hikes: "hikes", cellar: "cellar", energy: "energy" };
     // feature sizes: a hero takes everything; two shared cards split by weight (a map or a hero-ish trip gets more)
     const W: Record<string, number> = { hikes: 2, trip: 1.1, smoker: 1.2, plants: 1, cellar: 0.8, dinners: 0.8, deliveries: 0.8 };
     const fslot = (id: string) => {
@@ -2370,7 +2379,7 @@ ${dimmable(e) && isOn ? html`<input class="ldim" type="range" min="1" max="100" 
     };
     const mslot = (id: string) => {
       const s: Slot = { id, topic: TOPIC[id], area: "", size: "W", cols: [3, 4], body: body(id) };
-      return html`<div class=${"hyw m-" + id} style=${"flex: " + (id === "energy" && pl.mid.length === 1 ? 1.6 : 1) + " 1 0"}>${this.tslot(s, lift)}</div>`;
+      return html`<div class=${"hyw m-" + id} style=${"flex: " + (id === "energy" && pl.mid.length === 1 ? 1.6 : id === "week" ? 0.62 : 1) + " 1 0"}>${this.tslot(s, lift)}</div>`;
     };
     void timers;
     return html`<div class=${"hyg mode-" + pl.mode}>
@@ -2378,6 +2387,17 @@ ${dimmable(e) && isOn ? html`<input class="ldim" type="range" min="1" max="100" 
 <div class="hym">${pl.mid.map(mslot)}${pl.strips.length ? html`<div class="hystack">${pl.strips.map((id) => this.hyStrip(id))}</div>` : nothing}</div>
 <div class="tstack">${stack.map((t) => this.tslot(t, lift))}</div>
 </div>`;
+  }
+  /** The week at a glance: seven days, the flight and plans marked, Pik's week headline. Tap for the full week. */
+  private weekMini(): TemplateResult {
+    const d0 = new Date(this.now); d0.setHours(0, 0, 0, 0);
+    const ymd = (d: Date) => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
+    const days = [...Array(7)].map((_, i) => { const d = new Date(d0); d.setDate(d0.getDate() + i); return d; });
+    const on = (d: Date) => { const k = ymd(d); return this.calEvents.filter((e) => (/T/.test(e.start) ? ymd(new Date(e.start)) === k : e.start <= k && String(e.end || e.start) > k)); };
+    const w = this.week();
+    return html`<button type="button" class="tile wkmini" @click=${() => this.openWeekStory()}>
+<span class="eb">${ico("plans")}This week</span>${w ? html`<b class="wkmh">${w.head}</b>` : nothing}
+<div class="wkms">${days.map((d, i) => { const ev = on(d), fl = ev.some((e) => /\bflight\b/i.test(e.summary)); return html`<span class=${"wkmd" + (i === 0 ? " today" : "") + (fl ? " fl" : ev.length ? " on" : "")}><i>${d.toLocaleDateString([], { weekday: "narrow" })}</i><b>${d.getDate()}</b><em>${fl ? ico("trip", 12) : ev.length ? html`${[...Array(Math.min(3, ev.length))].map(() => html`<u></u>`)}` : nothing}</em></span>`; })}</div></button>`;
   }
   /** A low-relevance subject, small but recognisable: its own colour, a miniature of its artwork, one line. */
   private hyStrip(id: string): TemplateResult {
