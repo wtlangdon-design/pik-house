@@ -1311,4 +1311,7 @@ button[disabled]{cursor:not-allowed}
 .hyed.m-energy .edenergy .edsparkw{flex:1 1 auto;display:flex;flex-direction:column;margin-top:12px;min-height:110px}
 .hyed.m-energy .edsvgw{flex:1 1 auto;min-height:58px;max-height:190px}
 .hyed.m-energy .edspark{position:absolute;inset:0;height:100%}
+.hyg .hyr>.r-music{flex:1 0 auto}
+.edpot{top:auto;bottom:62px;right:14px;width:96px;opacity:.55}
+.eddin2 .edh{padding-right:8px}
 `;

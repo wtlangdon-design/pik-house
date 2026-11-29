@@ -1052,11 +1052,18 @@ ${pts.map((p, i) => html`<div class=${"trpt" + (i === 0 ? " first" : i === n - 1
     const h = this.S(this.C.headline)?.state || "";
     const fresh = h && !["unknown", "unavailable"].includes(h) && Date.now() - Date.parse(this.S(this.C.headline)!.last_changed) < 6 * 3600e3;
     if (fresh) return h;
-    const nx = this.calEvents.find((e) => startMs(e) > this.now);
-    if (nx) return whenWord(nx.start) + ": " + nx.summary + ".";
-    const dry = this.groups().filter((g) => g.dry);
-    if (dry.length) return dry.map((g) => g.room).join(" and ") + " could use water today.";
-    return "All quiet. Nothing needs you right now.";
+    // Pik's own line is stale: a factual line that adds something the tiles don't already say
+    const ppl = (this.C.people || []).map((p) => this.S(p.person)?.state);
+    if (ppl.length && ppl.every((x) => x && x !== "home" && x !== "unknown" && x !== "unavailable")) return "Both of you are out. I'll keep an eye on things.";
+    if (this.calFailed && !this.calEvents.length) return "I can't reach the calendar right now, so plans may be missing.";
+    const t = this.trip();
+    if (t && t.dep - this.now < 20 * 3600e3 && t.dep > this.now) return "A flight " + (new Date(t.dep).getDate() === new Date(this.now).getDate() ? "today" : "tomorrow") + ". Out the door at " + hmA(new Date(t.dep - 3600e3)) + ".";
+    const end0 = new Date(this.now); end0.setHours(23, 59, 59, 999);
+    const left = this.calEvents.filter((e) => /T/.test(e.start) && startMs(e) > this.now && startMs(e) <= end0.getTime());
+    if (left.length >= 4) return "A full day: " + left.length + " more plans, the last at " + hmA(new Date(startMs(left[left.length - 1]))) + ".";
+    if (left.length) { const last = left[left.length - 1]; const fin = Date.parse(last.end) || startMs(last) + 3600e3; return new Date(fin).getHours() < 21 ? "Free from " + hmA(new Date(fin)) + " on." : "A late one tonight."; }
+    if (this.low !== null && this.low <= 32 && new Date(this.now).getHours() >= 12) return "Down to " + this.low + "° tonight.";
+    return "All quiet around here.";
   }
 
   // ---------------- moments ----------------
