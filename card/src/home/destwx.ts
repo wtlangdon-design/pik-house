@@ -126,3 +126,43 @@ export function tzAbbr(code: string, at: number): string {
     return p && !/^GMT/.test(p.value) ? p.value : "";
   } catch (_) { return ""; }
 }
+
+/** The airports after the origin, in order: from the flight legs when the event spells them out (so a trip home to
+ *  RNO, or an origin that isn't RNO, comes out right), otherwise from airport codes found in the text. */
+export function stopsFrom(text: string, home = "RNO"): Stop[] {
+  const ls = legs(text);
+  if (ls.length) return ls.map((l, i) => ({ code: l.to, city: city(l.to), at: l.arr, final: i === ls.length - 1 }));
+  return stops(text, home);
+}
+
+function zoneOffset(zone: string, t: number): number {
+  const p = new Intl.DateTimeFormat("en-US", { timeZone: zone, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).formatToParts(new Date(t));
+  const g = (k: string) => Number((p.find((x) => x.type === k) || { value: "0" }).value);
+  return Date.UTC(g("year"), g("month") - 1, g("day"), g("hour") % 24, g("minute")) - Math.floor(t / 60000) * 60000;
+}
+function zoned(y: number, mo: number, d: number, h: number, mi: number, zone: string): number {
+  const guess = Date.UTC(y, mo - 1, d, h, mi);
+  let r = guess - zoneOffset(zone, guess);
+  r = guess - zoneOffset(zone, r);
+  return r;
+}
+/** The local calendar date at each stop, walking the itinerary forward from takeoff in each airport's own zone, so an
+ *  overnight flight lands on the next day (and its forecast is that day's). Unknown zones keep the departure date. */
+export function stopDates(st: Stop[], depMs: number): string[] {
+  let prev = depMs;
+  const ymdIn = (zone: string, t: number) => new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(t));
+  const local = (t: number) => { const d = new Date(t); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+  return st.map((s) => {
+    const zone = TZ[s.code];
+    const m = s.at ? /(\d{1,2}):(\d{2})\s*([AP])M/i.exec(s.at) : null;
+    if (!zone || !m) return zone ? ymdIn(zone, prev) : local(prev);
+    const h = (Number(m[1]) % 12) + (m[3].toUpperCase() === "P" ? 12 : 0), mi = Number(m[2]);
+    const [y, mo, d] = ymdIn(zone, prev).split("-").map(Number);
+    for (let k = 0; k < 3; k++) {
+      const t = zoned(y, mo, d + k, h, mi, zone);
+      if (t >= prev - 5 * 60e3) { prev = t; return ymdIn(zone, t); }
+    }
+    return ymdIn(zone, prev);
+  });
+}
+

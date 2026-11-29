@@ -93,10 +93,10 @@ export class Commands {
       if (c.st === "pending" || c.st === "slow") {
         if (c.o.confirm && c.o.confirm()) { this.done(c); continue; }
         if (now > c.deadline) {
-          this.set(k, c.o, "timeout", "No confirmation from " + (c.o.device || "the device") + "." + (c.o.now && c.o.now() ? " " + c.o.now() + "." : ""), c.retry);
+          this.set(k, c.o, "timeout", "No confirmation from " + (c.o.device || "the house") + "." + (c.o.now && c.o.now() ? " " + c.o.now() + "." : ""), c.retry);
           continue;
         }
-        if (c.st === "pending" && now > c.slowAt) { c.st = "slow"; c.msg = "Sent. Waiting for " + (c.o.device || "the device") + " to confirm…"; dirty = true; }
+        if (c.st === "pending" && now > c.slowAt) { c.st = "slow"; c.msg = "Sent. Waiting for " + (c.o.device || "the house") + " to confirm…"; dirty = true; }
       } else if (c.st === "ok" && now - c.at > 4000) { this.m.delete(k); dirty = true; }
       else if ((c.st === "fail" || c.st === "timeout" || c.st === "unavailable") && now - c.at > 45000) { this.m.delete(k); dirty = true; }
     }

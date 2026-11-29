@@ -14,7 +14,7 @@ import { LitElement, html, nothing, svg, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { homeStyles } from "./home-styles";
 import { onTrailGeo, trailGeo, trailMap, type LL, type MapTrail } from "./trailmap";
-import { city, destWx, legs, onDay, onDestWx, rough, stops, wxWord as wmoWord, type Leg, type Stop, tzAbbr } from "./destwx";
+import { city, destWx, legs, onDay, onDestWx, rough, stops, stopDates, stopsFrom, wxWord as wmoWord, type Leg, type Stop, tzAbbr } from "./destwx";
 import { batteryGauge, bottleArt, bottleCrop, energyChart, groupRing, ico, niche, onBottleBox, plantIcon, type DayHist, type Pt, type Wine } from "./art";
 import { pikStyles } from "../styles";
 import { pikArt } from "../pik-art";
@@ -300,7 +300,8 @@ export class PikHomeCard extends LitElement {
     return hs.map((h, i) => {
       const g = trailGeo(h.name, home, h.raw.geo);
       // the first screen to find a trail's path saves it on the hike, so every other screen just reads it
-      if (g && !h.raw.geo && !this._geoSaved.has(h.uid) && this.C.hikes) {
+      // one writer only (the kitchen screen, the one bound to Pik's voice), so screens never race to save the same path
+      if (g && !h.raw.geo && !this._geoSaved.has(h.uid) && this.C.hikes && this.V) {
         this._geoSaved.add(h.uid);
         void this.saveGeo(h, g);
       }
@@ -327,8 +328,11 @@ export class PikHomeCard extends LitElement {
     super.disconnectedCallback();
     window.removeEventListener("resize", this.onResize);
     if (this._ro) { this._ro.disconnect(); this._ro = undefined; }
-    this.unsubs.forEach((u) => u());
+    this.unsubs.forEach((u) => { try { u(); } catch (_) { /* already gone */ } });
     this.unsubs = [];
+    this._subGen++;
+    this.subscribing = false;
+    clearTimeout(this._subRetry);
     clearInterval(this._tick);
     clearInterval(this._hideOv);
     clearTimeout(this._cap);
@@ -364,10 +368,14 @@ export class PikHomeCard extends LitElement {
 
   // ---------------- data ----------------
 
+  private _subGen = 0;
+  private _subTries = 0;
+  private _subRetry?: number;
   private async subscribe(): Promise<void> {
     const c = this.H && this.H.connection;
     if (!c) return;
     this.subscribing = true;
+    const gen = this._subGen;
     const subs: Array<Promise<() => void>> = [];
     const todo = (id: string | undefined, set: (items: TodoItem[]) => void) => {
       if (id) subs.push(c.subscribeMessage<{ items: TodoItem[] }>((m) => { set(m.items || []); this.requestUpdate(); }, { type: "todo/item/subscribe", entity_id: id }));
@@ -400,8 +408,17 @@ export class PikHomeCard extends LitElement {
       this.requestUpdate();
     }, "voice_satellite_chat"));
     const got = await Promise.allSettled(subs);
-    got.forEach((r) => { if (r.status === "fulfilled") this.unsubs.push(r.value); });
+    const ok = got.filter((r): r is PromiseFulfilledResult<() => void> => r.status === "fulfilled").map((r) => r.value);
+    // removed from the page (or resubscribed) while these were in flight: drop them instead of leaking them
+    if (gen !== this._subGen || !this.isConnected) { ok.forEach((u) => { try { u(); } catch (_) { /* gone */ } }); this.subscribing = false; return; }
+    this.unsubs.push(...ok);
     this.subscribing = false;
+    // some failed (the connection blipped, a list was missing): try the whole set again, backing off to a minute
+    if (ok.length < got.length) {
+      const wait = Math.min(60000, 5000 * 2 ** this._subTries++);
+      clearTimeout(this._subRetry);
+      this._subRetry = window.setTimeout(() => { if (gen !== this._subGen || !this.isConnected) return; this.unsubs.forEach((u) => { try { u(); } catch (_) { /* gone */ } }); this.unsubs = []; this.subscribe(); }, wait);
+    } else this._subTries = 0;
   }
 
   private refreshCal(): void {
@@ -820,9 +837,10 @@ export class PikHomeCard extends LitElement {
   }
   /** Weather where the flight lands and connects, on the day it gets there. */
   private tripWx(t: { e: CalEvent; dep: number }): Array<{ s: Stop; date: string; hi?: number; lo?: number; temp?: number; code?: number; rain?: number; ready: boolean }> {
-    const d = new Date(t.dep);
-    const date = `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
-    return stops(t.e.summary + "\n" + (t.e.description || "")).map((s) => {
+    const st = stopsFrom(t.e.summary + "\n" + (t.e.description || ""));
+    const dates = stopDates(st, t.dep);
+    return st.map((s, i) => {
+      const date = dates[i];
       const wx = destWx(s.code);
       if (!wx) return { s, date, ready: false };
       const { day, land } = onDay(wx, date, s.at);
