@@ -1702,14 +1702,14 @@ ${prep ? html`<div class="dprep">For tomorrow: ${prep}</div>` : nothing}
       const st = stops(f.summary + "\n" + (f.description || "")).slice(-1)[0];
       hl.push({ icon: "trip", head: dayName(startMs(f)) + (st ? " · " + st.city : ""), body: hmA(new Date(startMs(f))) + " departure. Leave the house at " + hmA(new Date(startMs(f) - 3600e3)) + "." });
     });
-    if (plans.length) hl.push({ icon: "plans", head: plans.length === 1 ? "One plan" : plans.length + " plans", body: plans.slice(0, 3).map((e) => e.summary + " " + (/T/.test(e.start) ? dayName(startMs(e)).slice(0, 3) : "")).join(" · ") + (plans.length > 3 ? " · and more" : "") });
+    if (plans.length) hl.push({ icon: "plans", head: plans.length === 1 ? "One plan" : plans.length + " plans", body: plans.slice(0, 3).map((e) => dayName(/T/.test(e.start) ? startMs(e) : Date.parse(e.start + "T12:00:00")) + ": " + e.summary).join(" · ") + (plans.length > 3 ? " · and more" : "") });
     const rf = destWx("RNO");
     if (rf) {
       const wk = rf.days.filter((d) => d.date >= ymd(days[0]) && d.date <= ymd(days[6]));
       const wet = wk.filter((d) => d.rain >= 50), cold = wk.filter((d) => d.lo <= 20), hot = wk.filter((d) => d.hi >= 95);
       const dn = (x: { date: string }) => new Date(x.date + "T12:00:00").toLocaleDateString([], { weekday: "long" });
       const bits: string[] = [];
-      if (wet.length) bits.push(wmoWord(wet[0].code).replace("Partly cloudy", "Rain") + " likely " + wet.slice(0, 2).map(dn).join(" and "));
+      if (wet.length) bits.push(([71, 73, 75, 77, 85, 86].includes(wet[0].code) ? "Snow" : "Rain") + " likely " + wet.slice(0, 2).map(dn).join(" and "));
       if (cold.length) bits.push("lows near " + Math.min(...cold.map((d) => d.lo)) + "° " + dn(cold[0]));
       if (hot.length) bits.push("highs near " + Math.max(...hot.map((d) => d.hi)) + "°");
       if (wk.length) hl.push({ icon: "weather", head: "Weather in Reno", body: bits.length ? bits.join("; ").replace(/^./, (c) => c.toUpperCase()) + "." : "A settled week: highs " + Math.min(...wk.map((d) => d.hi)) + "–" + Math.max(...wk.map((d) => d.hi)) + "°." });
@@ -1720,6 +1720,7 @@ ${prep ? html`<div class="dprep">For tomorrow: ${prep}</div>` : nothing}
 <div class="h1 wkh">${w.head}</div>
 <div class="wkstrip">${days.map((d) => { const ev = evOn(d), fl = ev.some((e) => /\bflight\b/i.test(e.summary)); return html`<div class=${"wkd" + (ev.length ? " on" : "") + (fl ? " fl" : "")}><span>${d.toLocaleDateString([], { weekday: "short" })}</span><b>${d.getDate()}</b><i>${fl ? ico("trip", 16) : ev.length ? ev.length + (ev.length === 1 ? " plan" : " plans") : "—"}</i></div>`; })}</div>
 <div class="wkhl">${hl.map((h) => html`<div>${ico(h.icon, 20)}<span><b>${h.head}</b>${h.body}</span></div>`)}</div>
+${w.lines.length ? html`<div class="wkpik"><span class="eb">From Pik</span>${w.lines.slice(0, 4).map((l) => html`<p>${l}</p>`)}</div>` : nothing}
 </div>`;
   }
 

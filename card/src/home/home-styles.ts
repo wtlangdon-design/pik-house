@@ -878,4 +878,5 @@ button:focus-visible,[role=button]:focus-visible,a:focus-visible{outline:2px sol
 .wkhl .ico{color:var(--clay);flex:none;margin-top:2px}.wkhl b{display:block;color:var(--ink);font-weight:600}
 .pstory .wkh{font-size:30px!important}.pstory .wkstrip{gap:4px}.pstory .wkd{padding:8px 2px;border-radius:10px}.pstory .wkd b{font-size:22px}.pstory .wkd span{font-size:10px;letter-spacing:.5px}.pstory .wkd i{font-size:10px}
 .pstory .wkhl{grid-template-columns:1fr}.pstory .wkhl div{font-size:15px}
+.wkpik{margin-top:4px;padding:16px 22px;border-radius:18px;background:var(--card);border:1px solid var(--line);display:flex;flex-direction:column;gap:6px}.wkpik .eb{color:var(--clay)}.wkpik p{margin:0;font-family:var(--serif);font-size:20px;line-height:1.35;color:var(--ink)}.pstory .wkpik p{font-size:16px}
 `;
