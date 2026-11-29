@@ -2874,7 +2874,7 @@ ${title ? html`<button type="button" class="edplay" aria-busy=${this.cmds.busy("
    * reading mid-cook says so (it isn't hidden, and it isn't treated as the cook ending). The tile only exists
    * while input_boolean.smoke_on is on, so a finished or abandoned cook never shows here as a fault.
    */
-  private smokeProbes(): Array<{ id: string; n: number; food: string; kind: string; v: number; target: number; age: number; eta: number; flat: boolean; reading: boolean; named: boolean }> {
+  private smokeProbes(): Array<{ id: string; n: number; food: string; short: string; rate: number; kind: string; v: number; target: number; age: number; eta: number; flat: boolean; reading: boolean; named: boolean }> {
     const sm = this.C.smoke!;
     return sm.probes.map((id, i) => {
       const e = this.S(id);
@@ -2883,7 +2883,7 @@ ${title ? html`<button type="button" class="edplay" aria-busy=${this.cmds.busy("
       const named = !!raw && !["unknown", "unavailable"].includes(raw);
       const v = e ? parseFloat(e.state) : NaN;
       const upd = e ? Date.parse(e.last_updated || e.last_changed || "") : NaN;
-      return { id, n: i + 1, food: named ? raw : "Probe " + (i + 1), kind: String(at.kind || (/^(smoker|pit|grill)$/i.test(raw) ? "smoker" : "food")), v, target: Number(at.target) || 0, age: isFinite(upd) ? Math.max(0, this.now - upd) : NaN, eta: Number(at.eta_min), flat: !!at.flat, reading: isFinite(v), named };
+      return { id, n: i + 1, food: named ? raw : "Probe " + (i + 1), short: named ? shortFood(raw) : "Probe " + (i + 1), rate: Number(at.rate), kind: String(at.kind || (/^(smoker|pit|grill)$/i.test(raw) ? "smoker" : "food")), v, target: Number(at.target) || 0, age: isFinite(upd) ? Math.max(0, this.now - upd) : NaN, eta: Number(at.eta_min), flat: !!at.flat, reading: isFinite(v), named };
     }).filter((p) => p.reading || p.named);
   }
   private edSmoker(): TemplateResult {
@@ -2900,8 +2900,8 @@ ${title ? html`<button type="button" class="edplay" aria-busy=${this.cmds.busy("
     const done = foods.filter((p) => p.reading && p.target > 0 && p.v >= p.target);
     const lost = ps.filter((p) => !p.reading);
     const lead = done[0] || foods.filter((p) => p.reading && p.target).sort((a, b) => (b.v / b.target) - (a.v / a.target))[0] || foods.find((p) => p.reading);
-    const nm = (p: { food: string }) => p.food.toLowerCase();
-    const head = done.length ? ["Pull the", nm(done[0]) + "."] : lead ? [cap1(lead.food) + " at", Math.round(lead.v) + "°."] : pit && pit.reading ? ["Smoker at", Math.round(pit.v) + "°."] : ["Waiting for", "the Inkbird."];
+    const nm = (p: { short: string }) => p.short.toLowerCase();
+    const head = done.length ? ["Pull the", nm(done[0]) + "."] : lead ? [cap1(lead.short) + " at", Math.round(lead.v) + "°."] : pit && pit.reading ? ["Smoker at", Math.round(pit.v) + "°."] : ["Waiting for", "the Inkbird."];
     const sub = done.length ? "It reached " + done[0].target + "°. Rest it before slicing."
       : lead && lead.target ? "Pulling at " + lead.target + "°" + (lead.flat ? " · holding steady (the stall)" : isFinite(lead.eta) && lead.eta > 0 ? " · about " + dur(lead.eta) + " at this pace" : "")
       : lead ? "No pull temperature set for it." : pit && pit.reading ? "Plug a probe into the food and it shows up here." : "No probe is reading yet.";
@@ -2912,10 +2912,10 @@ ${this.edH(head[0], head[1], "edh", true)}
 <p class="eds">${sub}</p>
 <div class="edprobes" role="list">${foods.map((p) => { const f = p.reading && p.target ? Math.max(0, Math.min(1, (p.v - 40) / (p.target - 40))) : 0; const fin = p.reading && p.target > 0 && p.v >= p.target;
       return html`<div role="listitem" class=${"edprobe" + (fin ? " fin" : "") + (!p.reading ? " lost" : stale(p) ? " stale" : "")} aria-label=${p.food + ": " + (p.reading ? Math.round(p.v) + "°" + (p.target ? ", pulling at " + p.target + "°" : "") : "probe not reading")}>
-<span class="edpn" title=${p.food}>${p.food}</span>
+<span class="edpn" title=${p.food}>${p.short}</span>
 ${p.reading ? html`<b class="num">${Math.round(p.v)}°</b>` : html`<b class="edpl">Not reading</b>`}
 ${p.reading && p.target ? html`<span class="edtrack" aria-hidden="true"><i style=${"width: " + f * 100 + "%"}></i><b style="left: 100%"></b></span>` : html`<span></span>`}
-<span class="edpt">${!p.reading ? "Check the probe and the Inkbird" : fin ? "Done · pull it" : p.target ? "to " + p.target + "°" : "no target"}${p.reading && stale(p) ? " · reading " + Math.round(p.age / 60000) + " min old" : ""}</span></div>`; })}</div>
+<span class="edpt">${!p.reading ? "Check the probe and the Inkbird" : fin ? "Done · pull it" : (p.target ? "to " + p.target + "°" : "no target") + (p.flat ? " · holding steady" : isFinite(p.rate) && Math.abs(p.rate) >= 1 ? " · " + (p.rate > 0 ? "rising " : "falling ") + Math.round(Math.abs(p.rate)) + "°/hr" : "")}${p.reading && stale(p) ? " · reading " + Math.round(p.age / 60000) + " min old" : ""}</span></div>`; })}</div>
 <div class="edfoot"><span>${pit ? (pit.reading ? "Smoker " + Math.round(pit.v) + "°" + (pit.target ? " · set " + pit.target + "°" : "") + (stale(pit) ? " · " + Math.round(pit.age / 60000) + " min old" : "") : "Smoker probe not reading") : "No smoker probe set"}${isFinite(since) ? " · started " + hmA(new Date(since)) : ""}</span><span class="edlink">Smoking page ›</span></div></button>`;
   }
   /** Deliveries on the way: what, when, the live map if the app gave one, and "Got it" (confirmed by the list). */
@@ -3132,6 +3132,11 @@ ${this.toast ? html`<div class="toast" role="status">${this.toast}</div>` : noth
   }
 }
 
+/** "Brisket (the big 14 lb packer)" → "Brisket": what fits a headline; the full name stays in the tooltip and the smoking page. */
+function shortFood(s: string): string {
+  const t = s.replace(/\s*\(.*?\)\s*/g, " ").split(/,| with | from /i)[0].trim();
+  return t.length > 26 ? t.slice(0, 25).replace(/\s+\S*$/, "") + "…" : t || s;
+}
 function cap1(s: string): string { return s ? s[0].toUpperCase() + s.slice(1) : s; }
 const LAYOUT_KEY = "pik-home-layout";
 let _devLayout: "" | "new" | "classic" | null = null;

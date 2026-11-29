@@ -1289,4 +1289,9 @@ button[disabled]{cursor:not-allowed}
 .eddin2 .edfoot{color:#5C3B2C;border-top-color:rgba(124,72,48,.2)}
 .eddin2 .edpill{background:#7A3B24;color:#FFF4E7}
 .hyf>.f-smoker,.hyf>.f-del,.hyf>.f-din{display:flex}
+.f-smoker .edprobes{flex:1 1 auto;justify-content:center;gap:20px}
+.f-smoker .edprobe b.num{font-size:40px}
+.f-smoker .edprobe .edpn{font-size:16px}
+.f-smoker .edprobe .edpt{font-size:13px}
+.f-smoker .edprobe .edtrack{height:8px}
 `;
