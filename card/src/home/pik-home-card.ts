@@ -2218,6 +2218,37 @@ ${dimmable(e) && isOn ? html`<input class="ldim" type="range" min="1" max="100" 
   }
 
   /** The phone's "The house" row: the same tiles as the kitchen, drawn smaller. */
+  /** The phone's house grid: real compact cards, two across, every control at least 44px. Live or urgent
+   *  things (timers, the smoker, deliveries, music) take the full width with their own tile. */
+  private phCard(id: string, e: Energy | null, timers: PoolTimer[]): TemplateResult {
+    const card = (cls: string, icon: string, eb: string, big: unknown, sub: unknown, tap?: () => void, extra: unknown = nothing) => tap
+      ? html`<button type="button" class=${"pc " + cls} @click=${tap}><span class="eb">${ico(icon)}${eb}</span><b class="pcbig">${big}</b><span class="pcsub">${sub}</span>${extra}</button>`
+      : html`<div class=${"pc " + cls}><span class="eb">${ico(icon)}${eb}</span><b class="pcbig">${big}</b><span class="pcsub">${sub}</span>${extra}</div>`;
+    if (id === "inside") {
+      const c = this.S(this.C.thermostat)!;
+      const cur = Number(c.attributes.current_temperature), sp = Number(c.attributes.temperature);
+      const act = String(c.attributes.hvac_action || "");
+      const nudge = (d: number) => { if (!isFinite(sp)) return; this.log("inside", "tap"); this.svc("climate", "set_temperature", { temperature: Math.round((sp + d) * 2) / 2 }, { entity_id: this.C.thermostat }); };
+      return html`<div class=${"pc pc-in" + (act === "heating" ? " heat" : act === "cooling" ? " cool" : "")}><span class="eb">${ico("inside")}Inside</span>
+<div class="pcrow"><button type="button" class="pcn" aria-label="Cooler" @click=${() => nudge(-0.5)}>−</button><button type="button" class="pcbig" @click=${() => this.moreInfo(this.C.thermostat!)}>${isFinite(cur) ? Math.round(cur) + "°" : "—"}</button><button type="button" class="pcn" aria-label="Warmer" @click=${() => nudge(0.5)}>+</button></div>
+<span class="pcsub">${act === "heating" ? "Heating to " + sp + "°" : act === "cooling" ? "Cooling to " + sp + "°" : isFinite(sp) ? "Set to " + sp + "°" : ""}</span></div>`;
+    }
+    if (id === "outside") {
+      const x = this.outside()[0];
+      const st = this.S(this.C.weather)?.state || "";
+      return card("pc-out" + (x ? " warn" : ""), "weather", x ? "Outside · heads up" : "Outside", this.outTemp(), (this.S(this.C.sun)?.state === "below_horizon" && /^(sunny|clear-night)$/.test(st) ? "Clear" : condWord(st)) + (this.hi !== null ? " · high " + this.hi + "°" : "") + (this.low !== null ? " · low " + this.low + "°" : ""), () => this.moreInfo(this.C.weather!));
+    }
+    if (id === "lights") {
+      const gs = (this.C.lights || []).map((g) => ({ name: g.name, on: g.entities.filter((x) => this.S(x)?.state === "on").length }));
+      const n = gs.reduce((a, g) => a + g.on, 0), rooms = gs.filter((g) => g.on).map((g) => g.name);
+      return card("pc-li" + (n ? " on" : ""), "lights", "Lights", n ? n + " on" : "All off", rooms.length ? rooms.slice(0, 3).join(", ") + (rooms.length > 3 ? " +" + (rooms.length - 3) : "") : "Tap for every room", () => { this.log("inside", "open"); this.lightsRoom = ""; this.sheet = "lights"; this.requestUpdate(); });
+    }
+    if (id === "energy" && e) {
+      return card("pc-en", "solar", "Energy", html`${e.house.toFixed(1)}<small> kW</small>`, e.main.replace(/\.$/, ""), () => { this.log("energy", "open"); this.sheet = "energy"; this.requestUpdate(); }, html`<i class="pcbat" style=${"--p:" + Math.round(e.pct) + "%"}><span>${Math.round(e.pct)}%</span></i>`);
+    }
+    return html`<div class="pc pc-wide">${this.houseTile(id, e, timers)}</div>`;
+  }
+
   private houseTile(id: string, e: Energy | null, timers: PoolTimer[]): TemplateResult {
     if (id === "timers") return this.timersTile(timers);
     if (id === "smoker") return this.smokeTile();
@@ -2279,6 +2310,10 @@ ${hrs.length ? html`<div class="whrs">${hrs.map((x) => html`<span><small>${new D
     const pickRow = picks.filter((c) => c.score > -50).sort((a, b) => b.score - a.score);
     const row = houseRow.map((id) => ({ id })).concat(pickRow.map((c) => ({ id: c.id })));
     const sug = this.rules().filter((r) => r.state === "suggested").length;
+    // a trip in the next day and a half, or tonight's dinner in the afternoon, gets the full width above Up next
+    const tr = this.trip();
+    const feat = pickRow.find((c) => (c.id === "trip" && !!tr && tr.dep - this.now < 36 * 3600e3) || (c.id === "dinners" && c.score >= 5));
+    const rest = pickRow.filter((c) => c !== feat);
     return html`<div class="phonewrap">
 <div class="ph-top">
 <div class="halo ph-halo"><button type="button" class="pikbtn pik p-rest" aria-label="Pik">${pikArt("Pik")}</button></div>
@@ -2292,11 +2327,12 @@ ${moms.map((m) => this.banner(m))}
       const where = !st ? "" : st.state === "home" ? "home" : "away";
       return html`<span class="uchip"><span class="av xs" style=${"background: " + p.color}>${p.name[0]}<span class="dot" style=${"background: " + (where === "home" ? "#6FBF73" : "#C9BBA8")}></span></span>${p.name}${where ? " · " + where : ""}</span>`;
     })}</div>
-<div class="ph-lbl">The house</div>
-<div class="ph-row mini">${houseRow.map((id) => html`<div class="ph-mini"><div class="zw">${this.houseTile(id, e, timers)}</div></div>`)}</div>
-${pickRow.length ? html`<div class="ph-lbl">Plans and picks</div>
-<div class="ph-row">${pickRow.map((c) => html`<div class="ph-card">${c.body()}</div>`)}</div>` : nothing}
+${feat ? html`<div class="ph-feat">${feat.body()}</div>` : nothing}
 ${this.nowPanel(today, feed, row.map((c) => c.id))}
+<div class="ph-lbl">The house</div>
+<div class="ph-grid">${houseRow.map((id) => this.phCard(id, e, timers))}</div>
+${rest.length ? html`<div class="ph-lbl">Plans and picks</div>
+<div class="ph-row">${rest.map((c) => html`<div class="ph-card">${c.body()}</div>`)}</div>` : nothing}
 <div style="display: flex; justify-content: center; padding: 4px 0 18px"><button type="button" class="chip" @click=${() => { this.sheet = "notes"; this.requestUpdate(); }}>Pik's notes${sug ? html` <b style="color: var(--clay)">· ${sug} new</b>` : nothing}</button></div>
 </div>`;
   }
