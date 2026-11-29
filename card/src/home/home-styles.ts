@@ -1208,7 +1208,7 @@ button.edlink{all:unset;cursor:pointer;font-size:13px;font-weight:700;text-decor
 .hyr>.r-inside{flex:0 0 auto}.hyr>.r-out{flex:1 1 0;min-height:150px}.hyr>.r-lights{flex:0 0 auto}.hyr>.r-music{flex:0 0 auto}
 .hyg.playing .hyr>.r-music{flex:0 0 215px}.hyg.playing .hyr>.r-lights{flex:0 0 auto}
 .edhrs{display:grid;grid-template-columns:repeat(3,1fr);row-gap:6px}.edhrs span:nth-child(n+4){display:none}
-.hyg.playing .hyr>.r-music{flex:0 0 196px}.hyg.playing .hyr>.r-out{min-height:118px}.hyg.playing .edout .eds{display:none}
+.hyg.playing .hyr>.r-music{flex:0 0 196px}.hyg.playing .hyr>.r-out{min-height:118px}.hyg.playing .edout .edsun{display:none}
 .mode-busy .hyf>.f-plants{flex:0 0 auto}.mode-busy .hyf>.f-plants .edfoot{margin-top:14px}.mode-busy .hyf>.f-trip{flex:1 1 0}
 
 /* command feedback: one look everywhere; the light variant for dark tiles */
@@ -1382,4 +1382,8 @@ button[disabled]{cursor:not-allowed}
 .edroom span.num{color:#FFF0D8!important}
 .edg i{padding:3px 7px}
 .edday i{color:#6B5A4B}
+.edplant.act .edleaf{opacity:.35}
+.edplant .edleaf{opacity:.6}
+.edg i{background:rgba(24,40,28,.72)}
+.edweek .edeb,.eddel .edeb{color:#7A5236}
 `;
