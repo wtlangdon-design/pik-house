@@ -2372,7 +2372,7 @@ ${dimmable(e) && isOn ? html`<input class="ldim" type="range" min="1" max="100" 
     };
     // the middle column: plants and energy at steady sizes, then the week (busy or travelling) or the next trip ahead
     const third = pl.mode === "quiet" ? (this.tripAhead() ? "ahead" : this.week() ? "week" : "") : this.week() || this.calEvents.length ? "week" : "";
-    const mids = pl.mid.concat(third ? [third] : []);
+    const mids = pl.mid.filter((x) => x !== "week" && x !== "ahead").concat(third ? [third] : []);
     const mid = (id: string): TemplateResult => {
       if (id === "plants") return this.edWrap(id, lift, this.edPlants(), "m-plants");
       if (id === "energy" && e) return this.edWrap(id, lift, this.edEnergy(e), "m-energy");

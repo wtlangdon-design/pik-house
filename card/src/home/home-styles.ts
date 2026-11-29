@@ -1080,4 +1080,6 @@ button:focus-visible,[role=button]:focus-visible,a:focus-visible{outline:2px sol
 .edroutew{position:relative}.edridge{position:absolute;left:-26px;right:-26px;bottom:0;width:calc(100% + 52px);height:62%}.edroute{position:relative}
 .edday i{font-style:normal}
 .edcover{display:flex;align-items:flex-end;padding:4px;box-sizing:border-box;background:linear-gradient(160deg,#E3D774,#B7AE45)!important;box-shadow:2px 2px 0 rgba(0,0,0,.18)}.edcover i{font-style:normal;font-family:var(--serif);font-size:6.5px;line-height:1.05;color:#4A4520;overflow:hidden;max-height:100%}
+.mode-busy .hyf>.f-plants{flex:1.18 1 0}.mode-busy .hyf>.f-trip{flex:1 1 0}
+.edplant.act{gap:8px}.edplant.act .edbars{gap:5px}.edplant.act .edfoot{margin-top:auto;padding-top:2px}
 `;
