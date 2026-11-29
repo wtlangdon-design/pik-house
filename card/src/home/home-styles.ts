@@ -757,25 +757,8 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 .mtile.idle .midle{align-items:stretch}.mtile.idle .magain{align-self:stretch;justify-content:center;position:relative;padding:4px 18px}.mtile.idle .magain .mplay{position:absolute;left:4px;top:50%;transform:translateY(-50%)}.mtile.idle .magain{min-height:42px}
 }
 
-/* ---- cellar tile design trials (pik_cellar_v) ---- */
+/* ---- the cellar tile ---- */
 .vdot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px;vertical-align:1px}.vdot.red{background:#8E2236}.vdot.rose{background:#E99AA6}.vdot.white{background:#E8D58C}
-.tile.wall.va{background:radial-gradient(120% 100% at 0% 0%,#FFF8F1 0%,#F6E8DE 60%,#EEDACB 100%);color:#2A221B;padding:13px 16px 12px;gap:6px}
-.va .eb{color:#9A5530}.vhead{display:flex;justify-content:space-between;align-items:baseline}.vval{font-family:var(--serif);font-size:20px;color:#6E4A36}
-.vshelf{flex:1;min-height:0;display:flex;align-items:flex-end;gap:6px;padding:16px 4px 0;border-bottom:3px solid #C9A88C;box-shadow:0 6px 8px -6px rgba(90,50,20,.35)}
-.vb{position:relative;flex:1;min-width:0;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end}
-.vb .vimg{height:92%;max-width:100%;object-fit:contain;mix-blend-mode:multiply;filter:drop-shadow(0 4px 4px rgba(60,30,10,.18))}.vb .vimg.drawn{display:flex;justify-content:center;align-items:flex-end}.vb .vimg.drawn svg{height:100%;width:auto}
-.vb small{position:absolute;bottom:-21px;left:0;right:0;text-align:center;font-size:10.5px;color:#6E5E50;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.vb small em{font-style:normal;font-weight:700;color:#8E2236}
-.vstar{position:absolute;top:-12px;font-style:normal;font-size:9.5px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:#9A5530;white-space:nowrap}
-.va .vfoot{margin-top:22px;font-size:13px;color:#5E5145}.va .vfoot b{font-weight:600;color:#2A221B}
-.tile.wall.vbb{background:radial-gradient(90% 120% at 50% 110%,#5B3A2E 0%,#2E1D19 45%,#171012 100%);color:#F7E6E8;padding:13px 16px 12px;gap:6px;overflow:hidden}
-.vbb .eb{color:#F2B8C0;position:relative}.vgrape{position:absolute;right:0;bottom:0;width:60%;height:100%}
-.vrow{position:relative;flex:1;min-height:0;display:flex;align-items:flex-end;justify-content:space-between;gap:2px;padding:0 4px 6px;border-bottom:1px solid rgba(242,184,192,.18)}
-.vd{position:relative;flex:1;min-width:0;height:100%;display:flex;align-items:flex-end;justify-content:center}.vd svg{height:88%;width:auto;filter:drop-shadow(0 0 1.2px rgba(255,236,226,.55)) drop-shadow(0 8px 10px rgba(0,0,0,.5))}
-.vd.first svg{filter:drop-shadow(0 0 1.2px rgba(255,236,226,.7)) drop-shadow(0 0 12px rgba(255,200,140,.6))}
-.vd em{position:absolute;top:4%;right:0;font-style:normal;font-size:10px;font-weight:700;color:#3E1420;background:#F2B8C0;border-radius:99px;padding:1px 5px}
-.vbb .vfoot{position:relative;font-size:13.5px;color:#F7E6E8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.vbb .vfoot i{font-style:normal;color:#E7AEB6}
-.vpill{display:inline-block;font-size:10.5px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:#3E1420;background:#F0B25E;border-radius:99px;padding:2px 8px;margin-right:4px;vertical-align:1px}
 .tile.wall.vc{flex-direction:row;align-items:stretch;gap:16px;padding:14px 18px 14px 14px;background:radial-gradient(120% 100% at 0% 0%,#5A1F2B 0%,#35121C 55%,#1F0A10 100%);color:#F7E6E8}
 .varch{position:relative;flex:none;width:36%;border-radius:999px 999px 18px 18px;background:radial-gradient(90% 70% at 50% 30%,#FFF6EC,#F1DDCF);display:flex;align-items:flex-end;justify-content:center;padding:10% 0 6%;overflow:hidden;box-shadow:0 0 30px rgba(240,178,94,.18)}
 .varch .vimg{height:100%;max-width:90%;object-fit:contain;mix-blend-mode:multiply}.varch .vimg.drawn{height:100%;display:flex;align-items:flex-end}.varch .vimg.drawn svg{height:100%;width:auto}

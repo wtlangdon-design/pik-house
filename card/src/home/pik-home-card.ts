@@ -1430,42 +1430,16 @@ ${ring(t)}<div class="tl"><b>${t.rang ? "Done" : this.left(t)}</b><span>${t.labe
     const dfi = this.drinkFirstInfo();
     const df = dfi ? dfi.name : "";
     const ws = all.filter((w) => w.name === df).concat(all.filter((w) => w.name !== df));
-    // design trial: other looks for this tile, shown only when the page address has ?pik_cellar=a|b|c
-    const trial = new URLSearchParams(location.search).get("pik_cellar") || "";
-    if (trial) return this.cellarTrial(trial, ws, n, df, dfi);
-    return html`<button type="button" class="tile wall" @click=${() => this.open("cellar", () => this.C.cellar && this.C.cellar.path && this.navigate(this.C.cellar.path))}>
-<div class="minirack">${ws.slice(0, 8).map((w) => {
-      const grape = (w.grape || "").replace(/^Cabernet Sauvignon$/i, "Cabernet").replace(/^Sauvignon Blanc$/i, "Sauv Blanc").replace(/\s*blend$/i, " blend");
-      const yr = /\d{4}/.test(String(w.vintage)) ? "’" + String(w.vintage).slice(-2) : "";
-      const who = (w.producer || w.name.replace(/^(19|20)\d\d\s+/, "")).replace(/\s+(Winery|Vineyards?|Wines|Cellars|Estate)$/i, "");
-      return html`<div class="wcell">${niche(w, 96, undefined, w.name === df)}<div class=${"wtag " + w.kind}><b>${grape || (w.kind === "rose" ? "Rosé" : w.kind === "white" ? "White" : "Red")}</b><span>${who}${yr ? " " + yr : ""}</span></div></div>`;
-    })}</div>
-<div class="wtxt"><span class="eb">Cellar · ${n}</span><div class="sub">${df ? "Drink first: " + df.replace(/^(19|20)\d\d\s+/, "") + (dfi && dfi.by ? (dfi.past ? " · past its best" : " · best by " + dfi.by) : "") : this.dayPart === "evening" ? "Something for tonight?" : ws.length + " wines"}</div></div></button>`;
+    return this.cellarFeature(ws, n, df, dfi);
   }
 
-  private cellarTrial(v: string, ws: Wine[], n: number, df: string, dfi: { name: string; by: number; past: boolean } | null): TemplateResult {
+  /** The cellar tile: the bottle to drink first, big in a lit arch, with the cellar in numbers beside it. */
+  private cellarFeature(ws: Wine[], n: number, df: string, dfi: { name: string; by: number; past: boolean } | null): TemplateResult {
     const go = () => this.open("cellar", () => this.C.cellar && this.C.cellar.path && this.navigate(this.C.cellar.path));
-    const grape = (w: Wine) => (w.grape || "").replace(/^Cabernet Sauvignon$/i, "Cabernet").replace(/^Sauvignon Blanc$/i, "Sauv Blanc").replace(/\s*blend$/i, " blend").replace(/^Pinot Noir ros[ée]$/i, "Rosé").replace(/^Grenache ros[ée]$/i, "Rosé") || (w.kind === "rose" ? "Rosé" : w.kind === "white" ? "White" : "Red");
     const value = ws.reduce((a, w) => a + w.value * w.count, 0);
     const why = dfi ? (dfi.past ? "past its best" : dfi.by ? "best by " + dfi.by : "") : "";
     const short = (x: string) => x.replace(/^(19|20)\d\d\s+/, "");
     const photo = (w: Wine, cls: string) => w.image ? html`<img class=${cls} src=${w.image} alt="" referrerpolicy="no-referrer" style=${bottleCrop(w.image)}>` : html`<span class=${cls + " drawn"}>${bottleArt(w, 120)}</span>`;
-    if (v === "a") {
-      // A · the shelf: real photos standing straight on a warm cream shelf, like the other light cards
-      return html`<button type="button" class="tile wall va" @click=${go}>
-<div class="vhead"><span class="eb">Cellar · ${n}</span>${value ? html`<span class="vval">$${Math.round(value).toLocaleString()}</span>` : nothing}</div>
-<div class="vshelf">${ws.slice(0, 6).map((w) => html`<span class=${"vb" + (w.name === df ? " first" : "")}>${w.name === df ? html`<i class="vstar">Drink first</i>` : nothing}${photo(w, "vimg")}<small><b class=${"vdot " + w.kind}></b>${grape(w)}${w.count > 1 ? html` <em>×${w.count}</em>` : nothing}</small></span>`)}</div>
-<div class="vfoot">${df ? html`<b>${short(df)}</b>${why ? " · " + why : ""}` : "Something for tonight?"}</div></button>`;
-    }
-    if (v === "b") {
-      // B · drawn: every bottle as an illustration in its wine's color, on a wine-dark tile like the plants' green one
-      return html`<button type="button" class="tile wall vbb" @click=${go}>
-<svg class="vgrape" viewBox="0 0 200 200" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">${svg`<g fill="#F2B8C0" fill-opacity=".06"><circle cx="170" cy="40" r="16"></circle><circle cx="150" cy="62" r="16"></circle><circle cx="182" cy="70" r="16"></circle><circle cx="162" cy="92" r="16"></circle><circle cx="140" cy="88" r="14"></circle><circle cx="152" cy="118" r="14"></circle></g>`}</svg>
-<span class="eb">Cellar · ${n} bottles${value ? " · $" + Math.round(value).toLocaleString() : ""}</span>
-<div class="vrow">${ws.slice(0, 8).map((w) => html`<span class=${"vd" + (w.name === df ? " first" : "")}>${bottleArt(w, 96)}${w.count > 1 ? html`<em>×${w.count}</em>` : nothing}</span>`)}</div>
-<div class="vfoot">${df ? html`<span class="vpill">Drink first</span> ${short(df)}${why ? html` <i>· ${why}</i>` : nothing}` : "Something for tonight?"}</div></button>`;
-    }
-    // C · one bottle at a time: the one to drink first, big, with the cellar in numbers beside it (like the plants tile)
     const f = ws[0];
     const kinds = (["red", "rose", "white"] as const).map((k) => ({ k, c: ws.filter((w) => w.kind === k).reduce((a, w) => a + w.count, 0) })).filter((x) => x.c);
     return html`<button type="button" class="tile wall vc" @click=${go}>
