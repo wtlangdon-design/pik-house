@@ -2349,7 +2349,7 @@ ${dimmable(e) && isOn ? html`<input class="ldim" type="range" min="1" max="100" 
     };
     const TOPIC: Record<string, Topic> = { trip: "trip", smoker: "smoker", deliveries: "deliveries", plants: "plants", dinners: "dinners", hikes: "hikes", cellar: "cellar", energy: "energy" };
     // feature sizes: a hero takes everything; two shared cards split by weight (a map or a hero-ish trip gets more)
-    const W: Record<string, number> = { hikes: 1.75, trip: 1.1, smoker: 1.2, plants: 1, cellar: 0.8, dinners: 0.8, deliveries: 0.8 };
+    const W: Record<string, number> = { hikes: 2, trip: 1.1, smoker: 1.2, plants: 1, cellar: 0.8, dinners: 0.8, deliveries: 0.8 };
     const fslot = (id: string) => {
       const big = pl.mode === "priority" || (id === "hikes" && pl.feat.length === 1);
       const s: Slot = { id, topic: TOPIC[id] || "calendar", area: "", size: id === "hikes" || big ? "L" : "W", cols: [1, 3], body: body(id) };
@@ -2394,7 +2394,7 @@ ${dimmable(e) && isOn ? html`<input class="ldim" type="range" min="1" max="100" 
     const st = stops(t.e.summary + "\n" + (t.e.description || "")).slice(-1)[0];
     return html`<button type="button" class="hys s-ahead" @click=${() => this.flash((st ? st.city + " · " : "") + hmA(new Date(t.dep)) + " departure")}>
 <span class="hyart plane">${ico("trip", 24)}</span>
-<span class="hytx"><span class="eb">Looking ahead${st ? " · " + st.city : ""}</span><b>${this.tripAheadWord()} · leave at ${hmA(new Date(t.dep - 3600e3))}</b></span>${chev}</button>`;
+<span class="hytx"><span class="eb">${this.tripAheadWord()}'s flight</span><b>${st ? st.city + " · " : ""}leave at ${hmA(new Date(t.dep - 3600e3))}</b></span>${chev}</button>`;
   }
   private houseTile(id: string, e: Energy | null, timers: PoolTimer[]): TemplateResult {
     if (id === "timers") return this.timersTile(timers);
