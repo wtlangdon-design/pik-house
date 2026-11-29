@@ -1116,7 +1116,7 @@ button.edlink{all:unset;cursor:pointer;font-size:13px;font-weight:700;text-decor
 .edsparkw{position:relative;flex:none;margin-top:auto;padding-top:2px}
 .edcap{display:block;font-size:11.5px;color:#C9D5DE;margin-bottom:4px}.edtop{position:absolute;right:0;top:2px;font-size:10.5px;color:#AFC0CD}
 .edspark{height:58px}.ednow{position:absolute;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:#F5D4A4;box-shadow:0 0 0 3px rgba(245,212,164,.25)}
-.edsparkw .ednow{transform:translateY(19px)}
+.edsvgw{position:relative}
 .edaxis{font-size:10.5px;color:#AFC0CD;opacity:1;margin-top:2px}
 .edstats{padding-top:9px;border-top:1px solid rgba(245,238,228,.18)}.edstats span{font-size:11px;color:#C9D5DE}.edstats b{font-size:22px}.edstats b small{font-family:var(--sans);font-size:11px;color:#C9D5DE;letter-spacing:0}
 /* hikes: dark ink on pale peach, nothing translucent under text */

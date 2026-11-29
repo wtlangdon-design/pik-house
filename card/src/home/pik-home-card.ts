@@ -2514,12 +2514,12 @@ ${w ? ack : foot}</div>`;
     const nx = X(end);
     const lastV = pts.length ? pts[pts.length - 1][1] : NaN;
     return html`<div class="edsparkw"><span class="edcap">Solar output · 6 AM–6 PM${live ? "" : this.now >= b ? " · today" : ""}</span><span class="edtop num">${top} kW</span>
-<svg class="edspark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label=${"Solar output today, peak " + peak.toFixed(1) + " kilowatts"}>${svg`
+<div class="edsvgw"><svg class="edspark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label=${"Solar output today, peak " + peak.toFixed(1) + " kilowatts"}>${svg`
 <defs><linearGradient id="edsun" x2="0" y2="1"><stop stop-color="#f3ce9a" stop-opacity=".3"></stop><stop offset="1" stop-color="#f3ce9a" stop-opacity="0"></stop></linearGradient></defs>
 <path d=${"M0 " + base + "H" + W} stroke="rgba(255,255,255,.16)" vector-effect="non-scaling-stroke"></path>
 ${d ? svg`<path d=${d + "L" + nx.toFixed(1) + " " + base + "L" + X(pts[0][0]).toFixed(1) + " " + base + "Z"} fill="url(#edsun)"></path><path d=${d} stroke="#F2D19C" stroke-width="2" fill="none" stroke-linejoin="round" vector-effect="non-scaling-stroke"></path>` : nothing}
 ${live ? svg`<path d=${"M" + nx.toFixed(1) + " " + base + "H" + W} stroke="#B9C6D0" stroke-dasharray="3 5" opacity=".7" vector-effect="non-scaling-stroke"></path>` : nothing}`}</svg>
-${live && isFinite(lastV) ? html`<i class="ednow" style=${"left: " + ((nx / W) * 100).toFixed(1) + "%; top: " + ((Y(lastV) / H) * 100).toFixed(1) + "%"} aria-hidden="true"></i>` : nothing}
+${live && isFinite(lastV) ? html`<i class="ednow" style=${"left: " + ((nx / W) * 100).toFixed(1) + "%; top: " + ((Y(lastV) / H) * 100).toFixed(1) + "%"} aria-hidden="true"></i>` : nothing}</div>
 <div class="edaxis"><span>6 AM</span><span>Noon</span><span>6 PM</span></div></div>`;
   }
   private edEnergy(e: Energy): TemplateResult {

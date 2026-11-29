@@ -2646,7 +2646,7 @@ button.edlink{all:unset;cursor:pointer;font-size:13px;font-weight:700;text-decor
 .edsparkw{position:relative;flex:none;margin-top:auto;padding-top:2px}
 .edcap{display:block;font-size:11.5px;color:#C9D5DE;margin-bottom:4px}.edtop{position:absolute;right:0;top:2px;font-size:10.5px;color:#AFC0CD}
 .edspark{height:58px}.ednow{position:absolute;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:#F5D4A4;box-shadow:0 0 0 3px rgba(245,212,164,.25)}
-.edsparkw .ednow{transform:translateY(19px)}
+.edsvgw{position:relative}
 .edaxis{font-size:10.5px;color:#AFC0CD;opacity:1;margin-top:2px}
 .edstats{padding-top:9px;border-top:1px solid rgba(245,238,228,.18)}.edstats span{font-size:11px;color:#C9D5DE}.edstats b{font-size:22px}.edstats b small{font-family:var(--sans);font-size:11px;color:#C9D5DE;letter-spacing:0}
 /* hikes: dark ink on pale peach, nothing translucent under text */
@@ -3115,12 +3115,12 @@ ${a?this.edH("Garden readings unavailable.","","edh sm"):this.edH("No watering d
 <p class="eds">${a?"The plant sensors aren't reporting, so nothing here can say whether they're dry.":r?c`Next to check: <b>${r.room}</b>, ${r.m-r.thr} points above its line.`:"No readings close to a watering line."}</p>
 <div class="edgroups" role="list">${e.map(y=>{let w=y.state==="offline"?"off":y===r?"next":"ok";return c`<span role="listitem" class=${"edg "+w}>${this.edSprig(w)}<span>${y.room}</span>${w==="off"?c`<i>offline</i>`:w==="next"?c`<i>next</i>`:m}</span>`})}</div>
 ${l?h:f}</div>`}edSrc(t){let e=t.grid!==null&&t.grid<-.05,i=t.solar>.1,s=t.bat<-.05;return t.out?"Grid down \xB7 running on the Powerwall":i&&e?"Solar and grid power":i&&s?"Solar and the Powerwall":i?(t.grid||0)>.05?"Solar \xB7 sending extra to the grid":"Running on solar":s&&e?"Powerwall and grid power":s?"Running on the Powerwall":e?"Running on grid power":t.grid===null?"Grid reading unavailable":"Balanced"}edSpark(){let t=new Date(this.now);t.setHours(6,0,0,0);let e=t.getTime(),i=e+12*36e5,s=320,n=58,r=n-6,a=Math.min(i,this.now),d=(this.hist&&this.hist.solar||[]).filter(k=>k[0]<=a).sort((k,F)=>k[0]-F[0]),u=d.filter(k=>k[0]<e).slice(-1).map(k=>[e,k[1]]).concat(d.filter(k=>k[0]>=e)),g=Math.max(0,...u.filter(k=>isFinite(k[1])).map(k=>k[1])),h=Math.max(1,Math.ceil(g)),f=k=>(k-e)/(i-e)*s,y=k=>r-Math.max(0,k)/h*(n-14),w="",D=!1;u.forEach((k,F)=>{let $=F+1<u.length?u[F+1][0]:a;if(!isFinite(k[1])){D=!1;return}w+=(D?"L":"M")+f(k[0]).toFixed(1)+" "+y(k[1]).toFixed(1)+"L"+f($).toFixed(1)+" "+y(k[1]).toFixed(1),D=!0});let v=this.now>=e&&this.now<i,C=f(a),b=u.length?u[u.length-1][1]:NaN;return c`<div class="edsparkw"><span class="edcap">Solar output · 6 AM–6 PM${v?"":this.now>=i?" \xB7 today":""}</span><span class="edtop num">${h} kW</span>
-<svg class="edspark" viewBox="0 0 ${s} ${n}" preserveAspectRatio="none" role="img" aria-label=${"Solar output today, peak "+g.toFixed(1)+" kilowatts"}>${A`
+<div class="edsvgw"><svg class="edspark" viewBox="0 0 ${s} ${n}" preserveAspectRatio="none" role="img" aria-label=${"Solar output today, peak "+g.toFixed(1)+" kilowatts"}>${A`
 <defs><linearGradient id="edsun" x2="0" y2="1"><stop stop-color="#f3ce9a" stop-opacity=".3"></stop><stop offset="1" stop-color="#f3ce9a" stop-opacity="0"></stop></linearGradient></defs>
 <path d=${"M0 "+r+"H"+s} stroke="rgba(255,255,255,.16)" vector-effect="non-scaling-stroke"></path>
 ${w?A`<path d=${w+"L"+C.toFixed(1)+" "+r+"L"+f(u[0][0]).toFixed(1)+" "+r+"Z"} fill="url(#edsun)"></path><path d=${w} stroke="#F2D19C" stroke-width="2" fill="none" stroke-linejoin="round" vector-effect="non-scaling-stroke"></path>`:m}
 ${v?A`<path d=${"M"+C.toFixed(1)+" "+r+"H"+s} stroke="#B9C6D0" stroke-dasharray="3 5" opacity=".7" vector-effect="non-scaling-stroke"></path>`:m}`}</svg>
-${v&&isFinite(b)?c`<i class="ednow" style=${"left: "+(C/s*100).toFixed(1)+"%; top: "+(y(b)/n*100).toFixed(1)+"%"} aria-hidden="true"></i>`:m}
+${v&&isFinite(b)?c`<i class="ednow" style=${"left: "+(C/s*100).toFixed(1)+"%; top: "+(y(b)/n*100).toFixed(1)+"%"} aria-hidden="true"></i>`:m}</div>
 <div class="edaxis"><span>6 AM</span><span>Noon</span><span>6 PM</span></div></div>`}edEnergy(t){let e=this.energyToday(),i=Math.max(0,Math.min(100,t.pct));return c`<button type="button" class="ed edenergy" aria-label="Energy: open details" @click=${()=>this.open("energy",()=>{this.sheet="energy"})}>
 <span class="edeb">The house · Energy</span>
 <div class="edrow"><div style="min-width: 0"><div class="edread num">${t.house.toFixed(1)}<small> kW</small></div><p class="eds">House load · ${this.edSrc(t).replace(/^Running on /,"")}</p></div>
