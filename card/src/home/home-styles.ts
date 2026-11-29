@@ -1388,4 +1388,9 @@ button[disabled]{cursor:not-allowed}
 .edweek .edeb,.eddel .edeb{color:#7A5236}
 .edplant.act .edleaf{opacity:.14;top:-24px}
 .edplant .edleaf{opacity:.3}
+.edplant.act{background:radial-gradient(ellipse at 100% 0%,#58705A 0%,transparent 45%),linear-gradient(160deg,#3E5A45,#2B4535)}
+.edplant.act::before{opacity:.35}
+.edbar .num{color:#FFE2B8}
+.edoffl{opacity:1!important;color:#E2E6D6}
+.av{filter:brightness(.78)}
 `;
