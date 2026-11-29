@@ -13,6 +13,7 @@ import { LitElement, html, nothing, svg, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { homeStyles } from "./home-styles";
 import { onTrailGeo, trailGeo, trailMap, type LL, type MapTrail } from "./trailmap";
+import { destWx, onDay, onDestWx, rough, stops, wxWord as wmoWord, type Stop } from "./destwx";
 import { batteryGauge, bottleArt, bottleCrop, energyChart, groupRing, niche, onBottleBox, plantIcon, type DayHist, type Pt, type Wine } from "./art";
 import { pikStyles } from "../styles";
 import { pikArt } from "../pik-art";
@@ -185,6 +186,7 @@ export class PikHomeCard extends LitElement {
 
   private _unBox?: () => void;
   private _unTrail?: () => void;
+  private _unWx?: () => void;
   private _geoSaved = new Set<string>();
   /** Put the pin at the real trailhead: of the path's ends, the one nearest (by Google) to the trailhead address
    *  the weekly picker gave; then save the path on the hike for every other screen. */
@@ -246,6 +248,7 @@ export class PikHomeCard extends LitElement {
     super.connectedCallback();
     this._unBox = onBottleBox(() => this.requestUpdate());
     this._unTrail = onTrailGeo(() => this.requestUpdate());
+    this._unWx = onDestWx(() => this.requestUpdate());
     loadFonts();
     this.measure();
     window.addEventListener("resize", this.onResize);
@@ -257,6 +260,7 @@ export class PikHomeCard extends LitElement {
   disconnectedCallback(): void {
     if (this._unBox) this._unBox();
     if (this._unTrail) this._unTrail();
+    if (this._unWx) this._unWx();
     super.disconnectedCallback();
     window.removeEventListener("resize", this.onResize);
     if (this._ro) { this._ro.disconnect(); this._ro = undefined; }
@@ -645,6 +649,17 @@ export class PikHomeCard extends LitElement {
     const change = this.feed().find((f) => f.fid.startsWith("flight-") && now - f.at < 12 * 3600e3) || null;
     return { e, dep, leave, drive, delays, change };
   }
+  /** Weather where the flight lands and connects, on the day it gets there. */
+  private tripWx(t: { e: CalEvent; dep: number }): Array<{ s: Stop; date: string; hi?: number; lo?: number; temp?: number; code?: number; rain?: number; ready: boolean }> {
+    const d = new Date(t.dep);
+    const date = `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
+    return stops(t.e.summary + "\n" + (t.e.description || "")).map((s) => {
+      const wx = destWx(s.code);
+      if (!wx) return { s, date, ready: false };
+      const { day, land } = onDay(wx, date, s.at);
+      return { s, date, ready: !!day, hi: day?.hi, lo: day?.lo, temp: land?.temp, code: land ? land.code : day?.code, rain: land ? land.rain : day?.rain };
+    });
+  }
   private isDelivery(f: FeedRow): boolean { return f.fid.startsWith("delivery-") && !f.fid.startsWith("delivery-msg"); }
   private deliveries(): FeedRow[] { return this.feed().filter((f) => this.isDelivery(f)).slice(0, 2); }
   /** What's worth knowing outside right now, most important first (nothing = no tile). */
@@ -1032,6 +1047,7 @@ ${temps.length ? html`<div class="tile smoke" style="border-radius: 26px"><span 
       { id: "piks", topic: "piks", theme: "morning", score: pikMsg ? this.rank("piks", 3) : -99, render: () => this.pikStory(pikMsg!) },
       { id: "week", topic: "week", theme: "morning", score: this.week() ? this.rank("week", this.weekBoost()) : -99, render: () => this.weekStory() },
       { id: "hikes", topic: "hikes", theme: "trail", score: this.hikes().length ? this.rank("hikes", 0.5 + this.hikeBoost()) : -99, render: () => this.hikeStory() },
+      { id: "trip", topic: "trip", theme: "morning", score: this.trip() ? this.rank("trip", 4) : -99, render: () => this.tripStory() },
     ];
     return list.filter((s) => s.score > 0).sort((a, b) => b.score - a.score).slice(0, 5);
   }
@@ -1043,6 +1059,40 @@ ${temps.length ? html`<div class="tile smoke" style="border-radius: 26px"><span 
 ${list.length > 1 ? html`<button type="button" class="skip" @click=${(ev: Event) => { ev.stopPropagation(); this.log(list[i].topic, "skip"); this.storyIdx++; this.storyAt = Date.now(); this.requestUpdate(); }}>Next ›</button>` : nothing}</span></div>`;
   }
 
+  private openStory(id: string): void {
+    const i = this.stories().findIndex((x) => x.id === id);
+    if (i < 0) return;
+    this.layer = "ambient"; this.storyIdx = i; this.storyAt = Date.now(); this.requestUpdate();
+  }
+  /** The trip: weather at each stop on landing, the next few days where you're going, and a packing note. */
+  private tripStory(): TemplateResult {
+    const t = this.trip();
+    if (!t) return html`<div class="story"></div>`;
+    const ws = this.tripWx(t);
+    const fin = ws.find((w) => w.s.final);
+    const fx = fin ? destWx(fin.s.code) : null;
+    const ahead = fx ? fx.days.filter((d) => d.date >= fin!.date).slice(0, 5) : [];
+    const name = t.e.summary.replace(/^\s*flight\s*/i, "");
+    // a packing note, from the numbers
+    const notes: string[] = [];
+    if (fin && fin.ready && this.hi !== null && fin.hi !== undefined) {
+      const dd = this.hi - fin.hi;
+      if (dd >= 8) notes.push(`About ${Math.round(dd / 5) * 5}° colder than Reno, so bring the real coat.`);
+      else if (dd <= -8) notes.push(`About ${Math.round(-dd / 5) * 5}° warmer than Reno. Pack light.`);
+    }
+    if (ahead.some((d) => d.rain >= 50 && wmoWord(d.code) !== "Snow")) notes.push("Rain is likely while you're there: pack an umbrella.");
+    if (ahead.some((d) => /Snow/.test(wmoWord(d.code)))) notes.push("Snow in the forecast there: boots, not sneakers.");
+    const lay = ws.find((w) => !w.s.final && w.ready && rough(w.code ?? 0));
+    if (lay) notes.push(`${wmoWord(lay.code ?? 0)} in ${lay.s.city} around your connection: keep an eye on delays.`);
+    const dname = (ds: string) => new Date(ds + "T12:00:00").toLocaleDateString([], { weekday: "short" });
+    return html`<div class="story tripstory">
+<div class="shead"><div class="pik p-speak">${pikArt("Pik")}</div><div style="flex: 1; min-width: 0"><div class="kicker" style="color: var(--blue)">Your trip · ${new Date(t.dep).toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })} · departs ${hmA(new Date(t.dep))}</div><div class="h1">${name}</div></div></div>
+<div class="cards4" style=${"grid-template-columns: repeat(" + Math.max(1, ws.length) + ", minmax(0, 1fr))"}>${ws.map((w) => html`<div class=${"sc" + (rough(w.code ?? 0) ? " rough" : "")}><div class="eb" style="color: var(--blue)">${w.s.final ? "Landing in" : "Connecting in"} ${w.s.city}${w.s.at ? " · " + w.s.at : ""}</div>
+${w.ready ? html`<div class="big">${w.temp ?? w.hi}°<span style="font-size: 22px; color: var(--mute)"> · ${wmoWord(w.code ?? 0)}</span></div><div class="sub">That day: high ${w.hi}°, low ${w.lo}°${(w.rain ?? 0) >= 30 ? ", " + w.rain + "% chance of rain or snow" : ""}.</div>` : html`<div class="sub">Getting the forecast…</div>`}</div>`)}</div>
+${ahead.length > 1 ? html`<div class="glass tdays">${ahead.map((d) => html`<div><span>${dname(d.date)}</span><b>${d.hi}°</b><small>${d.lo}° · ${wmoWord(d.code)}</small></div>`)}</div>` : nothing}
+${notes.length ? html`<div class="tnote"><b>Pik's packing note</b>${notes.join(" ")}</div>` : nothing}
+</div>`;
+  }
   private dayStory(): TemplateResult {
     const d = new Date(this.now);
     const H0 = 7, H1 = 23, span = (H1 - H0) * 3600e3;
@@ -1460,13 +1510,15 @@ ${ring(t)}<div class="tl"><b>${t.rang ? "Done" : this.left(t)}</b><span>${t.labe
     const lots = ((this.C.airport && this.C.airport.lots) || []).map((l) => ({ n: l.short || l.name, v: num(this.S(l.entity)) })).filter((x) => x.v !== null) as Array<{ n: string; v: number }>;
     const name = t.e.summary.replace(/^\s*flight\s*/i, "");
     const arrive = new Date(t.dep - 3600e3);
-    return html`<div class="tile trtile">
+    const wx = this.tripWx(t).filter((w) => w.ready);
+    return html`<button type="button" class="tile trtile" @click=${() => this.openStory("trip")}>
 <div class="hhead"><span class="eb">Flight · ${whenWord(t.e.start, this.now)}</span>${t.delays.length ? html`<span class="tchip">${(this.C.airport && this.C.airport.name) || "Airport"}: ${t.delays[0].toLowerCase()}</span>` : nothing}</div>
 <div class="big">${name || t.e.summary}</div>
 <div class="sub">${t.leave ? html`<b>Leave by ${hmA(new Date(t.leave))}</b> · ${t.drive} drive` : html`Departs ${hmA(dep)} · leave home by ${hmA(arrive)}`}</div>
 ${t.change ? html`<div class="tchg">${t.change.title}</div>` : nothing}
+${wx.length ? html`<div class="twx">${wx.map((w) => html`<span class=${rough(w.code ?? 0) ? "rough" : ""}><b>${w.s.city}${w.s.final ? "" : " · layover"}</b>${w.temp ?? w.hi}° ${wmoWord(w.code ?? 0).toLowerCase()}</span>`)}</div>` : nothing}
 ${lots.length ? html`<div class="tlots">${lots.slice(0, 4).map((l) => html`<span><b>${l.v > 0 ? l.v : "Full"}</b>${l.n}</span>`)}</div>` : nothing}
-</div>`;
+</button>`;
   }
   private deliveriesTile(): TemplateResult {
     const ds = this.deliveries();
