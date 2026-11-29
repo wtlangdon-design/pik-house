@@ -31,6 +31,32 @@ input_number:
   pik_dry_desert_cacti: { name: "Plants: Desert cacti thirst line", min: 1, max: 60, step: 1, unit_of_measurement: "%", mode: box, icon: mdi:water-percent }
 
 script:
+  # Ticking something off on any screen goes through here, one tap at a time (mode: queued), so two screens
+  # ticking different things at once both stick. Keys: f<MMDD><n> (freeze checklist), e<hash> (calendar items).
+  pik_check:
+    alias: "House screen: tick something off"
+    mode: queued
+    max: 30
+    fields:
+      key: { description: "The item key", required: true }
+      checked: { description: "true = ticked, false = unticked", required: true }
+    sequence:
+      - variables:
+          cur: "{{ states('input_text.pik_checked') }}"
+          keep: >-
+            {% set ns = namespace(l=[]) %}
+            {% for x in (cur.split(',') if cur not in ['unknown', 'unavailable', ''] else []) %}
+              {% if x and x != key %}{% set ns.l = ns.l + [x] %}{% endif %}
+            {% endfor %}
+            {% if checked in [true, "true", "on", 1] %}{% set ns.l = ns.l + [key] %}{% endif %}
+            {# oldest drop off first if the list ever outgrows the helper #}
+            {% set ns2 = namespace(l=ns.l) %}
+            {% for _ in range(40) %}{% if (ns2.l | join(',')) | length > 250 %}{% set ns2.l = ns2.l[1:] %}{% endif %}{% endfor %}
+            {{ ns2.l | join(',') }}
+      - action: input_text.set_value
+        target: { entity_id: input_text.pik_checked }
+        data: { value: "{{ keep | trim }}" }
+
   feed_post:
     alias: "House feed: post a card"
     description: >-

@@ -86,7 +86,8 @@ export class PikSmokeCard extends LitElement {
       const num = s && /^-?\d+(\.\d+)?$/.test(s.state) ? Number(s.state) : null;
       const food = this.st(`input_text.smoke_probe_${i}_food`)?.state || "";
       const target = Number(this.st(`input_number.smoke_probe_${i}_target`)?.state || 0) || 0;
-      const kind = (this.st(`input_select.smoke_probe_${i}_kind`)?.state === "smoker" ? "smoker" : "food") as "food" | "smoker";
+      // a probe named "Smoker" (or grill/pit) is reading the air, even if its kind was never switched over
+      const kind = (this.st(`input_select.smoke_probe_${i}_kind`)?.state === "smoker" || /^(the )?(smoker|grill|pit|chamber)$/i.test(food.trim()) ? "smoker" : "food") as "food" | "smoker";
       return {
         i, food: /^(unknown|unavailable)$/.test(food) ? "" : food, kind, target, v: num,
         rate: typeof a.rate === "number" ? a.rate : null, eta: typeof a.eta_min === "number" ? a.eta_min : null, flat: a.flat === true,
@@ -123,6 +124,8 @@ export class PikSmokeCard extends LitElement {
   // ------------------------------------------------------------ what each probe is doing
   private status(p: Probe): { cls: string; word: string; line: string; done?: boolean } {
     if (!p.food && p.v === null) return { cls: "off", word: "", line: "Not in use. Tap to set it up." };
+    // no cook going: a silent probe is just on standby, not an error
+    if (!this.cookOn() && p.v === null) return { cls: "off", word: "Standby", line: "Set up from the last cook. It picks up when the Inkbird is on." };
     if (!p.food) return { cls: "idle", word: "", line: "Reading, but not set up. Tap to say what it's in." };
     if (p.v === null) return { cls: "bad", word: "Not reading", line: "Check the probe is plugged in, and the Inkbird is on and in range." };
     const rate = p.rate === null ? "" : p.rate >= 2.5 ? `Rising ${Math.round(p.rate)}° an hour` : p.rate <= -2.5 ? `Falling ${Math.round(-p.rate)}° an hour` : "Holding steady";
@@ -147,17 +150,17 @@ export class PikSmokeCard extends LitElement {
   render(): TemplateResult {
     const ps = this.probes(), on = this.cookOn(), st = this.started(), now = Date.now();
     const reading = ps.filter((p) => p.v !== null).length;
-    const sub = on && st ? `Going for ${dur((now - st.getTime()) / 60000)} · since ${clock(st)}` : reading ? "The Inkbird is reading. The cook starts by itself in a minute." : "Turn the Inkbird on, and the cook starts by itself.";
+    const sub = on && st ? `Going for ${dur((now - st.getTime()) / 60000)} · since ${clock(st)}` : reading ? "The Inkbird is reading. The cook starts by itself in a minute." : "Ready for the next cook. Turn the Inkbird on and it starts by itself.";
     const ban = this.banner && now - this.banner.at < 10 * 60000 ? this.banner : null;
     return html`
 <div class="wrap">
   <header>
-    <div class="ti"><span class="eb">${this.live ? "Inkbird · live" : "Preview · made-up cook"}</span><h1 class="serif">Smoking</h1><span class="sub">${sub}</span></div>
+    <div class="ti"><span class="eb">${this.live ? (on ? "Inkbird · live" : "Inkbird · standby") : "Preview · made-up cook"}</span><h1 class="serif">Smoking</h1><span class="sub">${sub}</span></div>
     <div class="acts">
       <button class="ico ${this.quiet() ? "off" : ""}" @click=${this.toggleQuiet} title=${this.quiet() ? "Echos are quiet. Tap to let Pik speak." : "Pik announces on the Echos. Tap to quiet."}>${this.quiet() ? "🔇" : "🔊"}</button>
       ${this.confirmEnd
         ? html`<span class="cf">End the cook and clear every probe?</span><button class="btn" @click=${() => { this.confirmEnd = false; this.requestUpdate(); }}>Keep going</button><button class="btn ink" @click=${this.endCook}>End it</button>`
-        : html`<button class="btn" ?disabled=${!on && !ps.some((p) => p.food)} @click=${() => { this.confirmEnd = true; this.requestUpdate(); }}>End cook</button>`}
+        : html`<button class="btn" ?disabled=${!on && !ps.some((p) => p.food)} @click=${() => { this.confirmEnd = true; this.requestUpdate(); }}>${on ? "End cook" : "Clear last cook"}</button>`}
     </div>
   </header>
   ${ban ? html`<div class="banner"><span>${ban.msg}</span><button class="btn sm" @click=${() => { this.banner = null; this.call("smoke_got_it"); this.requestUpdate(); }}>Got it</button></div>` : nothing}
@@ -178,7 +181,7 @@ export class PikSmokeCard extends LitElement {
   </div>
   <div class="mid">
     <div class="temp serif">${p.v === null ? "—" : html`${p.v}<small>°F</small>`}</div>
-    <div class="tg">${p.target ? html`<span class="eb">${p.kind === "smoker" ? "Set" : "Pull at"}</span><b>${p.target}°</b>` : nothing}</div>
+    <div class="tg">${p.target ? html`<span class="eb">${p.kind === "smoker" ? "Smoker target" : "Pull at"}</span><b>${p.target}°</b>` : nothing}</div>
   </div>
   ${pct !== null ? html`<div class="bar"><i style="width:${Math.round(pct * 100)}%"></i></div>` : nothing}
   ${this.spark(p)}
