@@ -3205,7 +3205,7 @@ ${rest.length ? html`<div class="ph-lbl">Plans and picks</div>
   }
 
   render() {
-    if (this.narrow && this.H) return html`<div class="root phone" @pointerdown=${() => { this.touched = Date.now(); }}>${this.phoneLayer()}
+    if (this.narrow && this.H) return html`<div class="root phone" @keydown=${this.onKey} @pointerdown=${() => { this.touched = Date.now(); }}>${this.phoneLayer()}
 ${this.pinned ? this.phoneStory() : nothing}
 ${this.sheet === "energy" ? this.energySheet() : nothing}
 ${this.sheet === "notes" ? this.notesSheet() : nothing}
@@ -3228,7 +3228,7 @@ ${this.toast ? html`<div class="toast" role="status">${this.toast}</div>` : noth
         body = html`<div class="amb" style=${"background: " + (BG[s.theme] || "#F3EADD")} @click=${() => this.wake()}>${s.render()}${s.id !== "night" ? this.sfoot(list, i, dark) : nothing}</div>`;
       }
     } else body = this.homeLayer();
-    return html`<div class="root" @pointerdown=${() => { this.touched = Date.now(); }}>
+    return html`<div class="root" @keydown=${this.onKey} @pointerdown=${() => { this.touched = Date.now(); }}>
 ${body}
 ${m ? html`<button type="button" class=${"mexit" + (["leave", "storm", "doorbell"].includes(m.kind) ? " light" : "")} @click=${() => this.dismissMoment(m)} aria-label="Back to home">Home <span aria-hidden="true">×</span></button>` : nothing}
 ${m && moms.length > 1 ? html`<div class=${"mqueue" + (["leave", "storm", "doorbell"].includes(m.kind) ? " light" : "")} role="status">Also waiting: ${moms.slice(1, 4).map((x) => MOMENT_NAME[x.kind] || x.kind).join(" · ")}</div>` : nothing}
@@ -3239,6 +3239,17 @@ ${!m && this.sheet === "lights" ? this.lightsSheet() : nothing}
 ${this.toast ? html`<div class="toast" role="status">${this.toast}</div>` : nothing}${this.cmdToast()}${this.offlineBar()}
 </div>`;
   }
+  /** Keyboard: Enter and Space work on tiles that act as buttons; Escape closes a sheet or an opened story. */
+  private onKey = (e: KeyboardEvent): void => {
+    this.touched = Date.now();
+    const t = e.composedPath()[0] as HTMLElement;
+    if ((e.key === "Enter" || e.key === " ") && t && t.getAttribute && t.getAttribute("role") === "button" && t.tagName !== "BUTTON") { e.preventDefault(); t.click(); return; }
+    if (e.key === "Escape") {
+      if (this.sheet) { this.sheet = ""; this.lightsRoom = ""; this.requestUpdate(); }
+      else if (this.pinned) { this.pinned = ""; this.wake(); }
+      else if (this.rateHike) { this.rateHike = null; this.requestUpdate(); }
+    }
+  };
   /** While the connection to Home Assistant is down: say so, and say how old what's on screen is. */
   private offlineBar(): TemplateResult | typeof nothing {
     if (!this.H || this.H.connected !== false) return nothing;
