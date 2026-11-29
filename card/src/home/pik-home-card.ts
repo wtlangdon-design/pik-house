@@ -3228,6 +3228,7 @@ ${this.toast ? html`<div class="toast" role="status">${this.toast}</div>` : noth
     return html`<div class="root" @pointerdown=${() => { this.touched = Date.now(); }}>
 ${body}
 ${m ? html`<button type="button" class=${"mexit" + (["leave", "storm", "doorbell"].includes(m.kind) ? " light" : "")} @click=${() => this.dismissMoment(m)} aria-label="Back to home">Home <span aria-hidden="true">×</span></button>` : nothing}
+${m && moms.length > 1 ? html`<div class=${"mqueue" + (["leave", "storm", "doorbell"].includes(m.kind) ? " light" : "")} role="status">Also waiting: ${moms.slice(1, 4).map((x) => MOMENT_NAME[x.kind] || x.kind).join(" · ")}</div>` : nothing}
 ${m && m.kind !== "cooking" ? this.voiceBubble() : nothing}
 ${!m && this.sheet === "energy" ? this.energySheet() : nothing}
 ${!m && this.sheet === "notes" ? this.notesSheet() : nothing}
@@ -3248,6 +3249,7 @@ function shortFood(s: string): string {
   const t = s.replace(/\s*\(.*?\)\s*/g, " ").split(/,| with | from /i)[0].trim();
   return t.length > 26 ? t.slice(0, 25).replace(/\s+\S*$/, "") + "…" : t || s;
 }
+const MOMENT_NAME: Record<string, string> = { storm: "a weather alert", leave: "time to leave", timer: "a kitchen timer", doorbell: "the doorbell", cooking: "a cooking step", weather: "the weather" };
 function cap1(s: string): string { return s ? s[0].toUpperCase() + s.slice(1) : s; }
 const LAYOUT_KEY = "pik-home-layout";
 let _devLayout: "" | "new" | "classic" | null = null;
