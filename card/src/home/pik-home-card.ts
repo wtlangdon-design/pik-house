@@ -2393,7 +2393,8 @@ ${dimmable(e) && isOn ? html`<input class="ldim" type="range" min="1" max="100" 
     };
     // the middle column: plants and energy at steady sizes, then the week (busy or travelling) or the next trip ahead
     const third0 = pl.mode === "quiet" ? (this.tripAhead() ? "ahead" : this.week() ? "week" : "") : this.week() || this.calEvents.length ? "week" : "";
-    const third = pl.feat.includes(third0) ? (third0 === "ahead" ? "week" : "") : pl.feat.includes("week") && third0 === "week" ? (this.tripAhead() ? "ahead" : "") : third0;
+    // never the same plan twice: if the week is on screen, its flight is too
+    const third = pl.feat.includes(third0) ? (third0 === "ahead" ? "week" : "") : pl.feat.includes("week") && third0 === "ahead" ? "" : third0;
     const mids = pl.mid.filter((x) => x !== "week" && x !== "ahead").concat(third ? [third] : []);
     const mid = (id: string): TemplateResult => {
       if (id === "plants") return this.edWrap(id, lift, this.edPlants(), "m-plants");
@@ -2405,7 +2406,7 @@ ${dimmable(e) && isOn ? html`<input class="ldim" type="range" min="1" max="100" 
     const strips = pl.mode === "busy" ? pl.strips.filter((x) => x !== "ahead").slice(0, 1) : [];
     return html`<div class=${"hyg ed-on mode-" + pl.mode + (playing ? " playing" : "")}>
 <div class="hyf">${pl.feat.map(feat)}${pl.under.length ? html`<div class="hystrips">${pl.under.map((id) => this.edStrip(id))}</div>` : nothing}</div>
-<div class="hym">${mids.map(mid)}${strips.map((id) => this.edStrip(id))}</div>
+<div class=${"hym" + (mids.length < 3 && !strips.length ? " two" : "")}>${mids.map(mid)}${strips.map((id) => this.edStrip(id))}</div>
 <div class="hyr">${this.S(this.C.thermostat) ? this.edWrap("inside", lift, this.edInside(), "r-inside") : nothing}
 ${this.S(this.C.weather) ? this.edWrap("weather", lift, this.edOutside(), "r-out") : nothing}
 ${(this.C.lights || []).length ? this.edWrap("lights", lift, this.edLights(), "r-lights") : nothing}

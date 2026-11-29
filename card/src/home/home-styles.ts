@@ -1195,4 +1195,5 @@ button.edlink{all:unset;cursor:pointer;font-size:13px;font-weight:700;text-decor
 .hyf>.f-ahead,.hyf>.f-week{flex:.8 1 0}.f-ahead .edahead b{font-size:40px}
 .hyf .f-cellar .edarch{max-height:min(320px,100%);height:100%;width:auto;aspect-ratio:2/3}.hyf>.f-cellar{flex:1 1 0}.hyf>.f-week{flex:1 1 0}
 .hyf .f-week .edh.wk{font-size:30px}.hyf .f-week .edwlist span{font-size:15px}
+.hym.two>.m-plants{flex:1 1 0}.hym.two>.m-energy{flex:1.1 1 0}
 `;
