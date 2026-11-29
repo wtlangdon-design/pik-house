@@ -252,7 +252,7 @@ script:
 automation:
   - id: pik_screen_headline
     alias: "Pik screen: Pik's line for the day"
-    description: "Every two hours from 6 AM to 10 PM, Claude writes the one line the screen leads with."
+    description: "Every two hours from 6 AM to 10 PM, and whenever one of them comes home or leaves, Claude writes the one line the screen leads with."
     mode: single
     triggers:
       - trigger: time_pattern
@@ -260,6 +260,11 @@ automation:
         minutes: 2
       - trigger: time
         at: "05:55:00"
+      # who's home changes the line ("Charlie's home alone…"), so rewrite it when that changes and stays changed
+      - trigger: state
+        entity_id: [person.tyler_langdon, person.charlie_finlayson]
+        to: ~
+        for: "00:05:00"
     conditions:
       - condition: time
         after: "05:50:00"
