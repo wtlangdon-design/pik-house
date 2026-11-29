@@ -1201,4 +1201,7 @@ button.edlink{all:unset;cursor:pointer;font-size:13px;font-weight:700;text-decor
 .edtrail{align-items:flex-start;padding:9px 0}.edtrail:not(.p) .edtacts{min-height:36px}.edtrail:not(.p) .edbtn2{height:36px}
 .edtrail:not(.p){align-items:center}.edtrail:not(.p) .edto b{font-size:21px}.hyf>.f-hikes{flex:2.9 1 0}.edmap{min-height:150px}
 .edroutew .edridge{height:55%}
+.mode-busy .hyf>.f-plants{flex:.92 1 0}.mode-busy .hyf>.f-trip{flex:1.15 1 0}
+.hyr>.r-out{flex:1 1 auto}.hyr>.r-lights{flex:0 1 auto}.edlights .edctlbtn{margin-top:8px}
+.edout .edhrs{margin-top:auto}
 `;
