@@ -126,6 +126,9 @@ export class PikHomeCard extends LitElement {
   private dinnerItems: TodoItem[] = [];
   private calEvents: CalEvent[] = [];
   private calAt = 0;
+  /** When the calendar last loaded, and whether the last try failed (a failed fetch is not an empty day). */
+  private calOkAt = 0;
+  private calFailed = false;
   private calBusy = false;
   private hi: number | null = null;
   private low: number | null = null;
@@ -141,6 +144,10 @@ export class PikHomeCard extends LitElement {
   private touched = Date.now();
   private layer: "home" | "ambient" = "home";
   private storyIdx = 0;
+  /** The story on screen in the slideshow, by id, so a change in ranking doesn't jump to a different one. */
+  private storyCur = "";
+  /** A story someone opened on purpose (tile tap): it stays up until they close it, and works on the phone too. */
+  private pinned = "";
   private storyAt = Date.now();
   private sheet: "" | "energy" | "notes" | "lights" = "";
   private lightsRoom = "";
@@ -345,8 +352,8 @@ export class PikHomeCard extends LitElement {
     const id = this.C.calendar;
     if (!id || !this.S(id) || this.calBusy || Date.now() - this.calAt < 300000) return;
     this.calBusy = true;
-    fetchEvents(this.H, id, 3).then((ev) => { this.calEvents = ev; this.calAt = Date.now(); this.requestUpdate(); })
-      .catch(() => { this.calAt = Date.now() - 240000; }).finally(() => { this.calBusy = false; });
+    fetchEvents(this.H, id, 3).then((ev) => { this.calEvents = ev; this.calAt = this.calOkAt = Date.now(); this.calFailed = false; this.requestUpdate(); })
+      .catch(() => { this.calAt = Date.now() - 240000; this.calFailed = true; this.requestUpdate(); }).finally(() => { this.calBusy = false; });
   }
 
   /** Holiday cooking mode: what's due, from the plan's own script, once a minute while a holiday is on. */
@@ -435,13 +442,24 @@ export class PikHomeCard extends LitElement {
   private tick(): void {
     this.now = Date.now();
     const idle = (this.now - this.touched) / 1000;
-    if (!this.narrow && this.layer === "home" && !this.talk && !this.sheet && idle > (this.C.ambient_after || 120)) { this.layer = "ambient"; this.storyIdx = 0; this.storyAt = this.now; }
-    if (this.layer === "ambient" && this.now - this.storyAt > (this.C.story_seconds || 12) * 1000) { this.storyIdx++; this.storyAt = this.now; }
+    if (!this.narrow && this.layer === "home" && !this.talk && !this.sheet && idle > (this.C.ambient_after || 120)) { this.layer = "ambient"; this.storyCur = ""; this.pinned = ""; this.storyAt = this.now; }
+    if (this.layer === "ambient" && !this.pinned && this.now - this.storyAt > this.storySecs() * 1000) this.advanceStory();
     if (this.sheet && idle > 90) this.sheet = "";
     if (this.H) { this.refreshCal(); this.refreshCook(); this.refreshHist(); }
     this.requestUpdate();
   }
-  private wake(): void { this.touched = Date.now(); if (this.layer !== "home") { this.layer = "home"; this.requestUpdate(); } }
+  private wake(): void { this.touched = Date.now(); this.pinned = ""; if (this.layer !== "home") { this.layer = "home"; } this.requestUpdate(); }
+  /** How long each story stays up: longer for the ones with more to read. */
+  private storySecs(): number {
+    const per: Record<string, number> = { day: 18, hikes: 22, energy: 15, plants: 18, cellar: 15, week: 30, trip: 25, piks: 20, night: 60 };
+    return this.C.story_seconds || per[this.storyCur || (this.stories()[0] || { id: "" }).id] || 15;
+  }
+  private storyAt0(list: Story[]): number { const i = list.findIndex((x) => x.id === this.storyCur); return i < 0 ? 0 : i; }
+  private advanceStory(): void {
+    const l = this.stories();
+    this.storyCur = l.length ? l[(this.storyAt0(l) + 1) % l.length].id : "";
+    this.storyAt = Date.now(); this.requestUpdate();
+  }
 
   private get V(): { satellite: string; mute?: string } | undefined {
     const v = this.C.voice;
@@ -756,7 +774,9 @@ export class PikHomeCard extends LitElement {
     if (on) next.push(k);
     while (next.join(",").length > 250) next.shift();
     this.ckLocal[k] = on;
-    this.svc("input_text", "set_value", { value: next.join(",") }, { entity_id: this.ckId() });
+    // through the house's queued script when it's there: every screen's tap is applied in turn, on the latest list
+    if (this.S("script.pik_check")) this.svc("script", "pik_check", { key: k, checked: on });
+    else this.svc("input_text", "set_value", { value: next.join(",") }, { entity_id: this.ckId() });
     this.requestUpdate();
   }
   /** Planned dinners from today on, by day. */
@@ -784,12 +804,7 @@ export class PikHomeCard extends LitElement {
     return { head: st.state, lines, at };
   }
   private weekBoost(): number { const wd = new Date(this.now).getDay(); return wd === 0 ? 3.5 : wd === 1 ? 2 : 1; }
-  private openWeekStory(): void {
-    this.log("week", "open");
-    const i = this.stories().findIndex((s) => s.id === "week");
-    if (i < 0) return;
-    this.layer = "ambient"; this.storyIdx = i; this.storyAt = Date.now(); this.requestUpdate();
-  }
+  private openWeekStory(): void { this.log("week", "open"); this.openStory("week"); }
 
   private feed(): FeedRow[] {
     const now = this.now;
@@ -852,14 +867,14 @@ export class PikHomeCard extends LitElement {
       const allDay = !/T/.test(e.start), s = new Date(startMs(e));
       const lv = leave && leave.start && Math.abs(Date.parse(leave.start) - startMs(e)) < 60000 ? "leave " + hm(new Date(leave.at)) : "";
       const from = fromWho(e);
-      return { ck: allDay ? hkey(e.start + e.summary) : undefined, key: e.start + e.summary, t: allDay ? "All day" : hm(s), tsub: tom ? "Tmrw" : undefined, color: this.colorFor(forWho(e)), what: e.summary, note: lv || (e.location ? e.location.split(",")[0] : from ? "from " + from : ""), tap: () => this.open("calendar", () => this.flash(e.summary + (e.location ? " · " + e.location : ""))) };
+      return { ck: allDay ? hkey(e.start + e.summary) : undefined, key: e.start + e.summary, t: allDay ? "All day" : hm(s), tsub: tom ? "Tomorrow" : undefined, color: this.colorFor(forWho(e)), what: e.summary, note: lv || (e.location ? e.location.split(",")[0] : from ? "from " + from : ""), tap: () => this.open("calendar", () => this.flash(e.summary + (e.location ? " · " + e.location : ""))) };
     };
     todays.forEach((e) => rows.push(evRow(e, false)));
     this.feed().filter((f) => f.cat === "package").forEach((f) => rows.push({ key: f.uid, t: "Today", color: "#5E8A5A", what: f.title, note: f.label, tap: f.primary }));
     const fzt = this.freezeTonight();
     if (fzt && new Date(now).getHours() < (this.C.outside ? 12 : 22)) rows.push({ key: "freeze", t: "Tonight", color: "#6FA3C7", what: fzt.word + ", low of " + this.low + "°", note: "pots and hoses in" });
     if (rows.length < 4) tomorrow.slice(0, 4 - rows.length).forEach((e) => rows.push(evRow(e, true)));
-    return rows.slice(0, 6);
+    return rows;
   }
 
   private leaveInfo(): { t: string; at: number; start: string; drive: string; f: boolean } | null {
@@ -914,7 +929,14 @@ export class PikHomeCard extends LitElement {
       const key = "cook-" + ck.due_now.map((x) => x.id).join(",");
       if (!this.isHidden(key)) out.push({ key, kind: "cooking", topic: "cooking", body: () => this.cookMoment(key) });
     }
-    return out;
+    // which one takes the screen when several are going: a warning-level storm, then the door (it's over in
+    // minutes), then leaving, then a timer, then a lesser weather notice, then a cooking step. The rest wait
+    // their turn: dismissing the top one shows the next.
+    const sev = (m: Moment): number => {
+      if (m.kind === "storm") return /warning|tornado|fire|flood|evacuat|blizzard/i.test(m.key) ? 95 : 50;
+      return ({ doorbell: 90, leave: 75, timer: 70, cooking: 40 } as Record<string, number>)[m.kind] || 30;
+    };
+    return out.sort((a, b) => sev(b) - sev(a));
   }
 
   private dismissMoment(m: { key: string; topic: Topic }, ms?: number): void { this.log(m.topic, "dismiss", true); this.hide(m.key, ms); this.wake(); }
@@ -1059,11 +1081,12 @@ ${temps.length ? html`<div class="tile smoke" style="border-radius: 26px"><span 
 
   // ---------------- stories ----------------
 
-  private stories(): Story[] {
+  /** The slideshow's stories (top five, or night). With all = true: every story there's something to show for. */
+  private stories(all = false): Story[] {
     const h = new Date(this.now).getHours();
     const [qa, qb] = this.C.quiet_hours || [23, 7];
     const night = qa > qb ? h >= qa || h < qb : h >= qa && h < qb;
-    if (night) return [{ id: "night", topic: "calendar", score: 1, theme: "night", render: () => this.nightStory() }];
+    if (night && !all) return [{ id: "night", topic: "calendar", score: 1, theme: "night", render: () => this.nightStory() }];
     const part = this.dayPart;
     const e = this.energy();
     const dry = this.groups().filter((g) => g.dry);
@@ -1080,20 +1103,32 @@ ${temps.length ? html`<div class="tile smoke" style="border-radius: 26px"><span 
       { id: "hikes", topic: "hikes", theme: "trail", score: this.hikes().length ? this.rank("hikes", 0.5 + this.hikeBoost()) : -99, render: () => this.hikeStory() },
       { id: "trip", topic: "trip", theme: "morning", score: this.trip() ? this.rank("trip", 4) : -99, render: () => this.tripStory() },
     ];
+    if (all) return list.filter((s) => s.score > -50);
     return list.filter((s) => s.score > 0).sort((a, b) => b.score - a.score).slice(0, 5);
   }
 
   private sfoot(list: Story[], i: number, dark: boolean): TemplateResult {
     return html`<div class="sfoot" style=${"color: " + (dark ? "#C9D3D6" : "#7A6C5E")}>
-<span>Tap anywhere for home</span>
+<span>Tap to return</span>
 <span style="display: flex; align-items: center; gap: 14px"><span class="sdots">${list.map((_s, k) => html`<i class=${k === i ? "on" : ""}></i>`)}</span>
-${list.length > 1 ? html`<button type="button" class="skip" @click=${(ev: Event) => { ev.stopPropagation(); this.log(list[i].topic, "skip"); this.storyIdx++; this.storyAt = Date.now(); this.requestUpdate(); }}>Next ›</button>` : nothing}</span></div>`;
+${list.length > 1 ? html`<button type="button" class="skip" @click=${(ev: Event) => { ev.stopPropagation(); this.log(list[i].topic, "skip"); this.advanceStory(); this.requestUpdate(); }}>Next ›</button>` : nothing}</span></div>`;
   }
 
   private openStory(id: string): void {
-    const i = this.stories().findIndex((x) => x.id === id);
-    if (i < 0) return;
-    this.layer = "ambient"; this.storyIdx = i; this.storyAt = Date.now(); this.requestUpdate();
+    if (!this.stories(true).some((x) => x.id === id)) return;
+    this.pinned = id; this.touched = Date.now();
+    if (!this.narrow) this.layer = "ambient";
+    this.requestUpdate();
+  }
+  /** On the phone, an opened story is a full-screen sheet with its own Close. */
+  private phoneStory(): TemplateResult | typeof nothing {
+    const s = this.stories(true).find((x) => x.id === this.pinned);
+    if (!s) return nothing;
+    const BG: Record<string, string> = { morning: "linear-gradient(180deg, #F7E3C8 0%, #F3EADD 70%)", energy: "#0F1720", garden: "#EEF0E4", cellar: "#2B1A16", trail: "linear-gradient(180deg, #E9A86C 0%, #C98B63 45%, #4A3B44 100%)" };
+    const dark = ["energy", "cellar", "night", "trail"].includes(s.theme);
+    return html`<div class=${"pstory" + (dark ? " dark" : "")} style=${"background: " + (BG[s.theme] || "#F3EADD")} role="dialog" aria-modal="true" aria-label="Details">
+<button type="button" class="pclose" @click=${() => { this.pinned = ""; this.requestUpdate(); }}>Close <span aria-hidden="true">×</span></button>
+${s.render()}</div>`;
   }
   /** The trip: weather at each stop on landing, the next few days where you're going, and a packing note. */
   private tripStory(): TemplateResult {
@@ -1943,14 +1978,16 @@ ${talking ? this.stage(pikCls, side) : nothing}
     const feed = this.nowFeed(allFeed, shown);
     return html`<div class="panel now">
 <div class="phead"><span class="eb">Now</span><span class="legend">${people.map((p) => html`<i style=${"background: " + p.color}></i>${p.name}`)}<i style="background: #5E8A5A"></i>Both</span></div>
-<div class="rows">${repeat(today.map((r, i) => ({ r, i, done: !!r.ck && this.isChecked(r.ck) })).sort((a, b) => (a.done === b.done ? a.i - b.i : a.done ? 1 : -1)), (x) => x.r.key, ({ r, done }) => html`<div class=${"nrow" + (r.past ? " past" : "") + (done ? " ticked" : "")}><button type="button" class="nmain" @click=${() => r.tap && r.tap()}>
+<div class="rows">${repeat(today.map((r, i) => ({ r, i, done: !!r.ck && this.isChecked(r.ck) })).sort((a, b) => (a.done === b.done ? a.i - b.i : a.done ? 1 : -1)).slice(0, today.length > 6 ? 5 : 6), (x) => x.r.key, ({ r, done }) => html`<div class=${"nrow" + (r.past ? " past" : "") + (done ? " ticked" : "")}><button type="button" class="nmain" @click=${() => r.tap && r.tap()}>
 <span class="t">${r.t}${r.tsub ? html`<small>${r.tsub}</small>` : nothing}</span><span class="c" style=${"background: " + r.color}></span><span class="w"><b>${r.what}</b>${r.note ? html`<small>${r.note}</small>` : nothing}</span></button>${r.ck ? html`<button type="button" class=${"nck" + (done ? " on" : "")} aria-label=${done ? "Mark not done" : "Mark done"} @click=${() => this.toggleCheck(r.ck!)}></button>` : nothing}</div>`)}${repeat(feed, (f) => f.uid, (f) => {
       const p = this.person(f.who);
       return html`<div class=${"nrow f" + (f.urgent ? " urgent" : "")}>
 <span class="t">${p ? p.name : "House"}</span>${p ? html`<span class="av xs" style=${"background: " + p.color}>${p.name[0]}</span>` : html`<span class="av xs house" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M3 11 12 4l9 7v9H3z"></path></svg></span>`}
 <button type="button" class="w fb" @click=${f.primary}><b>${f.title}</b><small>${[p ? p.name + "'s Pik" : f.label, !p && f.detail ? f.detail : ""].filter(Boolean).join(" · ")}</small></button>
 <button type="button" class="fx" aria-label=${f.secLabel} @click=${f.secondary}>×</button></div>`;
-    })}${!today.length && !feed.length ? html`<div class="empty">Nothing on the calendar and nothing waiting. Send either Pik a plan, a screenshot or a booking and it shows up here for both of you.</div>` : nothing}</div>
+    })}${today.length > 6 ? html`<button type="button" class="nmore" @click=${() => this.openStory("day")}>+${today.length - 5} more today · see the whole day</button>` : nothing}
+${!today.length && !feed.length ? (this.calFailed && !this.calOkAt ? html`<div class="empty">Couldn't reach the calendar. Trying again in a few minutes.</div>` : html`<div class="empty">You're all caught up.<small>Send Pik a plan and it shows up here.</small></div>`) : nothing}
+${this.calFailed && this.calOkAt ? html`<div class="calstale">Calendar as of ${hmA(new Date(this.calOkAt))} · couldn't refresh</div>` : nothing}</div>
 </div>`;
   }
   /** Pik takes the stage: everything dims, his answer rises in a big card, and the tile he's talking about stays lit. */
@@ -2169,7 +2206,8 @@ ${this.nowPanel(today, feed, row.map((c) => c.id))}
   }
 
   render() {
-    if (this.narrow && this.H) return html`<div class="root phone">${this.phoneLayer()}
+    if (this.narrow && this.H) return html`<div class="root phone" @pointerdown=${() => { this.touched = Date.now(); }}>${this.phoneLayer()}
+${this.pinned ? this.phoneStory() : nothing}
 ${this.sheet === "energy" ? this.energySheet() : nothing}
 ${this.sheet === "notes" ? this.notesSheet() : nothing}
 ${this.sheet === "lights" ? this.lightsSheet() : nothing}
@@ -2180,10 +2218,11 @@ ${this.toast ? html`<div class="toast" role="status">${this.toast}</div>` : noth
     let body: TemplateResult;
     if (m) body = m.body();
     else if (this.layer === "ambient") {
-      const list = this.stories();
+      const pin = this.pinned ? this.stories(true).find((x) => x.id === this.pinned) : undefined;
+      const list = pin ? [pin] : this.stories();
       if (!list.length) body = this.homeLayer();
       else {
-        const i = this.storyIdx % list.length;
+        const i = pin ? 0 : this.storyAt0(list);
         const s = list[i];
         const dark = ["energy", "cellar", "night", "trail"].includes(s.theme);
         const BG: Record<string, string> = { morning: "linear-gradient(180deg, #F7E3C8 0%, #F3EADD 70%)", energy: "#0F1720", garden: "#EEF0E4", cellar: "radial-gradient(ellipse at 70% 30%, #4A2A22 0%, #2B1A16 55%, #1C110E 100%)", night: "radial-gradient(ellipse at 30% 20%, #26305A 0%, #1B2240 45%, #121730 100%)", trail: "linear-gradient(180deg, #F2C48D 0%, #D98E5B 38%, #6E5A6B 70%, #2E3340 100%)" };

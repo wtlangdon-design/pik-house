@@ -795,4 +795,23 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 .vbar{display:flex;gap:3px;height:8px;margin-top:8px}.vbar i{border-radius:4px}.vbar .red{background:#B23A4E}.vbar .rose{background:#E99AA6}.vbar .white{background:#E8D58C}
 .vkeys{display:flex;gap:10px;font-size:11.5px;color:#E3C9CC}.vkeys .vdot.red{background:#B23A4E}
 .vtot{font-size:12px;color:#BFA3A7;margin-top:2px}
+
+/* ---- a story opened on the phone: a full-screen sheet ---- */
+.pstory{position:fixed;inset:0;z-index:60;overflow-y:auto;-webkit-overflow-scrolling:touch;color:var(--ink)}
+.pstory.dark{color:#F3EDE3}
+.pclose{position:sticky;top:10px;float:right;margin:10px 12px 0 0;z-index:2;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid rgba(0,0,0,.12);background:rgba(252,248,241,.92);font:inherit;font-size:15px;font-weight:600;color:var(--ink);cursor:pointer}
+.pstory .story{padding:22px 18px 40px!important;gap:16px!important;justify-content:flex-start!important;min-height:auto}
+.pstory .h1{font-size:30px!important;line-height:1.1;max-width:none!important}
+.pstory .shead{gap:12px;align-items:flex-start}.pstory .shead .pik{width:52px!important;height:52px!important;flex:none}
+.pstory .kicker{font-size:11px;letter-spacing:1.3px}
+.pstory .cards4,.pstory .hbody,.pstory .hsmaps,.pstory .hcards{grid-template-columns:1fr!important}
+.pstory .sc{padding:14px 16px}.pstory .sc .big{font-size:28px}.pstory .sc .sub{font-size:14px}
+.pstory .tdays{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;padding:12px}.pstory .tdays b{font-size:22px}.pstory .tdays small{font-size:11px}.pstory .tdays span{font-size:11px}
+.pstory .tnote{font-size:15px;padding:14px 16px}
+.pstory .wklist{font-size:17px;gap:12px}.pstory .wklist div{padding-left:14px}
+.pstory .hsmap{min-height:260px}
+
+.nmore{display:block;width:100%;margin-top:6px;padding:9px 0 2px;border:0;border-top:1px solid var(--line);background:none;font:inherit;font-size:13.5px;font-weight:600;color:var(--clay);text-align:left;cursor:pointer}
+.now .empty small{display:block;margin-top:6px;font-size:13px;color:var(--mute)}
+.calstale{margin-top:6px;font-size:12px;color:var(--mute)}
 `;
