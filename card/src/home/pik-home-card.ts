@@ -2553,8 +2553,9 @@ ${fine ? html`<span class="edtag">Leave by ${hmA(new Date(leaveBy(h))).replace(/
     const d = pts.map((_, i) => (i ? `Q ${(X(i - 1) + X(i)) / 2} ${i % 2 ? -5 : 92} ${X(i)} ${Y(i)}` : `M ${X(0)} ${Y(0)}`)).join(" ");
     const anchor = (i: number) => (i === 0 ? "start" : i === n - 1 ? "end" : "middle");
     const tx = (i: number) => (i === 0 ? 12 : i === n - 1 ? W - 12 : X(i));
-    return html`<svg class="edroute" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label=${pts.map((p) => p.code + " " + p.time).join(", ")}>${svg`
-<g fill="#a9bbcc" opacity=".13"><path d="M0 114L64 74L109 105L159 61L212 104L260 86L321 114L381 73L470 112V${H}H0Z"></path><path d="M0 134L66 110L120 132L188 100L240 130L307 104L375 128L435 100L470 116V${H}H0Z"></path></g>
+    return html`<svg class="edridge" viewBox="0 0 470 100" preserveAspectRatio="none" aria-hidden="true">${svg`<defs><linearGradient id="edfade" x2="0" y2="1"><stop offset=".35" stop-color="#a9bbcc" stop-opacity=".16"></stop><stop offset="1" stop-color="#a9bbcc" stop-opacity="0"></stop></linearGradient></defs>
+<path d="M0 54L64 14L109 45L159 1L212 44L260 26L321 54L381 13L470 52V100H0Z" fill="url(#edfade)"></path><path d="M0 74L66 50L120 72L188 40L240 70L307 44L375 68L435 40L470 56V100H0Z" fill="url(#edfade)"></path>`}</svg>
+<svg class="edroute" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label=${pts.map((p) => p.code + " " + p.time).join(", ")}>${svg`
 <path d=${d} stroke="#f5d0a1" stroke-width="1.8" stroke-dasharray="4 5" fill="none"></path>
 ${pts.map((_, i) => svg`<circle cx=${X(i)} cy=${Y(i)} r="5" fill="#f8d4a0"></circle>`)}
 ${pts.map((p, i) => svg`<text x=${tx(i)} y=${Y(i) + 37} text-anchor=${anchor(i)} class="edrc">${p.code}</text><text x=${tx(i)} y=${Y(i) + 57} text-anchor=${anchor(i)} class="edrt">${p.time}${((z) => (z ? " " + z : ""))(tzAbbr(p.code, t.dep))}</text><text x=${tx(i)} y=${Y(i) + 75} text-anchor=${anchor(i)} class="edrw">${p.what}</text>`)}`}</svg>`;
@@ -2648,7 +2649,7 @@ ${hrs.length ? html`<div class="edrule"></div><div class="edhrs">${hrs.map((x) =
     const pic = last ? this.artFor(last.title, last.artist) : st && st.state === "paused" && a.entity_picture ? String(a.entity_picture) : "";
     const go = () => { this.log("music", "tap"); if (last) this.playAgain(last); else this.svc("media_player", "media_play", {}, { entity_id: id }); };
     return html`<button type="button" class="ed edmusic" @click=${go}><span class="edlb">${title ? "Recently played" : "Music"}</span>
-<div class="edrow">${pic ? html`<img src=${pic} alt="" referrerpolicy="no-referrer">` : html`<span class="edcover"></span>`}<span class="edmt"><b class="edserif">${title.replace(/\s*\(feat\..*?\)/i, "") || "Nothing yet"}</b><span>${title ? "Play again ›" : "Say “Hey Luna, play…”"}</span></span></div></button>`;
+<div class="edrow">${pic ? html`<img src=${pic} alt="" referrerpolicy="no-referrer">` : html`<span class="edcover" aria-hidden="true"><i>${title.replace(/\s*\(feat\..*?\)/i, "")}</i></span>`}<span class="edmt"><b class="edserif">${title.replace(/\s*\(feat\..*?\)/i, "") || "Nothing yet"}</b><span>${title ? "Play again ›" : "Say “Hey Luna, play…”"}</span></span></div></button>`;
   }
   /** A low-relevance subject as a small editorial strip, still recognisable by its artwork. */
   private edStrip(id: string): TemplateResult {
