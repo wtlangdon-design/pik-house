@@ -2,7 +2,7 @@
 import { css } from "lit";
 
 export const homeStyles = css`
-:host{display:block;--cream:#F3EADD;--card:#FCF8F0;--ink:#3C3025;--mute:#7A6C5E;--attn:#B85E32;--r-card:24px;--r-inner:14px;--ok:#66845C;--warn:#C18B48;--urgent:#B54B35;--offline:#938B80;--mute2:#5E5145;--line:#E6DACB;--line2:#EFE5D8;--clay:#9A5530;--sun:#F0B25E;--green:#5E8A5A;--blue:#3F6E9A;--serif:'Instrument Serif',Georgia,serif;--sans:'Instrument Sans',system-ui,sans-serif;font-family:var(--sans);color:var(--ink)}
+:host{display:block;--cream:#F3EADD;--card:#FCF8F0;--ink:#3C3025;--mute:#685A4D;--attn:#B85E32;--r-card:24px;--r-inner:14px;--ok:#66845C;--warn:#C18B48;--urgent:#B54B35;--offline:#938B80;--mute2:#5E5145;--line:#E6DACB;--line2:#EFE5D8;--clay:#9A5530;--sun:#F0B25E;--green:#5E8A5A;--blue:#3F6E9A;--serif:'Instrument Serif',Georgia,serif;--sans:'Instrument Sans',system-ui,sans-serif;font-family:var(--sans);color:var(--ink)}
 *{box-sizing:border-box}
 button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .root{width:var(--pw,1280px);height:var(--ph,800px);position:relative;overflow:hidden;background:var(--cream)}
@@ -1375,4 +1375,11 @@ button[disabled]{cursor:not-allowed}
 .edg i{background:rgba(32,52,36,.55);color:#FFE9C6!important;padding:2px 6px;border-radius:6px}
 .bubble .who span,.home.hy .panel.now .phead .eb,.home .bubble .who span{color:#84573A!important}
 .edtrail .edto span,.edtrail .edno{opacity:1!important}
+.edstx span{opacity:1}
+.edstrip .edeb{opacity:1}
+.edwine .edeb,.edstrip.edwine .edeb{color:#F7D2BA}
+.edstop small,.edstop span{color:#F1F5F9;text-shadow:0 1px 2px rgba(20,32,48,.55)}
+.edroom span.num{color:#FFF0D8!important}
+.edg i{padding:3px 7px}
+.edday i{color:#6B5A4B}
 `;
