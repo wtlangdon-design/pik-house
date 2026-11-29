@@ -9,11 +9,12 @@
 // sensor in ha/packages/pik_screen.yaml keeps a fading score per topic (and per part of the day) and the
 // card ranks stories and house tiles with it. Rules you tell Pik ("less wine in the morning") live in
 // todo.pik_screen_rules and win over the learning. Moments are never learned away.
+import { Commands, type Cmd } from "./cmd";
 import { LitElement, html, nothing, svg, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { homeStyles } from "./home-styles";
 import { onTrailGeo, trailGeo, trailMap, type LL, type MapTrail } from "./trailmap";
-import { city, destWx, legs, onDay, onDestWx, rough, stops, wxWord as wmoWord, type Leg, type Stop } from "./destwx";
+import { city, destWx, legs, onDay, onDestWx, rough, stops, stopDates, stopsFrom, wxWord as wmoWord, type Leg, type Stop, tzAbbr } from "./destwx";
 import { batteryGauge, bottleArt, bottleCrop, energyChart, groupRing, ico, niche, onBottleBox, plantIcon, type DayHist, type Pt, type Wine } from "./art";
 import { pikStyles } from "../styles";
 import { pikArt } from "../pik-art";
@@ -37,6 +38,8 @@ export interface PikHomeConfig extends LiveConfig {
   smoke?: { active: string; probes: string[]; path?: string };
   cooking?: { script: string; done_script?: string };
   plants_path?: string;
+  /** "hybrid": the relevance-sized home page (prototype, waiting for approval). Anything else: today's grid. */
+  home_layout?: string;
   sky?: string;
   music_device?: string;  // the Echo's device id, for "play …" quick picks (alexa_devices.send_text_command)
   music_picks?: Array<{ label: string; say: string }>;          // a weather entity with cloud_coverage (the energy scene's clouds)
@@ -57,7 +60,7 @@ type Talk = "listen" | "think" | "speak";
 interface Rule { uid: string; words: string; topic: string; effect: string; when: string; until: string; state: string; why?: string; by?: string }
 interface Energy { solar: number; house: number; bat: number; grid: number | null; pct: number; hours: number | null; main: string; sub: string; out: boolean }
 interface FeedRow { uid: string; fid: string; expires: boolean; open: string; done: () => void; title: string; label: string; detail: string; urgent: boolean; who: string; at: number; cat: string; topic: Topic; primary: () => void; secondary: () => void; secLabel: string }
-interface TodayRow { ck?: string; key: string; t: string; tsub?: string; color: string; what: string; note: string; past?: boolean; tap?: () => void }
+interface TodayRow { ck?: string; key: string; t: string; tsub?: string; color: string; who?: string; what: string; note: string; past?: boolean; tap?: () => void }
 interface Moment { key: string; kind: "timer" | "doorbell" | "leave" | "storm" | "cooking"; topic: Topic; body: () => TemplateResult }
 interface Slot { id: string; topic: Topic; area: string; size: "L" | "W" | "S" | "C"; cols: [number, number]; body: () => TemplateResult }
 interface Hike { driveMi: number; uid: string; done: boolean; stars: number; raw: Record<string, unknown>; name: string; kind: string; miles: number; gain: number; drive: number; why: string; url: string; forecast: string; until: number }
@@ -84,7 +87,8 @@ function ago(ms: number): string {
 }
 function forWho(e: CalEvent): string {
   const m = /^\s*For:\s*(Tyler|Charlie|Both)/im.exec(e.description || "");
-  return m ? m[1].toLowerCase() : "both";
+  // no "For:" line means nobody said whose it is: show it as unassigned, never guess "both"
+  return m ? m[1].toLowerCase() : "";
 }
 function fromWho(e: CalEvent): string {
   const m = /from\s+(Tyler|Charlie)/i.exec((e.description || "").split("\n")[0]);
@@ -154,6 +158,12 @@ export class PikHomeCard extends LitElement {
   private snoozed: Record<string, number> = (() => { try { const j = JSON.parse(localStorage.getItem("pik-home-snoozed") || "{}"); const now = Date.now(); return Object.fromEntries(Object.entries(j).filter(([, v]) => typeof v === "number" && v > now)) as Record<string, number>; } catch (_) { return {}; } })();
   private toast = "";
   private _toastT?: number;
+  /** Every write and what actually happened to it (see cmd.ts). */
+  private cmds = new Commands(() => this.requestUpdate(), () => !!this._hass && (this._hass as Hass).connected !== false,
+    (id) => { const e = this.S(id); return !e ? "missing" : e.state === "unavailable" ? "unavailable" : "ok"; });
+  /** When the house was last reachable, for the "reconnecting" line. */
+  private _seenAt = Date.now();
+  private _thermoTo = NaN;
   private _tick?: number;
   private _hideOv?: number;
 
@@ -177,6 +187,8 @@ export class PikHomeCard extends LitElement {
   set hass(h: unknown) {
     this._hass = h;
     if (!h) return;
+    if ((h as Hass).connected !== false) this._seenAt = Date.now();
+    this.cmds.check();
     if (!this.unsubs.length && !this.subscribing) this.subscribe();
     this.refreshCal();
     this.refreshCook();
@@ -185,6 +197,24 @@ export class PikHomeCard extends LitElement {
   }
   get hass(): unknown { return this._hass; }
   getCardSize(): number { return 16; }
+  /** The relevance-sized home page. Off unless the card config says home_layout: hybrid (or a test turns it on). */
+  hybrid = false;
+  /** This screen's own choice ("new" / "classic"), which beats the dashboard-wide home_layout. Set by opening the
+   *  dashboard once with ?pik_home=new (or classic, or reset), or from Pik's notes; kept in this browser only. */
+  private get devLayout(): "" | "new" | "classic" { return deviceLayout(); }
+  private get hy(): boolean {
+    if (this.hybrid) return true;
+    const d = this.devLayout;
+    return d ? d === "new" : this.C.home_layout === "hybrid";
+  }
+  private setDevLayout(v: "" | "new" | "classic"): void {
+    setDeviceLayout(v);
+    this.sheet = "";
+    this.flash(v === "new" ? "Switching this screen to the new home…" : v === "classic" ? "Switching this screen back to the classic home…" : "This screen follows the house setting again…");
+    this.requestUpdate();
+    // reload so the loader (ha/www/pik-loader.js) picks the matching build for this screen
+    window.setTimeout(() => location.reload(), 900);
+  }
   static getStubConfig(): PikHomeConfig { return { type: "custom:pik-home-card" }; }
 
   private get H(): Hass { return this._hass as Hass; }
@@ -224,22 +254,48 @@ export class PikHomeCard extends LitElement {
   private _nowFit = 6;
   private _nowBoxH = 0;
   private _nowCeil = 99;
+  private _nowCeilAt = 0;
+  /** Columns whose content doesn't fit go compact (fewer list rows, no week headline) instead of clipping. Once
+   *  compact at a given column height they stay compact until that height changes, so it can't flip back and forth. */
+  private _tight = { mid: false, rail: false, midH: 0, railH: 0 };
+  private _tightAt = 0;
+  private fitColumns(): void {
+    const root = this.shadowRoot;
+    if (!root || !this.hy || this.narrow) return;
+    let changed = false;
+    // look again now and then (more often while data is still arriving): what overflowed a moment ago may fit now
+    const again = Date.now() - this._born < 60e3 ? 3e3 : 60e3;
+    if ((this._tight.mid || this._tight.rail) && Date.now() - this._tightAt > again) { this._tight.mid = this._tight.rail = false; this._tightAt = Date.now(); this.requestUpdate(); return; }
+    ([["mid", ".hym"], ["rail", ".hyr"]] as const).forEach(([k, sel]) => {
+      const el = root.querySelector(sel) as HTMLElement | null;
+      if (!el) return;
+      const hk = (k + "H") as "midH" | "railH";
+      if (el.clientHeight !== this._tight[hk]) { this._tight[hk] = el.clientHeight; if (this._tight[k]) { this._tight[k] = false; changed = true; return; } }
+      const over = [...el.children].some((c) => { const r = (c as HTMLElement).getBoundingClientRect(), b = el.getBoundingClientRect(); return r.bottom > b.bottom + 2; }) || [...el.querySelectorAll(".ed, .tile")].some((e) => (e as HTMLElement).scrollHeight > (e as HTMLElement).clientHeight + 12);
+      if (over && !this._tight[k]) { this._tight[k] = true; this._tightAt = Date.now(); changed = true; }
+    });
+    if (changed) this.requestUpdate();
+  }
   protected updated(): void {
+    this.fitColumns();
     if (!this.narrow) {
       const box = this.shadowRoot?.querySelector(".now .rows") as HTMLElement | null;
       const rows = box ? ([...box.querySelectorAll(".nrow")] as HTMLElement[]) : [];
       if (box && rows.length && rows[0].offsetHeight > 0) {
         // count from the real rows (some carry a second line), then see if the leftover space takes more
-        const top = box.getBoundingClientRect().top, bottom = top + box.clientHeight;
+        // measure everything in the same (possibly scaled) coordinates: the screen may scale the card to fit
+        const bottom = box.getBoundingClientRect().bottom;
         const more = box.querySelector(".nmore") as HTMLElement | null;
-        const limit = bottom - (more ? more.offsetHeight + 4 : 0);
+        const limit = bottom - (more ? more.getBoundingClientRect().height + 4 : 0);
         const fitting = rows.filter((r) => r.getBoundingClientRect().bottom <= limit + 1).length;
-        const tall = Math.max(...rows.map((r) => r.offsetHeight));
+        const tall = Math.max(...rows.map((r) => r.getBoundingClientRect().height));
         const last = rows[rows.length - 1].getBoundingClientRect().bottom;
         let fit = fitting < rows.length ? Math.max(2, fitting) : rows.length + Math.max(0, Math.floor((limit - last) / (tall + 1)));
         if (!more && fitting === rows.length) fit = Math.max(fit, this._nowFit);
         // once a row overflowed at this panel height, never grow past that again (no grow/shrink loop)
-        if (box.clientHeight !== this._nowBoxH) { this._nowBoxH = box.clientHeight; this._nowCeil = 99; }
+        // the ceiling is re-learned when the panel height or the minute changes (new rows, new wrapping)
+        const minute = Math.floor(this.now / 60000);
+        if (box.clientHeight !== this._nowBoxH || minute !== this._nowCeilAt) { this._nowBoxH = box.clientHeight; this._nowCeilAt = minute; this._nowCeil = 99; }
         if (fitting < rows.length) this._nowCeil = Math.max(2, fitting);
         fit = Math.max(2, Math.min(fit, this._nowCeil));
         if (fit !== this._nowFit) { this._nowFit = fit; this.requestUpdate(); }
@@ -268,11 +324,12 @@ export class PikHomeCard extends LitElement {
     return hs.map((h, i) => {
       const g = trailGeo(h.name, home, h.raw.geo);
       // the first screen to find a trail's path saves it on the hike, so every other screen just reads it
-      if (g && !h.raw.geo && !this._geoSaved.has(h.uid) && this.C.hikes) {
+      // one writer only (the kitchen screen, the one bound to Pik's voice), so screens never race to save the same path
+      if (g && !h.raw.geo && !this._geoSaved.has(h.uid) && this.C.hikes && this.V) {
         this._geoSaved.add(h.uid);
         void this.saveGeo(h, g);
       }
-      return g ? { geo: g, color: h.kind === "moderate" ? "#E2703A" : "#3F8F58", label: String(i + 1) } : null;
+      return g ? { geo: g, color: h.kind === "moderate" ? "#B4501F" : "#2F7246", label: String(i + 1) } : null;
     }).filter((x): x is MapTrail => !!x);
   }
   connectedCallback(): void {
@@ -295,8 +352,11 @@ export class PikHomeCard extends LitElement {
     super.disconnectedCallback();
     window.removeEventListener("resize", this.onResize);
     if (this._ro) { this._ro.disconnect(); this._ro = undefined; }
-    this.unsubs.forEach((u) => u());
+    this.unsubs.forEach((u) => { try { u(); } catch (_) { /* already gone */ } });
     this.unsubs = [];
+    this._subGen++;
+    this.subscribing = false;
+    clearTimeout(this._subRetry);
     clearInterval(this._tick);
     clearInterval(this._hideOv);
     clearTimeout(this._cap);
@@ -332,10 +392,14 @@ export class PikHomeCard extends LitElement {
 
   // ---------------- data ----------------
 
+  private _subGen = 0;
+  private _subTries = 0;
+  private _subRetry?: number;
   private async subscribe(): Promise<void> {
     const c = this.H && this.H.connection;
     if (!c) return;
     this.subscribing = true;
+    const gen = this._subGen;
     const subs: Array<Promise<() => void>> = [];
     const todo = (id: string | undefined, set: (items: TodoItem[]) => void) => {
       if (id) subs.push(c.subscribeMessage<{ items: TodoItem[] }>((m) => { set(m.items || []); this.requestUpdate(); }, { type: "todo/item/subscribe", entity_id: id }));
@@ -368,8 +432,17 @@ export class PikHomeCard extends LitElement {
       this.requestUpdate();
     }, "voice_satellite_chat"));
     const got = await Promise.allSettled(subs);
-    got.forEach((r) => { if (r.status === "fulfilled") this.unsubs.push(r.value); });
+    const ok = got.filter((r): r is PromiseFulfilledResult<() => void> => r.status === "fulfilled").map((r) => r.value);
+    // removed from the page (or resubscribed) while these were in flight: drop them instead of leaking them
+    if (gen !== this._subGen || !this.isConnected) { ok.forEach((u) => { try { u(); } catch (_) { /* gone */ } }); this.subscribing = false; return; }
+    this.unsubs.push(...ok);
     this.subscribing = false;
+    // some failed (the connection blipped, a list was missing): try the whole set again, backing off to a minute
+    if (ok.length < got.length) {
+      const wait = Math.min(60000, 5000 * 2 ** this._subTries++);
+      clearTimeout(this._subRetry);
+      this._subRetry = window.setTimeout(() => { if (gen !== this._subGen || !this.isConnected) return; this.unsubs.forEach((u) => { try { u(); } catch (_) { /* gone */ } }); this.unsubs = []; this.subscribe(); }, wait);
+    } else this._subTries = 0;
   }
 
   private refreshCal(): void {
@@ -464,6 +537,7 @@ export class PikHomeCard extends LitElement {
   // ---------------- ticking, idle, voice ----------------
 
   private tick(): void {
+    this.cmds.check();
     this.now = Date.now();
     const idle = (this.now - this.touched) / 1000;
     if (!this.narrow && this.layer === "home" && !this.talk && !this.sheet && idle > (this.C.ambient_after || 120)) { this.layer = "ambient"; this.storyCur = ""; this.pinned = ""; this.storyAt = this.now; }
@@ -549,6 +623,69 @@ export class PikHomeCard extends LitElement {
   private svc(domain: string, service: string, data: Record<string, unknown> = {}, target?: Record<string, unknown>): void {
     this.H.callService(domain, service, data, target).catch((e: Error) => this.flash("That didn't work: " + e.message));
   }
+  /** The status line for a control: pending, waiting on the device, confirmed, or what went wrong (with Retry when safe). */
+  private cmdNote(key: string, cls = ""): TemplateResult | typeof nothing {
+    const c: Cmd | undefined = this.cmds.get(key);
+    if (!c) return nothing;
+    const bad = c.st === "fail" || c.st === "timeout" || c.st === "unavailable";
+    return html`<span class=${"cmdn " + c.st + (cls ? " " + cls : "")} role=${bad ? "alert" : "status"}>${c.st === "pending" || c.st === "slow" ? html`<i class="cmdspin" aria-hidden="true"></i>` : c.st === "ok" ? html`<i class="cmdok" aria-hidden="true">✓</i>` : html`<i class="cmdx" aria-hidden="true">!</i>`}<span>${c.msg}</span>${bad && c.retry ? html`<button type="button" class="cmdr" @click=${(e: Event) => { e.stopPropagation(); c.retry!(); }}>Retry</button>` : nothing}${bad ? html`<button type="button" class="cmdc" aria-label="Dismiss" @click=${(e: Event) => { e.stopPropagation(); this.cmds.clear(key); }}>×</button>` : nothing}</span>`;
+  }
+  /** Commands with no room for a line of their own (a moment that closes when tapped) report at the bottom of the screen. */
+  private cmdToast(): TemplateResult | typeof nothing {
+    const c = this.cmds.any("g:");
+    return c ? html`<div class="cmdtoast">${this.cmdNote(c.key)}</div>` : nothing;
+  }
+  /** One-shot actions whose service only returns once it's done (scripts, helpers, to-do lists). */
+  private act(key: string, doing: string, ok: string, domain: string, service: string, data: Record<string, unknown> = {}, target?: Record<string, unknown>, more: Partial<import("./cmd").RunOpts> = {}): void {
+    const ent = target && typeof target.entity_id === "string" ? [target.entity_id as string] : domain === "script" ? ["script." + service] : [];
+    this.cmds.run(key, Object.assign({ doing, ok, needs: ent, call: () => this.H.callService(domain, service, data, target) }, more));
+  }
+  /** Thermostat step: taps in a row add up (the pending target moves), and "Set to" only shows once the Ecobee reports it. */
+  private setTemp(d: number): void {
+    const id = this.C.thermostat;
+    if (!id) return;
+    const sp = Number(this.S(id)?.attributes.temperature);
+    const base = this.cmds.busy("thermo") && isFinite(this._thermoTo) ? this._thermoTo : sp;
+    if (!isFinite(base)) return;
+    const t = Math.round((base + d) * 2) / 2;
+    this._thermoTo = t;
+    this.log("inside", "tap");
+    this.cmds.run("thermo", {
+      doing: "Setting " + t + "°", ok: "Set to " + t + "°", fail: "Couldn't set " + t + "°", device: "the thermostat", needs: [id], replace: true, retry: true, timeout: 60000, slowAfter: 5000,
+      call: () => this.H.callService("climate", "set_temperature", { temperature: t }, { entity_id: id }),
+      confirm: () => Number(this.S(id)?.attributes.temperature) === t,
+      now: () => { const v = Number(this.S(id)?.attributes.temperature); return isFinite(v) ? "It's still set to " + v + "°" : ""; },
+    });
+  }
+  /** Speaker transport: confirmed by the Echo's reported state (playing, paused, or a new title). */
+  private mediaCmd(svc: "media_play" | "media_pause" | "media_next_track" | "media_previous_track"): void {
+    const id = this.C.echo && this.C.echo.media_player;
+    if (!id) return;
+    const before = String(this.S(id)?.attributes.media_title || "");
+    const word = svc === "media_play" ? "Playing" : svc === "media_pause" ? "Pausing" : svc === "media_next_track" ? "Skipping ahead" : "Going back";
+    this.log("music", "tap");
+    this.cmds.run("music", {
+      doing: word, fail: "Couldn't reach the Echo", ok: svc === "media_pause" ? "Paused" : "Playing" + (svc === "media_play" ? "" : ": " + "new track"), device: "the Echo", needs: [id], timeout: 15000, slowAfter: 3000,
+      call: () => this.H.callService("media_player", svc, {}, { entity_id: id }),
+      confirm: () => { const e = this.S(id); if (!e) return false; if (svc === "media_play") return e.state === "playing"; if (svc === "media_pause") return e.state !== "playing"; return String(e.attributes.media_title || "") !== before; },
+      now: () => { const e = this.S(id); return e ? "The Echo reports " + (e.state === "playing" ? "it's playing " + String(e.attributes.media_title || "") : e.state) : ""; },
+    });
+  }
+  /** Lights: one light, a room or the whole house. Confirmed per light; a partial result says which didn't respond. */
+  private lightsCmd(key: string, ids: string[], on: boolean, what: string): void {
+    const live = ids.filter((id) => { const e = this.S(id); return e && e.state !== "unavailable"; });
+    const skipped = ids.length - live.length;
+    const name = (id: string) => String(this.S(id)?.attributes.friendly_name || id.split(".")[1]);
+    const want = on ? "on" : "off";
+    if (!live.length) { this.cmds.run(key, { doing: "Turning " + what + " " + want, ok: "", needs: ids.slice(0, 1), device: what, call: () => Promise.resolve() }); return; }
+    this.log("inside", "tap");
+    this.cmds.run(key, {
+      doing: "Turning " + what + " " + want, fail: "Couldn't turn " + what + " " + want, ok: cap1(what) + " " + (ids.length > 1 ? "are" : "is") + " " + want + (skipped ? " (" + skipped + " unavailable)" : ""), device: live.length > 1 ? "the lights" : "the light", timeout: 12000, slowAfter: 3000,
+      call: () => Promise.all(live.map((id) => this.H.callService(id.split(".")[0], on ? "turn_on" : "turn_off", {}, { entity_id: id }))),
+      confirm: () => live.every((id) => this.S(id)?.state === want),
+      now: () => { const late = live.filter((id) => this.S(id)?.state !== want); return late.length ? (late.length === live.length ? "None reported " + want : (live.length - late.length) + " of " + live.length + " are " + want + "; not yet: " + late.slice(0, 3).map(name).join(", ")) : ""; },
+    });
+  }
   private async svcSay(domain: string, service: string, data: Record<string, unknown> = {}): Promise<void> {
     try {
       if (!this.H.callWS) { await this.H.callService(domain, service, data); return; }
@@ -587,7 +724,7 @@ export class PikHomeCard extends LitElement {
   // ---------------- view-model helpers ----------------
 
   private person(key: string): Person | undefined { return (this.C.people || []).find((p) => p.key === key); }
-  private colorFor(key: string): string { return key === "both" ? "#5E8A5A" : this.person(key)?.color || "#7A6C5E"; }
+  private colorFor(key: string): string { return key === "both" ? "#5E8A5A" : key ? this.person(key)?.color || "#A39686" : "#A39686"; }
 
   /** kW per unit of a power sensor, from its own unit (Teslemetry reports kW; some integrations report W). */
   private kwScale(id?: string): number {
@@ -724,9 +861,10 @@ export class PikHomeCard extends LitElement {
   }
   /** Weather where the flight lands and connects, on the day it gets there. */
   private tripWx(t: { e: CalEvent; dep: number }): Array<{ s: Stop; date: string; hi?: number; lo?: number; temp?: number; code?: number; rain?: number; ready: boolean }> {
-    const d = new Date(t.dep);
-    const date = `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
-    return stops(t.e.summary + "\n" + (t.e.description || "")).map((s) => {
+    const st = stopsFrom(t.e.summary + "\n" + (t.e.description || ""));
+    const dates = stopDates(st, t.dep);
+    return st.map((s, i) => {
+      const date = dates[i];
       const wx = destWx(s.code);
       if (!wx) return { s, date, ready: false };
       const { day, land } = onDay(wx, date, s.at);
@@ -743,6 +881,18 @@ export class PikHomeCard extends LitElement {
     } else {
       pts.push({ code: (this.C.airport && this.C.airport.name) || "RNO", time: hmA(new Date(t.dep)), what: "Departs" });
       stops(t.e.summary + "\n" + (t.e.description || "")).forEach((st) => pts.push({ code: st.code, time: st.at || "", what: st.final ? "Arrives" : "Connect" }));
+    }
+    // the hero: the itinerary as artwork (a dashed arc over the ridgeline), each airport in its own local time
+    if (this.hy && pts.length >= 2) {
+      const lo = this.tsize !== "L";
+      const n = pts.length, X = (i: number) => 8 + (84 * i) / (n - 1), Y = (i: number) => (lo ? (i % 2 ? 42 : 32) : i % 2 ? 62 : 52);
+      const d = pts.map((_, i) => (i ? `Q ${(X(i - 1) + X(i)) / 2} ${i % 2 ? (lo ? -6 : 8) : lo ? 72 : 92} ${X(i)} ${Y(i)}` : `M ${X(0)} ${Y(0)}`)).join(" ");
+      const art = html`<div class="trart"><svg class="trsky" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${svg`
+<path d="M0 78 L8 70 L15 74 L24 62 L33 72 L41 66 L50 74 L60 64 L70 72 L79 60 L88 70 L100 64 L100 100 L0 100Z" fill="rgba(255,255,255,.05)"></path>
+<path d="M0 88 L12 80 L22 86 L35 78 L47 86 L58 80 L71 88 L84 79 L100 86 L100 100 L0 100Z" fill="rgba(0,0,0,.14)"></path>
+<path d=${d} fill="none" stroke="#F5C48A" stroke-width="1.6" stroke-dasharray="3 4" stroke-linecap="round" vector-effect="non-scaling-stroke"></path>`}</svg>
+${pts.map((p, i) => html`<div class=${"trpt" + (i === 0 ? " first" : i === n - 1 ? " last" : "")} style=${"left: " + X(i) + "%; top: " + Y(i) + "%"}><i></i><b>${p.code}</b><span>${p.time}${((z) => (z ? " " + z : ""))(tzAbbr(p.code, t.dep))}</span><small>${p.what}</small></div>`)}</div>`;
+      return { ls, strip: art };
     }
     const strip = html`<div class="troute">${pts.map((p, i) => html`${i ? html`<span class="trline" aria-hidden="true">${ico("trip", 14)}</span>` : nothing}<div class="trstop"><b>${p.code}</b><span>${p.time}</span><small>${p.what}</small></div>`)}</div>`;
     return { ls, strip };
@@ -819,7 +969,6 @@ export class PikHomeCard extends LitElement {
   private isChecked(k: string): boolean {
     const st = this.S(this.ckId())?.state || "";
     if (st !== this._ckSeen) { this._ckSeen = st; this.ckLocal = {}; }
-    if (k in this.ckLocal) return this.ckLocal[k];
     return st.split(",").includes(k);
   }
   private toggleCheck(k: string): void {
@@ -829,10 +978,12 @@ export class PikHomeCard extends LitElement {
     const next = st.state.split(",").filter((x) => x && x !== k && x !== "unknown");
     if (on) next.push(k);
     while (next.join(",").length > 250) next.shift();
-    this.ckLocal[k] = on;
     // through the house's queued script when it's there: every screen's tap is applied in turn, on the latest list
-    if (this.S("script.pik_check")) this.svc("script", "pik_check", { key: k, checked: on });
-    else this.svc("input_text", "set_value", { value: next.join(",") }, { entity_id: this.ckId() });
+    const ck = this.ckId();
+    const confirm = () => (this.S(ck)?.state || "").split(",").includes(k) === on;
+    const call = this.S("script.pik_check") ? () => this.H.callService("script", "pik_check", { key: k, checked: on }) : () => this.H.callService("input_text", "set_value", { value: next.join(",") }, { entity_id: ck });
+    this.cmds.run("ck:" + k, { doing: on ? "Checking it off" : "Unchecking", fail: "Couldn't save that", ok: on ? "Checked off on every screen" : "Back on the list", needs: [ck], timeout: 10000, retry: true, call, confirm,
+      now: () => (confirm() ? "" : "Other screens still show it " + (on ? "unchecked" : "checked")) });
     this.requestUpdate();
   }
   /** Planned dinners from today on, by day. */
@@ -871,13 +1022,13 @@ export class PikHomeCard extends LitElement {
       const who = String(j.who || "");
       const topic: Topic = who ? "piks" : CAT_TOPIC[j.category || ""] || "calendar";
       const p = j.primary || {}, sec = j.secondary || null;
-      const done = () => this.svc("todo", "update_item", { item: it.uid, status: "completed" }, { entity_id: this.C.feed_list });
+      const done = () => this.act("g:feed", "Marking it done", "Done", "todo", "update_item", { item: it.uid, status: "completed" }, { entity_id: this.C.feed_list });
       out.push({
         uid: it.uid, fid: String(j.id || ""), expires: !!j.expires, open: typeof p.open === "string" && /^https:\/\//.test(p.open) ? p.open : "", done, title: it.summary, label: j.label || "", detail: j.detail || "", urgent: !!j.urgent, who, at: j.at ? Date.parse(String(j.at)) : 0, cat: j.category || "home", topic,
         secLabel: sec && sec.label ? sec.label : "Dismiss",
         primary: () => {
           this.log(topic, "open");
-          if (p.script && /^script\.[a-z0-9_]+$/.test(p.script)) this.svc("script", p.script.slice(7));
+          if (p.script && /^script\.[a-z0-9_]+$/.test(p.script)) this.act("g:feed", "Running it", "Done", "script", p.script.slice(7));
           if (p.open === "camera" && this.C.doorbell?.camera) this.moreInfo(this.C.doorbell.camera);
           else if (p.open === "energy") this.sheet = "energy";
           else if (p.open === "plants" && this.C.plants_path) this.navigate(this.C.plants_path);
@@ -890,7 +1041,7 @@ export class PikHomeCard extends LitElement {
           this.log(topic, "dismiss");
           if (sec && sec.kind === "snooze") {
             const d = new Date(now + (sec.minutes || 60) * 60000);
-            this.svc("todo", "update_item", { item: it.uid, due_datetime: d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate()) + " " + p2(d.getHours()) + ":" + p2(d.getMinutes()) + ":00" }, { entity_id: this.C.feed_list });
+            this.act("g:feed", "Snoozing it", "Snoozed", "todo", "update_item", { item: it.uid, due_datetime: d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate()) + " " + p2(d.getHours()) + ":" + p2(d.getMinutes()) + ":00" }, { entity_id: this.C.feed_list });
             this.flash("Okay, I'll bring it back later.");
           } else { done(); this.flash("Okay, cleared."); }
         },
@@ -901,7 +1052,7 @@ export class PikHomeCard extends LitElement {
 
   private nextFor(key: string): CalEvent | undefined {
     const now = this.now;
-    return this.calEvents.find((e) => endMs(e) > now && (forWho(e) === key || forWho(e) === "both"));
+    return this.calEvents.find((e) => endMs(e) > now && (forWho(e) === key || forWho(e) === "both" || forWho(e) === ""));
   }
 
   private today(): TodayRow[] {
@@ -923,10 +1074,11 @@ export class PikHomeCard extends LitElement {
       const allDay = !/T/.test(e.start), s = new Date(startMs(e));
       const lv = leave && leave.start && Math.abs(Date.parse(leave.start) - startMs(e)) < 60000 ? "leave " + hm(new Date(leave.at)) : "";
       const from = fromWho(e);
-      return { ck: allDay ? hkey(e.start + e.summary) : undefined, key: e.start + e.summary, t: allDay ? "All day" : hm(s), tsub: tom ? "Tomorrow" : undefined, color: this.colorFor(forWho(e)), what: e.summary, note: lv || (e.location ? e.location.split(",")[0] : from ? "from " + from : ""), tap: () => this.open("calendar", () => this.flash(e.summary + (e.location ? " · " + e.location : ""))) };
+      return { ck: allDay ? hkey(e.start + e.summary) : undefined, key: e.start + e.summary, t: allDay ? "All day" : hm(s), tsub: tom ? "Tomorrow" : undefined, color: this.colorFor(forWho(e)), who: forWho(e) || "?", what: this.hy && /\bflight\b/i.test(e.summary) ? this.edWhat(e).replace(/ · .*$/, "") : e.summary, note: this.hy && /\bflight\b/i.test(e.summary) ? ((ss) => (ss.length > 1 ? "via " + ss.slice(0, -1).map((x) => x.city).join(", ") + " · " : "") + ((this.C.airport && this.C.airport.name) || "RNO"))(stopsFrom(e.summary + "\n" + (e.description || ""))) : lv || (e.location ? e.location.split(",")[0] : from ? "from " + from : ""), tap: () => this.open("calendar", () => this.flash(e.summary + (e.location ? " · " + e.location : ""))) };
     };
     todays.forEach((e) => rows.push(evRow(e, false)));
-    this.feed().filter((f) => f.cat === "package").forEach((f) => rows.push({ key: f.uid, t: "Today", color: "#5E8A5A", what: f.title, note: f.label, tap: f.primary }));
+    // packages go in Up next only when no deliveries tile is showing them already
+    this.feed().filter((f) => f.cat === "package" && !(this.hy && this._hyShown.includes("deliveries") && this.isDelivery(f))).forEach((f) => rows.push({ key: f.uid, t: "Today", color: "#5E8A5A", what: f.title, note: f.label, tap: f.primary }));
     const fzt = this.freezeTonight();
     if (fzt && new Date(now).getHours() < (this.C.outside ? 12 : 22)) rows.push({ key: "freeze", t: "Tonight", color: "#6FA3C7", what: fzt.word + ", low of " + this.low + "°", note: "pots and hoses in" });
     if (rows.length < 4) tomorrow.slice(0, 4 - rows.length).forEach((e) => rows.push(evRow(e, true)));
@@ -943,11 +1095,18 @@ export class PikHomeCard extends LitElement {
     const h = this.S(this.C.headline)?.state || "";
     const fresh = h && !["unknown", "unavailable"].includes(h) && Date.now() - Date.parse(this.S(this.C.headline)!.last_changed) < 6 * 3600e3;
     if (fresh) return h;
-    const nx = this.calEvents.find((e) => startMs(e) > this.now);
-    if (nx) return whenWord(nx.start) + ": " + nx.summary + ".";
-    const dry = this.groups().filter((g) => g.dry);
-    if (dry.length) return dry.map((g) => g.room).join(" and ") + " could use water today.";
-    return "All quiet. Nothing needs you right now.";
+    // Pik's own line is stale: a factual line that adds something the tiles don't already say
+    const ppl = (this.C.people || []).map((p) => this.S(p.person)?.state);
+    if (ppl.length && ppl.every((x) => x && x !== "home" && x !== "unknown" && x !== "unavailable")) return "Both of you are out. I'll keep an eye on things.";
+    if (this.calFailed && !this.calEvents.length) return "I can't reach the calendar right now, so plans may be missing.";
+    const t = this.trip();
+    if (t && t.dep - this.now < 20 * 3600e3 && t.dep > this.now) return "A flight " + (new Date(t.dep).getDate() === new Date(this.now).getDate() ? "today" : "tomorrow") + ". Out the door at " + hmA(new Date(t.dep - 3600e3)) + ".";
+    const end0 = new Date(this.now); end0.setHours(23, 59, 59, 999);
+    const left = this.calEvents.filter((e) => /T/.test(e.start) && startMs(e) > this.now && startMs(e) <= end0.getTime());
+    if (left.length >= 4) return "A full day: " + left.length + " more plans, the last at " + hmA(new Date(startMs(left[left.length - 1]))) + ".";
+    if (left.length) { const last = left[left.length - 1]; const fin = Date.parse(last.end) || startMs(last) + 3600e3; return new Date(fin).getHours() < 21 ? "Free from " + hmA(new Date(fin)) + " on." : "A late one tonight."; }
+    if (this.low !== null && this.low <= 32 && new Date(this.now).getHours() >= 12) return "Down to " + this.low + "° tonight.";
+    return "All quiet around here.";
   }
 
   // ---------------- moments ----------------
@@ -1002,8 +1161,8 @@ export class PikHomeCard extends LitElement {
 ${this.pikFace(184, "p-alert")}
 <div class="kicker" style="color: var(--clay)">Timer done</div>
 <div class="h1" style="font-size: 76px">${t.label}</div>
-<div class="mbar" style="justify-content: center"><button type="button" class="pill ink" @click=${() => { this.svc("script", "kitchen_timer_stop", { slot: t.id }); this.hide(key); this.wake(); }}>Got it</button>
-<button type="button" class="pill ghost" @click=${() => { this.svc("script", "kitchen_timer_add5", { slot: t.id }); this.hide(key); this.wake(); }}>5 more minutes</button></div>
+<div class="mbar" style="justify-content: center"><button type="button" class="pill ink" @click=${() => { this.act("g:timer", "Stopping the " + t.label + " timer", "Timer stopped", "script", "kitchen_timer_stop", { slot: t.id }); this.hide(key); this.wake(); }}>Got it</button>
+<button type="button" class="pill ghost" @click=${() => { this.act("g:timer", "Adding 5 minutes", "5 minutes added to " + t.label, "script", "kitchen_timer_add5", { slot: t.id }); this.hide(key); this.wake(); }}>5 more minutes</button></div>
 </div></div>`;
   }
 
@@ -1017,7 +1176,7 @@ ${this.pikFace(184, "p-alert")}
 <div style="flex: 1"><div class="kicker" style="color: #A9B6D6">${rg.name || "Doorbell"} · ${hmA(new Date(Date.parse(this.S(rg.ding)!.state)))}</div><div class="h1" style="font-size: 46px">Someone's at the ${(rg.name || "door").toLowerCase()}.</div></div></div>
 <div class="camwrap">${pic ? html`<img src=${pic} alt="Live view from the ${rg.name || "doorbell"} camera">` : nothing}<div class="camtag"><i></i>Live · Ring</div></div>
 <div class="mbar">
-${light ? html`<button type="button" class="pill sun" @click=${() => { this.svc("light", light.state === "on" ? "turn_off" : "turn_on", {}, { entity_id: rg.light }); }}>${light.state === "on" ? "Light off" : "Turn the light on"}</button>` : nothing}
+${light ? html`<button type="button" class="pill sun" @click=${() => { this.lightsCmd("g:light", [rg.light!], light.state !== "on", "the light"); }}>${light.state === "on" ? "Light off" : "Turn the light on"}</button>` : nothing}
 <button type="button" class="pill ghost" @click=${() => this.moreInfo(rg.camera)}>Bigger view</button>
 <span class="grow"></span>
 <button type="button" class="pill ghost" @click=${() => this.dismissMoment({ key, topic: "doorbell" })}>Done</button>
@@ -1081,7 +1240,7 @@ ${steps.map((st, i) => html`<div style="position: relative"><div style=${"width:
 <div class="mcard"><div class="eb" style="color: #B9C2CC">Outside</div><div class="big">${this.outTemp()}</div><div class="sub">${this.wxWord()}</div></div>
 <div class="mcard"><div class="eb" style="color: #B9C2CC">If the power goes</div><div class="big">${e ? (e.hours ? "~" + e.hours + " hours" : e.pct + "%") : "—"}</div><div class="sub">The house switches to the Powerwall on its own.</div></div></div>
 <div class="mbar" style="margin-top: auto"><span class="grow"></span>
-${watch && watch.state !== "on" ? html`<button type="button" class="pill sun" @click=${() => { this.svc("switch", "turn_on", {}, { entity_id: st.watch }); this.flash("Storm Watch is on."); }}>Turn on Storm Watch</button>` : nothing}
+${watch && watch.state !== "on" ? html`<button type="button" class="pill sun" @click=${() => { this.cmds.run("g:storm", { doing: "Turning on Storm Watch", ok: "Storm Watch is on", needs: [st.watch!], retry: true, timeout: 10000, call: () => this.H.callService("switch", "turn_on", {}, { entity_id: st.watch }), confirm: () => this.S(st.watch)?.state === "on" }); }}>Turn on Storm Watch</button>` : nothing}
 <button type="button" class="pill ghost" @click=${() => this.dismissMoment({ key, topic: "weather" })}>Got it</button></div>
 </div></div>`;
   }
@@ -1101,7 +1260,7 @@ ${watch && watch.state !== "on" ? html`<button type="button" class="pill sun" @c
 <div class="h1" style="font-size: ${due.task.length > 110 ? 40 : 50}px; margin: 0">${due.task}</div>
 ${ck.dinner ? html`<div class="sub" style="margin-top: auto">${ck.dinner}</div>` : nothing}</div>
 <div class="mbar">
-<button type="button" class="pill ink" @click=${() => { this.svc("script", (this.C.cooking!.done_script || "script.holiday_task_done").replace("script.", ""), { task: due.id }); this.log("cooking", "open", true); this.hide(key); this.cookAt = 0; this.wake(); }}>Done</button>
+<button type="button" class="pill ink" @click=${() => { this.act("g:cook", "Ticking off " + due.id, "Ticked off", "script", (this.C.cooking!.done_script || "script.holiday_task_done").replace("script.", ""), { task: due.id }); this.log("cooking", "open", true); this.hide(key); this.cookAt = 0; this.wake(); }}>Done</button>
 ${hol ? html`<button type="button" class="pill ghost" style="color: var(--ink)" @click=${() => this.navigate(hol.path)}>Open the plan</button>` : nothing}
 <span class="grow"></span>
 <button type="button" class="pill ghost" style="color: var(--ink)" @click=${() => this.dismissMoment({ key, topic: "cooking" }, 10 * 60000)}>In 10 minutes</button></div>
@@ -1219,7 +1378,8 @@ ${notes.length ? html`<div class="tnote"><b>Pik's packing note</b>${notes.join("
     const eod = base.getTime() + span;
     const evs = this.calEvents.filter((e) => /T/.test(e.start) && endMs(e) > base.getTime() && startMs(e) < eod);
     const lanes = (this.C.people || []).map((p) => ({ name: p.name, color: p.color, evs: evs.filter((e) => forWho(e) === p.key) }))
-      .concat([{ name: "Both", color: "#5E8A5A", evs: evs.filter((e) => forWho(e) === "both") }]);
+      .concat([{ name: "Both", color: "#5E8A5A", evs: evs.filter((e) => forWho(e) === "both") }])
+      .concat(evs.some((e) => forWho(e) === "") ? [{ name: "Unassigned", color: "#A39686", evs: evs.filter((e) => forWho(e) === "") }] : []);
     const e = this.energy();
     const dry = this.groups().filter((g) => g.dry);
     // all-day reminders for today (not yet ticked off) get their own row, and count as "next up"
@@ -1386,20 +1546,12 @@ ${t ? html`<div class="edaily col"><div><b>${t.solar.toFixed(1)}<small> kWh</sma
     const total = this.plantItems.filter((p) => p.status !== "completed").length || gs.reduce((n, g) => n + (g.plants || 0), 0);
     const live = gs.filter((g) => g.live && !g.dry).sort((x, y) => (x.m - x.thr) - (y.m - y.thr));
     const next = live[0];
-    const watered = (ev: Event) => {
-      ev.stopPropagation();
-      if (!this.C.plants_quiet) return;
-      const q = parseQuiet(this.S(this.C.plants_quiet)?.state), until = Date.now() + 12 * 3600e3;
-      dry.forEach((g) => { q[g.id] = until; });
-      this.log("plants", "tap");
-      this.svc("input_text", "set_value", { value: writeQuiet(q) }, { entity_id: this.C.plants_quiet });
-      this.flash("Nice. " + dry.map((g) => g.room).join(" and ") + (dry.length > 1 ? " are" : " is") + " off the list for today.");
-    };
+    const watered = (ev: Event) => this.markWatered(ev, dry);
     return html`<div class="tile ptile" role="button" tabindex="0" @click=${() => this.open("plants", () => this.C.plants_path && this.navigate(this.C.plants_path))}>
 <svg class="leaves" viewBox="0 0 200 200" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">${svg`<g fill="#9FD18B" fill-opacity=".07"><path d="M200 60 C150 70 120 110 130 170 C170 160 200 120 200 60Z"></path><path d="M170 200 C160 150 180 110 230 95 C235 140 215 180 170 200Z"></path><path d="M120 200 C105 165 120 130 160 120 C165 155 150 185 120 200Z"></path></g>`}</svg>
-${((pl) => html`<span class="eb" style=${"position: relative; color: " + (pl.tone === "dry" ? "#FFB27A" : pl.tone === "quiet" ? "#C9D6C2" : "#A8D99A")}>${ico("plants")}${pl.text}</span>`)(this.plantsLine())}
-<div class="plhead"><b>${dry.length ? "Water " + dry.map((g) => g.room.toLowerCase()).join(" and ") + "." : gs.length && gs.every((g) => g.state === "offline") ? "The sensors aren't reporting." : "No watering due today."}</b><span>${dry.length ? "Check the soil first; water if it's dry." : next ? next.room + " is closest to its line, " + (next.m - next.thr) + " points to spare." : ""}</span></div>
-<div class="prows">${gs.map((g) => html`<div class=${"prow2" + (g.dry ? " dry" : "")}><span class="pi">${plantIcon(g.room, 15, g.dry ? "#FFB27A" : "#A8D99A")}</span><span class="pn">${g.room}</span><span class="pb"><i style=${"width: " + (g.live ? Math.min(100, (g.m / 60) * 100) : 0) + "%"}></i><u style=${"left: " + Math.min(100, (g.thr / 60) * 100) + "%"}></u></span><b>${g.live ? g.m + "%" : "—"}</b></div>`)}</div><div class="pfoot"><span>${total ? total + " plants · " : ""}${dry.length ? (dry.length > 1 ? dry.length + " groups need water" : "below its line") : next ? "next up: " + next.room + ", " + (next.m - next.thr) + " pts to spare" : gs.length + " groups"}</span>${dry.length && this.C.plants_quiet ? html`<button type="button" class="pwater" @click=${watered}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 C5.5 5 4 7.2 4 9.6 a4 4 0 0 0 8 0 C12 7.2 10.5 5 8 1.5Z" fill="currentColor"></path></svg>Watered</button>` : nothing}</div></div>`;
+${((pl) => html`<span class="eb" style=${"position: relative; color: " + (pl.tone === "dry" ? "#FFB27A" : pl.tone === "quiet" ? "#C9D6C2" : "#A8D99A")}>${ico("plants")}${this.hy ? "Plants · " + (dry.length ? "today" : gs.length && gs.every((g) => g.state === "offline") ? "sensors offline" : gs.some((g) => g.state === "offline") ? gs.filter((g) => g.state === "offline").length + " offline" : "all reporting") : pl.text}</span>`)(this.plantsLine())}
+<div class="plhead"><b>${dry.length ? "Check the " + dry.map((g) => g.room.toLowerCase()).join(" and ") + "." : gs.length && gs.every((g) => g.state === "offline") ? "The sensors aren't reporting." : "No watering due today."}</b><span>${dry.length ? (dry.length > 1 ? "Their sensors are" : "Its sensor is") + " below the watering line. Check the soil; water if it's dry." : next ? "First to check: " + next.room + "." : ""}</span></div>
+<div class="prows">${gs.map((g) => html`<div class=${"prow2" + (g.dry ? " dry" : "")}><span class="pi">${plantIcon(g.room, 15, g.dry ? "#FFB27A" : "#A8D99A")}</span><span class="pn">${g.room}</span><span class="pb"><i style=${"width: " + (g.live ? Math.min(100, (g.m / 60) * 100) : 0) + "%"}></i><u style=${"left: " + Math.min(100, (g.thr / 60) * 100) + "%"}></u></span><b>${g.live ? g.m + "%" : "—"}</b></div>`)}</div><div class="pfoot"><span>${total ? total + " plants · " : ""}${dry.length ? (dry.length > 1 ? dry.length + " groups need water" : "1 group below its line") : next ? "next up: " + next.room + ", " + (next.m - next.thr) + " pts to spare" : gs.length + " groups"}</span>${dry.length && this.C.plants_quiet ? html`<button type="button" class="pwater" ?disabled=${this.cmds.busy("water")} @click=${watered}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 C5.5 5 4 7.2 4 9.6 a4 4 0 0 0 8 0 C12 7.2 10.5 5 8 1.5Z" fill="currentColor"></path></svg>Watered</button>` : nothing}</div>${this.cmdNote("water", "dark")}</div>`;
   }
 
   private insideTile(): TemplateResult {
@@ -1413,7 +1565,7 @@ ${((pl) => html`<span class="eb" style=${"position: relative; color: " + (pl.ton
     const ang = (t: number) => (135 + (Math.max(lo, Math.min(hi, t)) - lo) / (hi - lo) * 270) * Math.PI / 180;
     const pt = (t: number, r = R) => [cx + r * Math.cos(ang(t)), cy + r * Math.sin(ang(t))];
     const arc = (t: number) => { const [x0, y0] = pt(lo), [x1, y1] = pt(t); const large = (t - lo) / (hi - lo) * 270 > 180 ? 1 : 0; return `M${x0} ${y0} A${R} ${R} 0 ${large} 1 ${x1} ${y1}`; };
-    const nudge = (d: number) => { if (!isFinite(sp)) return; this.log("inside", "tap"); this.svc("climate", "set_temperature", { temperature: Math.round((sp + d) * 2) / 2 }, { entity_id: this.C.thermostat }); };
+    const nudge = (d: number) => this.setTemp(d);
     const isNum = (x: number) => isFinite(x);
     if (this.tsize === "C") return html`<div class=${"tile itile compact" + (heat ? " heat" : cool ? " cool" : "")}>
 <span class="eb">${ico("inside")}Inside${heat ? " · heating" : cool ? " · cooling" : ""}</span>
@@ -1454,7 +1606,7 @@ ${heat ? svg`<path d="M44 64 c-5 0 -8 -3 -8 -7 c0 -4 4 -6 5 -10 c3 3 2 5 2 6 c1 
     const at = isFinite(pos) ? pos + (playing && isFinite(upd) ? (this.now - upd) / 1000 : 0) : NaN;
     const frac = isFinite(dur) && dur > 0 && isFinite(at) ? Math.min(1, at / dur) : 0;
     const mmss = (x: number) => Math.floor(x / 60) + ":" + p2(Math.floor(x % 60));
-    const go = (svc: string) => { this.log("music", "tap"); this.svc("media_player", svc, {}, { entity_id: id }); };
+    const go = (svc: string) => this.mediaCmd(svc as "media_play");
     const vinyl = html`<svg class="mvinyl" viewBox="0 0 54 54" aria-hidden="true">${svg`<circle cx="27" cy="27" r="26" fill="#14111C"></circle>${[23, 20, 17, 14].map((r) => svg`<circle cx="27" cy="27" r=${r} fill="none" stroke="#fff" stroke-opacity=".07"></circle>`)}<circle cx="27" cy="27" r="8" fill="#C4703E"></circle><circle cx="27" cy="27" r="1.6" fill="#14111C"></circle><path d="M9 17 A20 20 0 0 1 21 7" stroke="#fff" stroke-opacity=".2" stroke-width="2" fill="none"></path>`}</svg>`;
     const icon = (k: string) => k === "prev" ? html`<svg width="16" height="16" viewBox="0 0 14 14" aria-hidden="true"><path d="M12 1 L4 7 L12 13 Z" fill="currentColor"></path><rect x="1.5" y="1" width="2" height="12" fill="currentColor"></rect></svg>`
       : k === "next" ? html`<svg width="16" height="16" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 1 L10 7 L2 13 Z" fill="currentColor"></path><rect x="10.5" y="1" width="2" height="12" fill="currentColor"></rect></svg>`
@@ -1480,13 +1632,14 @@ ${this.C.music_device ? html`<div class="midle">${last ? html`<button type="butt
     return html`<div class=${"tile mtile" + (playing ? " playing" : "") + (art ? " hasart" : " noart")}>
 ${art ? html`<img class="mfull" src=${art} alt=""><span class="mshade" aria-hidden="true"></span>` : vinyl}
 <div class="mhead"><span class="eb">${playing ? "Playing" : "Paused"}</span>${playing ? html`<span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>` : nothing}</div>
-<button type="button" class="mmeta" @click=${() => this.open("music", () => this.moreInfo(id))} aria-label="Volume and more">
+<button type="button" class="mmeta" @click=${() => this.open("music", () => this.moreInfo(id))} title=${[a.media_title, a.media_artist, a.media_album_name].filter(Boolean).join(" · ")} aria-label=${[a.media_title, a.media_artist].filter(Boolean).join(" by ") + ". Volume, full details and more"}>
 <div class="mtitle">${String(a.media_title || a.media_artist || "Something good")}</div>
 <div class="msub">${String(a.media_artist || a.app_name || "")}</div></button>
 ${on ? html`<div class="mprog"><div class="mbar2"><i style=${"width: " + frac * 100 + "%"}></i></div>${isFinite(at) && isFinite(dur) && dur > 0 ? html`<div class="mtimes"><span>${mmss(at)}</span><span>−${mmss(Math.max(0, dur - at))}</span></div>` : nothing}</div>
 <div class="mctl"><button type="button" class="rb" aria-label="Previous" @click=${() => go("media_previous_track")}>${icon("prev")}</button>
-<button type="button" class="rb ink big" aria-label=${playing ? "Pause" : "Play"} @click=${() => go("media_play_pause")}>${icon(playing ? "pause" : "play")}</button>
+<button type="button" class="rb ink big" aria-label=${playing ? "Pause" : "Play"} aria-busy=${this.cmds.busy("music") ? "true" : "false"} @click=${() => go(playing ? "media_pause" : "media_play")}>${icon(playing ? "pause" : "play")}</button>
 <button type="button" class="rb" aria-label="Next" @click=${() => go("media_next_track")}>${icon("next")}</button></div>` : nothing}
+${this.cmdNote("music", "dark mus")}
 </div>`;
   }
 
@@ -1565,14 +1718,23 @@ ${on ? html`<div class="mprog"><div class="mbar2"><i style=${"width: " + frac * 
     if (!this.C.music_device) return;
     this.log("music", "open");
     const say = l.title + (l.artist ? " by " + l.artist : "");
-    this.svc("alexa_devices", "send_text_command", { device_id: this.C.music_device, text_command: "play " + say });
-    this.flash("Asking the Echo to play " + say + "…");
+    this.askEcho(say);
+  }
+  /** "Play …" goes to the Echo as a voice command; it only counts as done once the Echo reports it's playing something new. */
+  private askEcho(say: string): void {
+    const id = this.C.echo && this.C.echo.media_player;
+    const before = id ? String(this.S(id)?.attributes.media_title || "") + "|" + this.S(id)?.state : "";
+    this.cmds.run("music", {
+      doing: "Asking the Echo to play " + say, fail: "Couldn't ask the Echo", ok: "Playing on the Echo", device: "the Echo", timeout: 30000, slowAfter: 4000,
+      call: () => this.H.callService("alexa_devices", "send_text_command", { device_id: this.C.music_device, text_command: "play " + say }),
+      confirm: id ? () => { const e = this.S(id); return !!e && e.state === "playing" && String(e.attributes.media_title || "") + "|" + e.state !== before; } : undefined,
+      now: id ? () => { const e = this.S(id); return e ? "The Echo reports " + (e.state === "playing" ? "it's still playing " + String(e.attributes.media_title || "the same thing") : e.state) : ""; } : undefined,
+    });
   }
   private playPick(p: { label: string; say: string }): void {
     if (!this.C.music_device) return;
     this.log("music", "open");
-    this.svc("alexa_devices", "send_text_command", { device_id: this.C.music_device, text_command: "play " + p.say });
-    this.flash("Asking the Echo to play " + p.say + "…");
+    this.askEcho(p.say);
   }
 
   private smokeTile(): TemplateResult {
@@ -1610,7 +1772,7 @@ ${p.target ? html`<div class="pbar"><i style=${"width: " + frac * 100 + "%"}></i
       return html`<svg width="50" height="50" viewBox="0 0 50 50" aria-hidden="true">${svg`<circle cx="25" cy="25" r=${r} fill="none" stroke="rgba(255,255,255,.12)" stroke-width="5"></circle><circle cx="25" cy="25" r=${r} fill="none" stroke=${t.rang ? "#FF9C6B" : "#F0B25E"} stroke-width="5" stroke-linecap="round" stroke-dasharray=${`${c * f} ${c}`} transform="rotate(-90 25 25)"></circle>`}</svg>`;
     };
     return html`<div class="tile ttile"><span class="eb">Timers · ${ts.length}</span>
-<div class="trings">${ts.slice(0, 3).map((t) => html`<button type="button" class=${"tring" + (t.rang ? " rang" : "")} @click=${() => { this.svc("script", "kitchen_timer_stop", { slot: t.id }); this.flash(t.label + (t.rang ? ": got it." : " timer stopped.")); }} aria-label=${t.label + (t.rang ? ", done. Dismiss" : ". Stop")}>
+<div class="trings">${ts.slice(0, 3).map((t) => html`<button type="button" class=${"tring" + (t.rang ? " rang" : "")} @click=${() => { this.act("g:timer", "Stopping the " + t.label + " timer", "Timer stopped", "script", "kitchen_timer_stop", { slot: t.id }); this.flash(t.label + (t.rang ? ": got it." : " timer stopped.")); }} aria-label=${t.label + (t.rang ? ", done. Dismiss" : ". Stop")}>
 ${ring(t)}<div class="tl"><b>${t.rang ? "Done" : this.left(t)}</b><span>${t.label}</span></div></button>`)}</div></div>`;
   }
 
@@ -1653,11 +1815,12 @@ ${ring(t)}<div class="tl"><b>${t.rang ? "Done" : this.left(t)}</b><span>${t.labe
     return html`<button type="button" class="tile trtile" @click=${() => this.openStory("trip")}>
 <div class="hhead"><span class="eb">${ico("trip")}Flight · ${whenWord(t.e.start, this.now)}</span>${t.delays.length ? html`<span class="tchip">${(this.C.airport && this.C.airport.name) || "Airport"}: ${t.delays[0].toLowerCase()}</span>` : nothing}</div>
 <div class="tleave">Leave at ${hmA(leave)}</div>
-<div class="sub">One hour before takeoff${t.drive ? " · " + t.drive + " drive now" : ""}</div>
+<div class="sub">One hour before takeoff${this.hy && this.tsize === "L" ? " · " + new Date(t.dep).toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" }) : ""}${t.drive ? " · " + t.drive + " drive now" : ""}</div>
 ${strip}
 ${t.change ? html`<div class="tchg">${t.change.title}</div>` : nothing}
-${wx.length && this.tsize !== "L" ? html`<div class="twx">${wx.map((w) => html`<span class=${rough(w.code ?? 0) ? "rough" : ""}><b>${w.s.city}${w.s.final ? "" : " · layover"}</b>${w.temp ?? w.hi}° ${wmoWord(w.code ?? 0).toLowerCase()}</span>`)}</div>` : nothing}
-${wx.length && this.tsize === "L" ? ((fin) => html`<div class="twxl">${wx.map((w) => html`<div class=${"twxs" + (rough(w.code ?? 0) ? " rough" : "")}><span class="eb">${w.s.final ? "Landing in" : "Connecting in"} ${w.s.city}${w.s.at ? " · " + w.s.at : ""}</span>
+${this.hy && this.tsize !== "L" ? ((pn) => (pn.length ? html`<div class="tpack"><b>Pik's packing note</b>${pn.join(" ")}</div>` : nothing))(this.packNotes(t)) : nothing}
+${wx.length && this.tsize !== "L" && !(this.hy && this.packNotes(t).length) ? html`<div class="twx">${wx.map((w) => html`<span class=${rough(w.code ?? 0) ? "rough" : ""}><b>${w.s.city}${w.s.final ? "" : " · layover"}</b>${w.temp ?? w.hi}° ${wmoWord(w.code ?? 0).toLowerCase()}</span>`)}</div>` : nothing}
+${wx.length && this.tsize === "L" ? ((fin) => html`<div class="twxl">${wx.map((w) => html`<div class=${"twxs" + (rough(w.code ?? 0) ? " rough" : "")}><span class="eb">${this.hy ? w.s.city + (w.s.final ? " arrival" : " layover") : html`${w.s.final ? "Landing in" : "Connecting in"} ${w.s.city}${w.s.at ? " · " + w.s.at : ""}`}</span>
 <div class="twxt">${w.temp ?? w.hi}°<small>${wmoWord(w.code ?? 0)}</small></div><div class="twxhl">High ${w.hi}° · low ${w.lo}°${(w.rain ?? 0) >= 30 ? " · " + w.rain + "% rain/snow" : ""}</div></div>`)}
 ${((pn) => (pn.length ? html`<div class="tpack"><b>Pik's packing note</b>${pn.join(" ")}</div>` : nothing))(this.packNotes(t))}
 ${fin ? html`<span class="eb twxdl">${wx[wx.length - 1].s.city}, the next five days</span><div class="twxd">${fin.days.filter((d) => d.date >= wx[0].date).slice(0, 5).map((d) => html`<span><i>${new Date(d.date + "T12:00:00").toLocaleDateString([], { weekday: "short" })}</i><b>${d.hi}°</b><small>${d.lo}°</small></span>`)}</div>` : nothing}</div>`)(destWx(wx[wx.length - 1].s.code)) : nothing}
@@ -1679,7 +1842,7 @@ ${ds.map((f) => html`<div class="drow"><b>${f.title}</b>${f.detail ? html`<span 
     const left = keys.filter((k) => !this.isChecked(k)).length;
     return html`<div class=${"tile otile " + top.kind}><span class="eb">${top.eb}</span>
 <div class="big">${top.big}</div>${top.line ? html`<div class="sub">${top.line}</div>` : nothing}
-${spots.length ? html`<div class="olbl">${left ? "Cover or bring in" : "All covered ✓"}</div><div class="ochk">${spots.map((sp, i) => html`<button type="button" class=${"ock" + (this.isChecked(keys[i]) ? " on" : "")} @click=${() => this.toggleCheck(keys[i])}><span class="box" aria-hidden="true"></span><span class="otx" title=${sp}>${sp.replace(/\s*\(.*?\)/g, "")}</span></button>`)}</div>` : nothing}
+${spots.length ? html`<div class="olbl">${left ? "Cover or bring in" : "All covered ✓"}</div><div class="ochk">${spots.map((sp, i) => html`<button type="button" class=${"ock" + (this.isChecked(keys[i]) ? " on" : "") + (this.cmds.busy("ck:" + keys[i]) ? " pend" : "")} aria-pressed=${this.isChecked(keys[i]) ? "true" : "false"} @click=${() => this.toggleCheck(keys[i])}><span class="box" aria-hidden="true"></span><span class="otx" title=${sp}>${sp.replace(/\s*\(.*?\)/g, "")}</span></button>`)}</div>` : nothing}
 ${xs.slice(1, 3).map((x) => html`<div class="oxtra"><b>${x.eb}:</b> ${x.big}</div>`)}</div>`;
   }
   private dinnersTile(): TemplateResult {
@@ -1699,6 +1862,8 @@ ${prep ? html`<div class="dprep">For tomorrow: ${prep}</div>` : nothing}
     const w = this.week();
     const wd = new Date(this.now).getDay();
     if (!w || !(wd === 0 || wd === 1)) return nothing;
+    // the hybrid home already shows the week's headline in its own card: here, just the way in
+    if (this.hy) return html`<button type="button" class="wknote wklink" @click=${() => this.openWeekStory()}><b>View the week</b><i aria-hidden="true">›</i></button>`;
     return html`<button type="button" class="wknote" @click=${() => this.openWeekStory()}><span>This week</span><b>${w.head}</b><i aria-hidden="true">›</i></button>`;
   }
   /** The week at the house, as a small household newspaper: Pik's headline, the next seven days as a strip,
@@ -1782,7 +1947,7 @@ ${big ? ((mt, bx) => (mt.length ? html`<div class="hmapw" data-mapbox="tile">${b
       return html`<div class=${"hrow " + (h.kind === "moderate" ? "mod" : "easy") + (h.done ? " done" : "")}><button type="button" class="hopen" @click=${() => this.openHike(h)} aria-label=${h.name + ", open in AllTrails"}>
 ${big ? nothing : this.hikeHill(h)}
 <span class="hmain"><span class="hkind">${big ? html`<i class=${"hpin " + (h.kind === "moderate" ? "mod" : "easy")}>${hs.indexOf(h) + 1}</i>` : nothing}${h.done ? html`Hiked${h.stars ? html` · <em class="hst5">${"★".repeat(h.stars)}<i>${"★".repeat(5 - h.stars)}</i></em>` : nothing}` : html`${h.kind === "moderate" ? "Moderate" : "Easier"}${g.word ? html` · <em>${g.word}</em>` : nothing}`}</span>
-<b>${h.name.replace(/\s+Trail$/i, "")}</b>
+<b>${((n) => (this.hy ? n.replace(/\s+and\s+/g, " & ").replace(/\s+Loop$/i, "") : n))(h.name.replace(/\s+Trail$/i, ""))}</b>
 <span class="hst">${h.miles ? stat("mi", h.miles + " mi") : nothing}${h.gain && (big || !h.drive) ? stat("up", h.gain.toLocaleString() + " ft") : nothing}${big && hours(h) ? stat("time", "≈ " + dur(hours(h))) : nothing}${h.drive && !big ? stat("car", h.drive + " min") : nothing}</span>
 ${big && !h.done && (h.drive || (today && isFinite(set) && hours(h))) ? ((st: number) => html`<span class="hlog">${h.drive ? html`<span class="hchip">${stat("car", h.drive + " min drive" + (h.driveMi ? " · " + Math.round(h.driveMi) + " mi" : ""))}</span>` : nothing}${today && isFinite(set) && hours(h) && set - this.now < 14 * 3600e3 ? html`<span class=${"hchip go" + (st < this.now ? " late" : "")}>${st < this.now ? "Too late to finish before dark" : st - this.now < 15 * 60e3 ? "Leave now to finish by dark" : "Leave by " + hmA(new Date(Math.floor(st / 900e3) * 900e3))}</span>` : nothing}</span>`)(set - hours(h) * 3600e3 - 15 * 60e3 - (h.drive || 0) * 60e3) : nothing}
 ${big && h.why && !h.done ? html`<span class="hwhy">${h.why}</span>` : nothing}</span></button>
@@ -1798,13 +1963,17 @@ ${big && h.why && !h.done ? html`<span class="hwhy">${h.why}</span>` : nothing}<
     const save = (stars: number) => {
       const desc = Object.assign({}, h.raw, { rating: stars, hiked: String(h.raw.hiked || day) });
       this.log("hikes", "tap");
-      this.svc("todo", "update_item", { item: h.uid, status: "completed", description: JSON.stringify(desc) }, { entity_id: this.C.hikes!.list });
-      this.flash(stars ? stars + (stars === 1 ? " star" : " stars") + " for " + h.name.replace(/\s+Trail$/i, "") + "." : "Marked as hiked.");
+      const nm = h.name.replace(/\s+Trail$/i, "");
+      this.cmds.run("hike:" + h.uid, { doing: "Saving", fail: "Couldn't save that", ok: stars ? "Hiked · " + stars + (stars === 1 ? " star" : " stars") : "Marked as hiked", needs: [this.C.hikes!.list], timeout: 15000, retry: true,
+        call: () => this.H.callService("todo", "update_item", { item: h.uid, status: "completed", description: JSON.stringify(desc) }, { entity_id: this.C.hikes!.list }),
+        confirm: () => this.hikeItems.some((i) => i.uid === h.uid && i.status === "completed"), now: () => nm + " is still on the list as not done" });
       close();
     };
     const undo = () => {
       const desc = Object.assign({}, h.raw); delete desc.rating; delete desc.hiked;
-      this.svc("todo", "update_item", { item: h.uid, status: "needs_action", description: JSON.stringify(desc) }, { entity_id: this.C.hikes!.list });
+      this.cmds.run("hike:" + h.uid, { doing: "Saving", fail: "Couldn't save that", ok: "Back on the list", needs: [this.C.hikes!.list], timeout: 15000, retry: true,
+        call: () => this.H.callService("todo", "update_item", { item: h.uid, status: "needs_action", description: JSON.stringify(desc) }, { entity_id: this.C.hikes!.list }),
+        confirm: () => this.hikeItems.some((i) => i.uid === h.uid && i.status === "needs_action") });
       close();
     };
     return html`<div class="hrate" @click=${(e: Event) => { if (e.target === e.currentTarget) close(); }}>
@@ -1919,10 +2088,10 @@ ${first ? html`<div style="color: #F0B25E">• Tomorrow ${/T/.test(first.start) 
 
   private outTemp(): string {
     const w = this.S(this.C.weather);
-    const t = w ? (w.attributes.temperature as number | undefined) : undefined;
+    const t = w && w.state !== "unavailable" ? (w.attributes.temperature as number | undefined) : undefined;
     return typeof t === "number" ? Math.round(t) + "°" : "—";
   }
-  private wxWord(): string { const w = this.S(this.C.weather); return !w ? "" : this.S(this.C.sun)?.state === "below_horizon" && /^(sunny|clear-night)$/.test(w.state) ? "Clear" : condWord(w.state); }
+  private wxWord(): string { const w = this.S(this.C.weather); return !w ? "" : ["unavailable", "unknown"].includes(w.state) ? "No weather reading" : this.S(this.C.sun)?.state === "below_horizon" && /^(sunny|clear-night)$/.test(w.state) ? "Clear" : condWord(w.state); }
 
   /** The size the tile being drawn has: L (big), W (wide), S (small, in the right-hand column), C (compact strip). */
   private tsize: "L" | "W" | "S" | "C" = "W";
@@ -2033,32 +2202,38 @@ ${first ? html`<div style="color: #F0B25E">• Tomorrow ${/T/.test(first.start) 
     const side = !liftSlot ? "mid" : liftSlot.cols[0] === 5 ? "leftmost" : liftSlot.cols[1] - liftSlot.cols[0] >= 4 ? "mid" : liftSlot.cols[0] === 1 ? "right" : "left";
     // a busy day: Pik moves up beside the clock so Up next gets the room (Pik keeps full size while talking)
     const busy = !talking && today.filter((r) => !r.past).length > 2;
-    const halo = html`<div class=${"halo" + (busy ? " sm" : "")}><button type="button" class=${"pikbtn pik " + pikCls} aria-label="Talk to Pik" @click=${() => this.tapPik()}>${pikArt("Pik")}</button></div>`;
+    // hybrid: on an empty day Pik gets room to breathe and Up next shrinks to what it holds
+    const idle = this.hy && !talking && !today.filter((r) => !r.past).length && !this.nowFeed(feed, ["outside", "weather", "hikes", "dinners", "trip", "deliveries"]).length;
+    // hybrid, not busy: Up next takes only what it needs and Pik keeps the room
+    const roomy = this.hy && !talking && !busy;
+    const halo = html`<div class=${"halo" + (busy ? " sm" : idle ? " big" : "")}><button type="button" class=${"pikbtn pik " + pikCls} aria-label="Talk to Pik" @click=${() => this.tapPik()}>${pikArt("Pik")}</button></div>`;
     const chips = html`<div class="uschips">${people.map((p) => {
       const st = this.S(p.person);
-      const where = !st ? "" : st.state === "home" ? "home" : "away";
+      // unknown is not away: say nothing rather than guess
+      const where = !st || ["unknown", "unavailable"].includes(st.state) ? "" : st.state === "home" ? "home" : "away";
       return html`<span class="uchip"><span class="av xs" style=${"background: " + p.color}>${p.name[0]}<span class="dot" style=${"background: " + (where === "home" ? "#6FBF73" : "#C9BBA8")}></span></span>${p.name}${where ? " · " + where : ""}</span>`;
     })}</div>`;
     const top = html`<div class="clock"><b>${hm(d)}</b><span>${d.toLocaleTimeString([], { hour: "numeric" }).replace(/^\d+\s?/, "")} · ${d.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })}</span></div>
 <div class="wxl">${this.outTemp()} ${this.wxWord().toLowerCase()}${this.hi !== null ? ", high of " + this.hi : ""}${this.S(this.C.thermostat) ? " · " + Math.round(Number(this.S(this.C.thermostat)!.attributes.current_temperature || 0)) + "° inside" : ""}</div>`;
-    return html`<div class=${"home" + (talking ? " talking" : "") + (busy ? " busy" : "")}>
+    const hyg = this.hy ? this.hybridGrid(lift, busy) : null;
+    return html`<div class=${"home" + (talking ? " talking" : "") + (busy ? " busy" : "") + (idle ? " idle" : "") + (roomy ? " roomy" : "") + (this.hy ? " hy" : "")}>
 <div class="left">
 ${busy ? html`<div class="lhead">${halo}<div class="lhtx">${top}</div></div>${chips}` : html`${top}${chips}${halo}`}
 <div class="bubble" aria-live=${talking ? "off" : "polite"}>
-<div class="who"><span>Pik</span></div>
+<div class="who"><span>${this.hy ? "A word from Pik" : "Pik"}</span></div>
 <div class=${"line" + (this.headline().length > 110 ? " s3" : this.headline().length > 70 ? " s2" : "")}>${this.headline()}</div>
 ${this.weekNote()}
 </div>
-${this.nowPanel(today, feed, main.concat(stack).map((t) => t.id))}
+${this.nowPanel(today, feed, this.hy ? this._hyShown : main.concat(stack).map((t) => t.id))}
 <div class="leftfoot">
 ${v ? html`<button type="button" class=${"chip" + (this.muted ? " on" : "")} aria-pressed=${this.muted ? "true" : "false"} @click=${() => this.toggleMic()}>${this.muted ? "Mic off" : "Mic on"}</button>` : nothing}
 <button type="button" class="chip" @click=${() => { this.sheet = "notes"; this.requestUpdate(); }}>Pik's notes${sug ? html` <b style="color: var(--clay)">· ${sug} new</b>` : nothing}</button>
 </div>
 </div>
-<div class=${"tgrid" + (stack.length ? "" : " nostack")}>
+${hyg || html`<div class=${"tgrid" + (stack.length ? "" : " nostack")}>
 <div class="tmain">${main.map((t) => this.tslot(t, lift))}</div>
 ${stack.length ? html`<div class="tstack">${stack.map((t) => this.tslot(t, lift))}</div>` : nothing}
-</div>
+</div>`}
 ${talking ? this.stage(pikCls, side) : nothing}
 </div>`;
   }
@@ -2092,16 +2267,16 @@ ${talking ? this.stage(pikCls, side) : nothing}
     const people = this.C.people || [];
     const feed = this.nowFeed(allFeed, shown);
     return html`<div class="panel now">
-<div class="phead"><span class="eb">${ico("plans")}Up next</span><span class="legend">${people.map((p) => html`<i style=${"background: " + p.color}></i>${p.name}`)}<i style="background: #5E8A5A"></i>Both</span></div>
-<div class="rows">${repeat(today.map((r, i) => ({ r, i, done: !!r.ck && this.isChecked(r.ck) })).sort((a, b) => (a.done === b.done ? a.i - b.i : a.done ? 1 : -1)).slice(0, this.nowCap(today.length, feed.length)), (x) => x.r.key, ({ r, done }) => html`<div class=${"nrow" + (r.past ? " past" : "") + (done ? " ticked" : "")}><button type="button" class="nmain" @click=${() => r.tap && r.tap()}>
-<span class="t">${r.t}${r.tsub ? html`<small>${r.tsub}</small>` : nothing}</span><span class="c" style=${"background: " + r.color}></span><span class="w"><b>${r.what}</b>${r.note ? html`<small>${r.note}</small>` : nothing}</span></button>${r.ck ? html`<button type="button" class=${"nck" + (done ? " on" : "")} aria-label=${done ? "Mark not done" : "Mark done"} @click=${() => this.toggleCheck(r.ck!)}></button>` : nothing}</div>`)}${repeat(feed, (f) => f.uid, (f) => {
+<div class="phead"><span class="eb">${ico("plans")}Up next</span><span class="legend">${people.map((p) => html`<i style=${"background: " + p.color}></i>${p.name}`)}<i style="background: #5E8A5A"></i>Both${today.some((r) => r.who === "?") ? html`<i class="unk" aria-hidden="true"></i>Unassigned` : nothing}</span></div>
+<div class="rows">${repeat(today.map((r, i) => ({ r, i, done: !!r.ck && this.isChecked(r.ck) })).sort((a, b) => (a.done === b.done ? a.i - b.i : a.done ? 1 : -1)).slice(0, this.nowCap(today.length, feed.length)), (x) => x.r.key, ({ r, done }) => html`<div class=${"nrow" + (r.past ? " past" : "") + (done ? " ticked" : "") + (this.hy && !r.past && !done && r === today.find((q) => !q.past) ? " next" : "")}><button type="button" class="nmain" @click=${() => r.tap && r.tap()}>
+<span class="t">${r.t}${r.tsub ? html`<small>${r.tsub}</small>` : nothing}</span><span class=${"c" + (r.who === "?" ? " unk" : "")} style=${r.who === "?" ? "border-color: " + r.color : "background: " + r.color} role="img" aria-label=${r.who === "?" ? "unassigned (the event doesn't say who it's for)" : r.who === "both" ? "for both" : "for " + ((this.person(r.who || "")?.name) || r.who)}></span><span class="w"><b>${r.what}</b>${r.note ? html`<small>${r.note}</small>` : nothing}</span></button>${r.ck ? html`<button type="button" class=${"nck" + (done ? " on" : "") + (this.cmds.busy("ck:" + r.ck) ? " pend" : "")} aria-busy=${this.cmds.busy("ck:" + r.ck) ? "true" : "false"} aria-label=${(done ? "Mark not done: " : "Mark done: ") + r.what} @click=${() => this.toggleCheck(r.ck!)}></button>` : nothing}${r.ck && this.cmds.get("ck:" + r.ck) && !this.cmds.busy("ck:" + r.ck) ? this.cmdNote("ck:" + r.ck, "row") : nothing}</div>`)}${repeat(feed, (f) => f.uid, (f) => {
       const p = this.person(f.who);
       return html`<div class=${"nrow f" + (f.urgent ? " urgent" : "")}>
 <span class="t">${p ? p.name : "House"}</span>${p ? html`<span class="av xs" style=${"background: " + p.color}>${p.name[0]}</span>` : html`<span class="av xs house" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M3 11 12 4l9 7v9H3z"></path></svg></span>`}
 <button type="button" class="w fb" @click=${f.primary}><b>${f.title}</b><small>${[p ? p.name + "'s Pik" : f.label, !p && f.detail ? f.detail : ""].filter(Boolean).join(" · ")}</small></button>
 <button type="button" class="fx" aria-label=${f.secLabel} @click=${f.secondary}>×</button></div>`;
     })}${today.length > this.nowCap(today.length, feed.length) ? html`<button type="button" class="nmore" @click=${() => this.openStory("day")}>+${today.length - this.nowCap(today.length, feed.length)} more today · see the whole day</button>` : nothing}
-${!today.length && !feed.length ? (this.calFailed && !this.calOkAt ? html`<div class="empty">Couldn't reach the calendar. Trying again in a few minutes.</div>` : html`<div class="empty">You're all caught up.<small>Send Pik a plan and it shows up here.</small></div>`) : nothing}
+${!today.length && !feed.length ? (this.calFailed && !this.calOkAt ? html`<div class="empty">Couldn't reach the calendar. Trying again in a few minutes.</div>` : html`<div class="empty">You're all caught up.<small>${this.hy && this.tripAhead() ? "Next: " + this.tripAheadWord() + "'s flight." : "Send Pik a plan and it shows up here."}</small></div>`) : nothing}
 ${this.calFailed && this.calOkAt ? html`<div class="calstale">Calendar as of ${hmA(new Date(this.calOkAt))} · couldn't refresh</div>` : nothing}</div>
 </div>`;
   }
@@ -2133,8 +2308,8 @@ ${pages.length > 1 && this.talk !== "listen" && this.talk !== "think" ? html`<di
     const s = (this.S(this.C.learning)?.attributes.scores || {}) as Record<string, number>;
     const tops = Object.keys(s).filter((k) => k.indexOf("@") < 0 && TOPIC_NAME[k]).map((k) => ({ k, v: s[k] })).sort((a, b) => b.v - a.v);
     const max = Math.max(1, ...tops.map((t) => Math.abs(t.v)));
-    const rm = (r: Rule) => { this.svc("todo", "remove_item", { item: r.uid }, { entity_id: this.C.rules }); this.flash("Okay, that rule's gone."); };
-    const keep = (r: Rule) => { const j = Object.assign({}, parseDesc(this.ruleItems.find((i) => i.uid === r.uid)?.description) as Record<string, unknown>, { state: "on", by: this.whoHere() }); this.svc("todo", "update_item", { item: r.uid, description: JSON.stringify(j) }, { entity_id: this.C.rules }); this.flash("Done. The screen will follow that."); };
+    const rm = (r: Rule) => this.act("g:rule", "Removing that rule", "Okay, that rule's gone", "todo", "remove_item", { item: r.uid }, { entity_id: this.C.rules });
+    const keep = (r: Rule) => { const j = Object.assign({}, parseDesc(this.ruleItems.find((i) => i.uid === r.uid)?.description) as Record<string, unknown>, { state: "on", by: this.whoHere() }); this.act("g:rule", "Saving that rule", "Done. The screen will follow that", "todo", "update_item", { item: r.uid, description: JSON.stringify(j) }, { entity_id: this.C.rules }); };
     return html`<div class="scrim" @click=${() => { this.sheet = ""; }}></div><div class="sheet">
 <div class="shtop"><h2>Pik's notes</h2><button type="button" class="done" @click=${() => { this.sheet = ""; }}>Close</button></div>
 <div style="display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 34px; flex: 1; min-height: 0">
@@ -2148,6 +2323,9 @@ ${on.length ? on.map((r) => html`<div class="rule"><div class="rw">${r.words}<sm
 <p style="font-size: 15px; color: var(--mute2); line-height: 1.5; margin: 8px 0 14px">What you two tap and open moves up; what you clear or skip moves down. Old habits fade after a couple of weeks. The doorbell, time to go and timers always break through.</p>
 ${tops.length ? html`<div class="bars">${tops.slice(0, 8).map((t) => html`<div class="lbar"><span>${TOPIC_NAME[t.k]}</span><span class="tk"><i style=${"left: 50%; width: " + (Math.abs(t.v) / max) * 50 + "%; background: " + (t.v >= 0 ? "#5E8A5A" : "#E39B4B") + (t.v < 0 ? "; left: " + (50 - (Math.abs(t.v) / max) * 50) + "%" : "")}></i></span><span style="color: var(--mute); text-align: right">${t.v >= 0 ? "more" : "less"}</span></div>`)}</div>`
       : html`<div class="empty">Still learning. Give it a week or two of use.</div>`}
+<div class="eb" style="margin-top: 22px">This screen</div>
+<p style="font-size: 15px; color: var(--mute2); line-height: 1.5; margin: 8px 0 12px">${this.devLayout === "new" ? "This screen is previewing the new home. The other screens are unchanged." : this.devLayout === "classic" ? "This screen is set to the classic home." : this.hy ? "This screen shows the new home, like the rest of the house." : "This screen shows the classic home, like the rest of the house."}</p>
+<div style="display: flex; gap: 10px; flex-wrap: wrap">${this.hy ? html`<button type="button" class="chip" @click=${() => this.setDevLayout("classic")}>Use the classic home here</button>` : html`<button type="button" class="chip on" @click=${() => this.setDevLayout("new")}>Preview the new home here</button>`}${this.devLayout ? html`<button type="button" class="chip" @click=${() => this.setDevLayout("")}>Follow the house setting</button>` : nothing}</div>
 </div></div></div>`;
   }
 
@@ -2168,24 +2346,24 @@ ${tops.length ? html`<div class="bars">${tops.slice(0, 8).map((t) => html`<div c
       const pic = cam && cam.attributes.entity_picture ? String(cam.attributes.entity_picture) + "&t=" + Math.floor(now / 2000) : "";
       return html`<div class="ban ring"><div class="bk">${rg.name || "Doorbell"} · ${hmA(new Date(Date.parse(this.S(rg.ding)!.state)))}</div><div class="bt">Someone's at the ${(rg.name || "door").toLowerCase()}</div>
 ${pic ? html`<img class="bimg" src=${pic} alt="Live view" @click=${() => this.moreInfo(rg.camera)}>` : nothing}
-<div class="bb">${rg.light ? html`<button type="button" class="pill sun" @click=${() => this.svc("light", "toggle", {}, { entity_id: rg.light })}>Light ${this.S(rg.light)?.state === "on" ? "off" : "on"}</button>` : nothing}<button type="button" class="pill ghost" @click=${() => this.dismissMoment(m)}>Done</button></div></div>`;
+<div class="bb">${rg.light ? html`<button type="button" class="pill sun" @click=${() => this.lightsCmd("g:light", [rg.light!], this.S(rg.light)?.state !== "on", "the light")}>Light ${this.S(rg.light)?.state === "on" ? "off" : "on"}</button>` : nothing}<button type="button" class="pill ghost" @click=${() => this.dismissMoment(m)}>Done</button></div></div>`;
     }
     if (m.kind === "timer") {
       const t = poolTimers(this.H, this.C.timers || 12).find((y) => m.key === "timer-" + y.id + "-" + y.end);
       return html`<div class="ban paper"><div class="bk">Timer done</div><div class="bt">${t ? t.label : "Timer"}</div>
-<div class="bb"><button type="button" class="pill ink" @click=${() => { if (t) this.svc("script", "kitchen_timer_stop", { slot: t.id }); this.hide(m.key); }}>Got it</button><button type="button" class="pill ghost" @click=${() => { if (t) this.svc("script", "kitchen_timer_add5", { slot: t.id }); this.hide(m.key); }}>+5 min</button></div></div>`;
+<div class="bb"><button type="button" class="pill ink" @click=${() => { if (t) this.act("g:timer", "Stopping the " + t.label + " timer", "Timer stopped", "script", "kitchen_timer_stop", { slot: t.id }); this.hide(m.key); }}>Got it</button><button type="button" class="pill ghost" @click=${() => { if (t) this.act("g:timer", "Adding 5 minutes", "5 minutes added to " + t.label, "script", "kitchen_timer_add5", { slot: t.id }); this.hide(m.key); }}>+5 min</button></div></div>`;
     }
     if (m.kind === "storm") {
       const st = this.C.storm!;
       const w = st.watch ? this.S(st.watch) : undefined;
       return html`<div class="ban storm"><div class="bk">Weather alert</div><div class="bt">${this.S(st.alert)?.state}</div><div class="bs">Storm Watch is ${w && w.state === "on" ? "on" : "off"}${this.energy() ? " · Powerwall " + this.energy()!.pct + "%" : ""}</div>
-<div class="bb">${w && w.state !== "on" ? html`<button type="button" class="pill sun" @click=${() => this.svc("switch", "turn_on", {}, { entity_id: st.watch })}>Turn on Storm Watch</button>` : nothing}<button type="button" class="pill ghost" @click=${() => this.dismissMoment(m)}>Got it</button></div></div>`;
+<div class="bb">${w && w.state !== "on" ? html`<button type="button" class="pill sun" @click=${() => this.cmds.run("g:storm", { doing: "Turning on Storm Watch", ok: "Storm Watch is on", needs: [st.watch!], retry: true, timeout: 10000, call: () => this.H.callService("switch", "turn_on", {}, { entity_id: st.watch }), confirm: () => this.S(st.watch)?.state === "on" })}>Turn on Storm Watch</button>` : nothing}<button type="button" class="pill ghost" @click=${() => this.dismissMoment(m)}>Got it</button></div></div>`;
     }
     const ck = this.cook as { due_now?: Array<{ id: string; when: string; task: string }> };
     const due = (ck.due_now || [])[0];
     const hol = this.holiday();
     return html`<div class="ban paper"><div class="bk">${hol ? hol.name : "Cooking"} · due ${due.when.replace(/^\w+ /, "").replace(/ \(moved.*\)/, "")}</div><div class="bt" style="font-size: 22px">${due.task}</div>
-<div class="bb"><button type="button" class="pill ink" @click=${() => { this.svc("script", (this.C.cooking!.done_script || "script.holiday_task_done").replace("script.", ""), { task: due.id }); this.hide(m.key); this.cookAt = 0; }}>Done</button>${hol ? html`<button type="button" class="pill ghost" @click=${() => this.navigate(hol.path)}>Open the plan</button>` : nothing}<button type="button" class="pill ghost" @click=${() => this.dismissMoment(m, 10 * 60000)}>Later</button></div></div>`;
+<div class="bb"><button type="button" class="pill ink" @click=${() => { this.act("g:cook", "Ticking off " + due.id, "Ticked off", "script", (this.C.cooking!.done_script || "script.holiday_task_done").replace("script.", ""), { task: due.id }); this.hide(m.key); this.cookAt = 0; }}>Done</button>${hol ? html`<button type="button" class="pill ghost" @click=${() => this.navigate(hol.path)}>Open the plan</button>` : nothing}<button type="button" class="pill ghost" @click=${() => this.dismissMoment(m, 10 * 60000)}>Later</button></div></div>`;
   }
 
   /** Light groups with one tap each: off if anything's on, otherwise on. */
@@ -2217,20 +2395,23 @@ ${pic ? html`<img class="bimg" src=${pic} alt="Live view" @click=${() => this.mo
       if (el && box && !el.dataset.scrolled) { el.dataset.scrolled = "1"; box.scrollTop = el.offsetTop - box.offsetTop; }
     }, 50);
     return html`<div class="scrim" @click=${close}></div><div class="sheet lsheet">
-<div class="shtop"><h2>Lights</h2>${anyOn ? html`<button type="button" class="chip" @click=${() => { rooms.forEach((r) => r.ids.filter((id) => this.S(id)?.state === "on").forEach((id) => this.svc(id.split(".")[0], "turn_off", {}, { entity_id: id }))); this.flash("Turning everything off."); }}>All off</button>` : nothing}<button type="button" class="done" @click=${close}>Done</button></div>
+<div class="shtop"><h2>Lights</h2>${anyOn || this.cmds.get("lights:all") ? html`<button type="button" class="chip" ?disabled=${this.cmds.busy("lights:all")} @click=${() => this.lightsCmd("lights:all", rooms.flatMap((r) => r.ids.filter((id) => this.S(id)?.state === "on")), false, "every light")}>All off</button>` : nothing}<button type="button" class="done" @click=${close}>Close</button></div>
+${this.cmdNote("lights:all", "insheet")}
 <div class="lrooms">${rooms.map((r) => {
       const on = r.ids.filter((id) => this.S(id)?.state === "on").length;
       return html`<section class="lroom" data-room=${r.name}>
-<div class="lrh"><b>${r.name}</b><span>${on ? on + " on" : "all off"}</span><button type="button" class="chip" @click=${() => r.ids.forEach((id) => this.svc(id.split(".")[0], on ? "turn_off" : "turn_on", {}, { entity_id: id }))}>${on ? "Room off" : "Room on"}</button></div>
+<div class="lrh"><b>${r.name}</b><span>${on ? on + " on" : "all off"}</span><button type="button" class="chip" ?disabled=${this.cmds.busy("room:" + r.name) || r.ids.every((id) => this.S(id)?.state === "unavailable")} @click=${() => this.lightsCmd("room:" + r.name, on ? r.ids.filter((id) => this.S(id)?.state === "on") : r.ids, !on, "the " + r.name.toLowerCase() + " lights")}>${on ? "Room off" : "Room on"}</button></div>
+${this.cmdNote("room:" + r.name, "insheet")}
 ${r.ids.map((id) => {
         const e = this.S(id)!;
         const isOn = e.state === "on";
         const pct = isOn && typeof e.attributes.brightness === "number" ? Math.round((Number(e.attributes.brightness) / 255) * 100) : 0;
         const name = strip(String(e.attributes.friendly_name || id), r.name);
         return html`<div class=${"lrow" + (isOn ? " on" : "") + (e.state === "unavailable" ? " na" : "")}>
-<button type="button" class="ltog" role="switch" aria-checked=${isOn ? "true" : "false"} aria-label=${name} @click=${() => { this.log("inside", "tap"); this.svc(id.split(".")[0], "toggle", {}, { entity_id: id }); }}>
+<button type="button" class="ltog" role="switch" aria-checked=${isOn ? "true" : "false"} aria-busy=${this.cmds.busy("light:" + id) ? "true" : "false"} aria-label=${name + (e.state === "unavailable" ? ", unavailable" : "")} ?disabled=${e.state === "unavailable" || this.cmds.busy("light:" + id)} @click=${() => this.lightsCmd("light:" + id, [id], !isOn, name)}>
 <span class="lbulb"></span><span class="lname">${name}</span><span class="lstate">${e.state === "unavailable" ? "offline" : isOn ? (pct ? pct + "%" : "on") : "off"}</span><span class="sw"><i></i></span></button>
-${dimmable(e) && isOn ? html`<input class="ldim" type="range" min="1" max="100" .value=${String(pct || 100)} aria-label=${name + " brightness"} @change=${(ev: Event) => this.svc("light", "turn_on", { brightness_pct: Number((ev.target as HTMLInputElement).value) }, { entity_id: id })}>` : nothing}
+${dimmable(e) && isOn ? html`<input class="ldim" type="range" min="1" max="100" .value=${String(pct || 100)} aria-label=${name + " brightness"} @change=${(ev: Event) => { const v = Number((ev.target as HTMLInputElement).value); this.cmds.run("light:" + id, { doing: "Setting " + name + " to " + v + "%", ok: name + " at " + v + "%", device: name, needs: [id], replace: true, retry: true, timeout: 12000, call: () => this.H.callService("light", "turn_on", { brightness_pct: v }, { entity_id: id }), confirm: () => { const b = Number(this.S(id)?.attributes.brightness); return isFinite(b) && Math.abs(Math.round((b / 255) * 100) - v) <= 2; } }); }}>` : nothing}
+${this.cmdNote("light:" + id, "insheet")}
 </div>`;
       })}</section>`;
     })}</div></div>`;
@@ -2247,7 +2428,7 @@ ${dimmable(e) && isOn ? html`<input class="ldim" type="range" min="1" max="100" 
       const c = this.S(this.C.thermostat)!;
       const cur = Number(c.attributes.current_temperature), sp = Number(c.attributes.temperature);
       const act = String(c.attributes.hvac_action || "");
-      const nudge = (d: number) => { if (!isFinite(sp)) return; this.log("inside", "tap"); this.svc("climate", "set_temperature", { temperature: Math.round((sp + d) * 2) / 2 }, { entity_id: this.C.thermostat }); };
+      const nudge = (d: number) => this.setTemp(d);
       return html`<div class=${"pc pc-in" + (act === "heating" ? " heat" : act === "cooling" ? " cool" : "")}><span class="eb">${ico("inside")}Inside</span>
 <div class="pcrow"><button type="button" class="pcn" aria-label="Cooler" @click=${() => nudge(-0.5)}>−</button><button type="button" class="pcbig" @click=${() => this.moreInfo(this.C.thermostat!)}>${isFinite(cur) ? Math.round(cur) + "°" : "—"}</button><button type="button" class="pcn" aria-label="Warmer" @click=${() => nudge(0.5)}>+</button></div>
 <span class="pcsub">${act === "heating" ? "Heating to " + sp + "°" : act === "cooling" ? "Cooling to " + sp + "°" : isFinite(sp) ? "Set to " + sp + "°" : ""}</span></div>`;
@@ -2273,6 +2454,638 @@ ${dimmable(e) && isOn ? html`<input class="ldim" type="range" min="1" max="100" 
     return html`<div class="pc pc-wide">${this.houseTile(id, e, timers)}</div>`;
   }
 
+  // ------------------------------------------------------------------ hybrid home (prototype)
+  /** The next flight in the coming week, for "looking ahead" (trip() only looks 30 hours out). */
+  private tripAhead(): { e: CalEvent; dep: number } | null {
+    const e = this.calEvents.find((x) => /\bflight\b/i.test(x.summary) && /T/.test(x.start) && startMs(x) > this.now && startMs(x) - this.now < 7 * 864e5);
+    return e ? { e, dep: startMs(e) } : null;
+  }
+  private tripAheadWord(): string {
+    const t = this.tripAhead();
+    if (!t) return "";
+    const k = Math.round((new Date(t.dep).setHours(0, 0, 0, 0) - new Date(this.now).setHours(0, 0, 0, 0)) / 864e5);
+    return k === 0 ? "Today" : k === 1 ? "Tomorrow" : new Date(t.dep).toLocaleDateString([], { weekday: "long" });
+  }
+  /**
+   * How the house arranges itself right now.
+   *  priority: one thing really matters (a flight within a day, a cook on the smoker) and the day is otherwise clear: one hero.
+   *  busy: a full calendar or several things to act on: they share the feature area, Pik moves beside the clock.
+   *  quiet: nothing pressing: two or three editorial picks (hikes, a wine, dinner) share the space.
+   * Inside, Outside, Lights and music never move (right rail).
+   */
+  private hyPlan(busyCal: boolean): { mode: "quiet" | "priority" | "busy"; feat: string[]; mid: string[]; strips: string[]; under: string[] } {
+    const t = this.trip();
+    const tripSoon = !!t && t.dep - this.now < 24 * 3600e3;
+    const smokeOn = !!this.C.smoke && this.S(this.C.smoke.active)?.state === "on";
+    const dry = this.groups().some((g) => g.dry);
+    const e = this.energy();
+    const acts: string[] = [];
+    if (smokeOn) acts.push("smoker");
+    if (tripSoon) acts.push("trip");
+    if (this.deliveries().length) acts.push("deliveries");
+    if (dry) acts.push("plants");
+    if (this.dinnersScore() >= 5) acts.push("dinners");
+    const edit: string[] = [];
+    if (this.hikes().length && !this.hikes().every((h) => h.done) && this.hikeDoable()) edit.push("hikes");
+    if (this.cellarItems.length) edit.push("cellar");
+    if (this.dinners().length && !acts.includes("dinners")) edit.push("dinners");
+    const hero = acts.find((a) => a === "smoker" || a === "trip");
+    let mode: "quiet" | "priority" | "busy" = "quiet";
+    let feat: string[];
+    if (hero && !busyCal && acts.length === 1) { mode = "priority"; feat = [hero]; }
+    else if (busyCal || acts.length >= 2) {
+      mode = "busy";
+      // today's things before tomorrow's: a flight more than 12 hours out waits below a task for this morning
+      const later = (a: string) => (a === "trip" && !!t && t.dep - this.now > 12 * 3600e3 ? 1 : 0);
+      feat = acts.slice().sort((a, b) => later(a) - later(b)).slice(0, 2);
+      if (feat.length < 2 && edit.length) feat.push(edit[0]);
+    }
+    else {
+      // something to do today (dinner to start, plants to check) comes before something nice to browse
+      feat = acts.concat(edit.filter((x) => !acts.includes(x))).slice(0, 2);
+      // never a lone, forced hero on a quiet day: the next trip or the week shares the space instead
+      if (feat.length === 1 && !acts.length) feat.push(this.week() || this.calEvents.length ? "week" : "ahead");
+    }
+    // the middle column: plants and energy, unless plants moved up; whatever's left becomes a recognisable strip
+    const mid = [!feat.includes("plants") && this.groups().length ? "plants" : "", e ? "energy" : ""].filter(Boolean);
+    // a busy day: the week at a glance fills the middle column under energy
+    if (mode === "busy" && mid.length < 2 && this.calEvents.length) mid.push("week");
+    const rest = edit.filter((x) => !feat.includes(x));
+    const ahead = !feat.includes("trip") && this.tripAhead() ? ["ahead"] : [];
+    // under a hero the extras sit as strips beneath it; otherwise they go to the foot of the middle column
+    const under = mode === "priority" ? rest.slice(0, 2) : [];
+    const strips = mode === "priority" ? ahead : (mode === "busy" ? rest.slice(0, 2) : ahead.concat(rest.slice(0, 1)));
+    return { mode, feat, mid, strips, under };
+  }
+  /** The layout doesn't reshuffle on small changes: a new plan has to hold for 90 seconds before it's used, unless
+   *  something that needs action arrived or cleared (a trip, the smoker, a delivery), which applies at once. */
+  private _born = Date.now();
+  private _plan: { sig: string; p: ReturnType<PikHomeCard["hyPlan"]>; cand?: string; candAt?: number } | null = null;
+  private hyPlanStable(busyCal: boolean): ReturnType<PikHomeCard["hyPlan"]> {
+    const p = this.hyPlan(busyCal);
+    const sig = JSON.stringify(p);
+    const cur = this._plan;
+    const urgent = (x: ReturnType<PikHomeCard["hyPlan"]>) => x.feat.concat(x.mid, x.strips).filter((a) => ["smoker", "trip", "deliveries", "plants"].includes(a) && x.feat.includes(a)).sort().join() + "|" + x.mode;
+    // while data is still arriving (the first minute, or nothing to feature yet) the newest plan always wins
+    const settling = Date.now() - this._born < 60e3 || !cur || !cur.p.feat.length;
+    if (settling || cur.sig === sig || urgent(p) !== urgent(cur.p)) { this._plan = { sig, p }; return p; }
+    if (cur.cand !== sig) { cur.cand = sig; cur.candAt = this.now; return cur.p; }
+    if (this.now - (cur.candAt || 0) >= 90e3) { this._plan = { sig, p }; return p; }
+    return cur.p;
+  }
+  /** A hike is worth featuring when one can still be finished in daylight today, or the weekend is coming (Thu/Fri). */
+  private hikeDoable(): boolean {
+    const wd = new Date(this.now).getDay();
+    if (wd === 4 || wd === 5) return true;
+    if (wd !== 6 && wd !== 0) return false;
+    const set = Date.parse(String(this.S(this.C.sun)?.attributes.next_setting || ""));
+    if (!isFinite(set) || set - this.now > 14 * 3600e3) return false;
+    return this.hikes().some((h) => { const hr = (h.miles ? h.miles / 2.5 : 0) + (h.gain ? (h.gain / 1000) * 0.5 : 0); return !h.done && hr > 0 && set - 30 * 60e3 - hr * 3600e3 - (h.drive || 0) * 60e3 - 10 * 60e3 > this.now; });
+  }
+  /** What the hybrid page is showing, so Up next doesn't repeat it (deliveries, a trip, hikes, dinners). */
+  private _hyShown: string[] = [];
+  private hybridGrid(lift: string, busyCal: boolean): TemplateResult {
+    this._accents = 0;
+    const e = this.energy();
+    const pl = this.hyPlanStable(busyCal);
+    this._hyShown = [...pl.feat, ...pl.mid, ...pl.strips, ...pl.under, "outside"];
+    const mp = this.C.echo && this.S(this.C.echo.media_player);
+    const playing = !!mp && mp.state === "playing";
+    const feat = (id: string): TemplateResult => {
+      const hero = pl.mode === "priority";
+      if (id === "trip") return this.edWrap(id, lift, this.edTrip(hero), "f-trip" + (hero ? " hero" : ""));
+      if (id === "plants") return this.edWrap(id, lift, this.edPlants(true, pl.mode === "busy"), "f-plants");
+      if (id === "hikes") return this.edWrap(id, lift, this.edHikes(), "f-hikes");
+      if (id === "cellar") return this.edWrap(id, lift, this.edCellar(), "f-cellar");
+      if (id === "smoker") return this.edWrap(id, lift, this.edSmoker(), "f-smoker");
+      if (id === "deliveries") return this.edWrap(id, lift, this.edDeliveries(), "f-del");
+      if (id === "dinners") return this.edWrap(id, lift, this.edDinners(), "f-din");
+      if (id === "ahead") return this.edWrap(id, lift, this.edAhead(), "f-ahead");
+      if (id === "week") return this.edWrap(id, lift, this.edWeek(), "f-week");
+      return html``;
+    };
+    // the middle column: plants and energy at steady sizes, then the week (busy or travelling) or the next trip ahead
+    const third0 = pl.mode === "quiet" ? (this.tripAhead() ? "ahead" : this.week() ? "week" : "") : this.week() || this.calEvents.length ? "week" : "";
+    // never the same plan twice: if the week is on screen, its flight is too
+    const third = pl.feat.includes(third0) ? (third0 === "ahead" ? "week" : "") : pl.feat.includes("week") && third0 === "ahead" ? "" : third0;
+    const mids = pl.mid.filter((x) => x !== "week" && x !== "ahead").concat(third ? [third] : []);
+    const mid = (id: string): TemplateResult => {
+      if (id === "plants") return this.edWrap(id, lift, this.edPlants(), "m-plants");
+      if (id === "energy" && e) return this.edWrap(id, lift, this.edEnergy(e), "m-energy");
+      if (id === "week") return this.edWrap(id, lift, this.edWeek(), "m-week");
+      if (id === "ahead") return this.edWrap(id, lift, this.edAhead(), "m-ahead");
+      return html``;
+    };
+    const strips = pl.mode === "busy" ? pl.strips.filter((x) => x !== "ahead").slice(0, 1) : [];
+    return html`<div class=${"hyg ed-on mode-" + pl.mode + (playing ? " playing" : "")}>
+<div class="hyf">${pl.feat.map(feat)}${pl.under.length ? html`<div class="hystrips">${pl.under.map((id) => this.edStrip(id))}</div>` : nothing}</div>
+<div class=${"hym" + (mids.length < 3 && !strips.length ? " two" : "") + (this._tight.mid ? " tight" : "")}>${mids.map(mid)}${strips.map((id) => this.edStrip(id))}</div>
+<div class=${"hyr" + (this._tight.rail ? " tight" : "")}>${this.S(this.C.thermostat) ? this.edWrap("inside", lift, this.edInside(), "r-inside") : nothing}
+${this.S(this.C.weather) ? this.edWrap("weather", lift, this.edOutside(), "r-out") : nothing}
+${(this.C.lights || []).length ? this.edWrap("lights", lift, this.edLights(), "r-lights") : nothing}
+${mp ? this.edWrap("music", lift, this.edMusic(), "r-music") : nothing}</div>
+</div>`;
+  }
+  /** The week at a glance: seven days, the flight and plans marked, Pik's week headline. Tap for the full week. */
+  private weekMini(): TemplateResult {
+    const d0 = new Date(this.now); d0.setHours(0, 0, 0, 0);
+    const ymd = (d: Date) => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
+    const days = [...Array(7)].map((_, i) => { const d = new Date(d0); d.setDate(d0.getDate() + i); return d; });
+    const on = (d: Date) => { const k = ymd(d); return this.calEvents.filter((e) => (/T/.test(e.start) ? ymd(new Date(e.start)) === k : e.start <= k && String(e.end || e.start) > k)); };
+    const w = this.week();
+    return html`<button type="button" class="tile wkmini" @click=${() => this.openWeekStory()}>
+<span class="eb">${ico("plans")}This week</span>${w ? html`<b class="wkmh">${w.head}</b>` : nothing}
+<div class="wkms">${days.map((d, i) => { const ev = on(d), fl = ev.some((e) => /\bflight\b/i.test(e.summary)); return html`<span class=${"wkmd" + (i === 0 ? " today" : "") + (fl ? " fl" : ev.length ? " on" : "")}><i>${d.toLocaleDateString([], { weekday: "narrow" })}</i><b>${d.getDate()}</b><em>${fl ? ico("trip", 12) : ev.length ? html`${[...Array(Math.min(3, ev.length))].map(() => html`<u></u>`)}` : nothing}</em></span>`; })}</div></button>`;
+  }
+  // ------------------------------------------------------------------ editorial tiles (hybrid home, finish pass)
+  /** Italic is an accent, not a template: at most two headlines per screen get one (the feature and one supporting story). */
+  private _accents = 0;
+  private edH(a: string, b = "", cls = "edh", accent = false): TemplateResult {
+    const it = accent && !!b && this._accents < 2;
+    if (it) this._accents++;
+    return html`<h2 class=${cls}>${a}${b ? html` ${it ? html`<em>${b}</em>` : b}` : nothing}</h2>`;
+  }
+  private edWrap(id: string, lift: string, body: TemplateResult, cls = ""): TemplateResult {
+    return html`<div class=${"slot hyed " + cls + (lift === id ? " lift" : "")}>${body}${lift === id ? html`<span class="liftbadge">Pik is talking about this</span>` : nothing}</div>`;
+  }
+  private edLeaf(): TemplateResult {
+    return html`<svg class="edleaf" viewBox="0 0 160 210" aria-hidden="true">${svg`<g fill="#e0e6b9"><path d="M74 205Q20 40 148 0Q175 138 74 205Z"></path><path d="M74 205Q-10 169 5 68Q91 91 74 205Z"></path></g><path d="M74 205Q102 78 144 12M74 205Q40 118 12 82" stroke="#eef0d4" stroke-width="1.5" fill="none"></path>`}</svg>`;
+  }
+  /** A small leaf for a plant group: its colour is never the only signal (the row says it in words too). */
+  private edSprig(state: "ok" | "next" | "dry" | "off"): TemplateResult {
+    const c = state === "off" ? "#A7AC9F" : state === "dry" ? "#F2B37A" : state === "next" ? "#EFCB93" : "#BFD6A8";
+    return html`<svg class="edsprig" viewBox="0 0 28 30" aria-hidden="true">${svg`<g fill=${state === "off" ? "none" : c} stroke=${c} stroke-width="1.6"><path d="M14 27Q-2 15 5 5Q17 10 14 27Z"></path><path d="M14 27Q30 12 23 2Q11 9 14 27Z"></path></g>`}</svg>`;
+  }
+  /** "Watered" is a promise about one group, so it says which, confirms what it did, and can be undone for a while. */
+  /** The last "Mark watered" from this screen, kept for Undo for 10 minutes (survives a reload on this screen). */
+  private _watered: { ids: string[]; names: string; at: number; prev: string; was: Record<string, number>; until: number } | null = (() => { try { const j = JSON.parse(localStorage.getItem("pik-home-watered") || "null"); return j && Date.now() - j.at < 10 * 60e3 && j.was ? j : null; } catch (_) { return null; } })();
+  private markWatered(ev: Event, which: Array<{ id: string; room: string }>): void {
+    ev.stopPropagation();
+    if (!this.C.plants_quiet) return;
+    const prev = this.S(this.C.plants_quiet)?.state || "";
+    const q = parseQuiet(prev), until = Math.round((Date.now() + 12 * 3600e3) / 1000) * 1000; // stored to the second
+    which.forEach((g) => { q[g.id] = until; });
+    this.log("plants", "tap");
+    const pq = this.C.plants_quiet, names = which.map((g) => g.room.toLowerCase()).join(" and ");
+    const wrote = writeQuiet(q);
+    // remember only these groups' previous values, so Undo never overwrites a change made on another screen
+    const was = Object.fromEntries(which.map((g) => [g.id, parseQuiet(prev)[g.id] || 0]));
+    this.cmds.run("water", { doing: "Marking the " + names + " watered", fail: "Couldn't mark the " + names + " watered", ok: "", needs: [pq], timeout: 10000, retry: true,
+      call: () => this.H.callService("input_text", "set_value", { value: wrote }, { entity_id: pq }),
+      confirm: () => { const cur = parseQuiet(this.S(pq)?.state || ""); return which.every((g) => cur[g.id] === until); },
+      now: () => "The list hasn't changed" });
+    this._watered = { ids: which.map((g) => g.id), names, at: Date.now(), prev, was, until };
+    try { localStorage.setItem("pik-home-watered", JSON.stringify(this._watered)); } catch (_) { /* private mode */ }
+    this.requestUpdate();
+  }
+  private undoWatered(ev: Event): void {
+    ev.stopPropagation();
+    const w = this._watered;
+    if (!w || !this.C.plants_quiet) return;
+    const pq = this.C.plants_quiet;
+    const cur = parseQuiet(this.S(pq)?.state || "");
+    // put back only what this screen changed, and only if nobody changed it since
+    w.ids.forEach((id) => { if (cur[id] === w.until) { if (w.was[id]) cur[id] = w.was[id]; else delete cur[id]; } });
+    const val = writeQuiet(cur);
+    this.cmds.run("water", { doing: "Undoing", fail: "Couldn't undo", ok: "Undone. The " + w.names + " are back on the list.", needs: [pq], timeout: 10000, retry: true,
+      call: () => this.H.callService("input_text", "set_value", { value: val }, { entity_id: pq }),
+      confirm: () => { const now = parseQuiet(this.S(pq)?.state || ""); return w.ids.every((id) => now[id] !== w.until); } });
+    this._watered = null;
+    try { localStorage.removeItem("pik-home-watered"); } catch (_) { /* private mode */ }
+    this.requestUpdate();
+  }
+  /** Plants. Calm: the plain fact and the next group to check, every group named. Attention: real readings against real lines. */
+  private edPlants(feature = false, tight = false): TemplateResult {
+    const gs = this.groups(), dry = gs.filter((g) => g.dry), off = gs.filter((g) => g.state === "offline");
+    const live = gs.filter((g) => g.live && !g.dry).sort((x, y) => (x.m - x.thr) - (y.m - y.thr));
+    const next = live[0];
+    const allOff = gs.length > 0 && off.length === gs.length;
+    const go = () => this.open("plants", () => this.C.plants_path && this.navigate(this.C.plants_path));
+    const w = this._watered && Date.now() - this._watered.at < 10 * 60e3 ? this._watered : null;
+    const names = dry.map((g) => g.room.toLowerCase());
+    const list = names.length > 2 ? names.slice(0, -1).join(", ") + " and " + names.slice(-1) : names.join(" and ");
+    const wc = this.cmds.get("water");
+    const ack = wc && wc.st !== "ok" ? html`<div class="edack">${this.cmdNote("water", "dark")}</div>`
+      : w ? html`<div class="edack" role="status"><span>Marked the ${w.names} watered · ${hmA(new Date(w.at))}</span><button type="button" class="edlink" aria-label=${"Undo marking the " + w.names + " watered (on this screen until " + hmA(new Date(w.at + 10 * 60e3)) + ")"} @click=${(ev: Event) => this.undoWatered(ev)}>Undo</button></div>`
+      : wc ? html`<div class="edack">${this.cmdNote("water", "dark")}</div>` : nothing;
+    const ackOn = !!(wc || w);
+    const foot = html`<div class="edfoot"><span>${gs.length} groups · ${allOff ? "no sensors reporting" : off.length ? off.length + " not reporting" : "all reporting"}</span><span class="edlink">View garden ›</span></div>`;
+    if (dry.length) {
+      const bars = feature && !tight && dry.length < 2 ? gs : dry.concat(off.filter((g) => !dry.includes(g)));
+      const fine = gs.length - bars.length;
+      return html`<div class=${"ed edplant act" + (feature ? " feat" : "")} role="button" tabindex="0" aria-label="Plants: open the garden" @click=${go}>${this.edLeaf()}
+<span class="edeb">The indoor garden · Needs a look</span>
+${feature ? this.edH("Check the", list + ".", "edh", true) : this.edH("Check the " + list + ".", "", "edh sm")}
+<p class="eds">${dry.length > 1 ? "Their indicator sensors read" : "Its indicator sensor reads"} below the watering line. Check the soil; water if it's dry.</p>
+<div class="edbars" role="list">${bars.map((g) => html`<div role="listitem" class=${"edbar" + (g.dry ? " dry" : "") + (g.state === "offline" ? " off" : "")} aria-label=${g.room + ": " + (g.live ? g.m + "% moisture, line at " + g.thr + "%" : "sensor not reporting")}><span>${g.room}</span>${g.live ? html`<span class="edtrack" aria-hidden="true"><i style=${"width: " + Math.min(100, (g.m / 60) * 100) + "%"}></i><b style=${"left: " + Math.min(100, (g.thr / 60) * 100) + "%"}></b></span>` : nothing}${g.live ? html`<span class="num">${g.m}%</span>` : html`<span class="edoffl">Not reporting</span>`}</div>`)}</div>
+${feature ? html`<p class="edscale">${fine > 0 ? fine + " other groups are above their lines · " : ""}Soil moisture, 0–60% · tick = watering line</p>` : nothing}
+${ackOn ? ack : html`<div class=${"edfoot" + (dry.length > 1 ? " stack" : "")}><span>${dry.length === 1 ? "1 group" : dry.length + " groups"} below the line${off.length ? " · " + off.length + " not reporting" : ""}</span>${this.C.plants_quiet ? html`<span class="edacts">${dry.map((g) => html`<button type="button" class="edpill" @click=${(ev: Event) => this.markWatered(ev, [g])}>Mark ${g.room.toLowerCase()} watered</button>`)}</span>` : nothing}</div>`}</div>`;
+    }
+    return html`<div class="ed edplant" role="button" tabindex="0" aria-label="Plants: open the garden" @click=${go}>${this.edLeaf()}
+<span class="edeb">The indoor garden</span>
+${allOff ? this.edH("Garden readings unavailable.", "", "edh sm") : this.edH("No watering due today.", "", "edh sm")}
+<p class="eds">${allOff ? "The plant sensors aren't reporting, so nothing here can say whether they're dry." : next ? html`Next to check: <b>${next.room}</b>, ${next.m - next.thr} points above its line.` : "No readings close to a watering line."}</p>
+<div class=${"edgroups" + (off.length > 1 ? " one" : "")} role="list">${allOff ? nothing : gs.map((g) => { const st = g.state === "offline" ? "off" : g === next ? "next" : "ok"; return html`<span role="listitem" class=${"edg " + st}>${this.edSprig(st)}<span>${g.room}</span>${st === "off" ? html`<i>not reporting</i>` : st === "next" ? html`<i>next</i>` : nothing}</span>`; })}</div>
+${ackOn ? ack : foot}</div>`;
+  }
+  private edSrc(e: Energy): string {
+    const buying = e.grid !== null && e.grid < -0.05, sunny = e.solar > 0.1, draining = e.bat < -0.05;
+    if (e.out) return "Grid down · running on the Powerwall";
+    if (sunny && buying) return "Solar and grid power";
+    if (sunny && draining) return "Solar and the Powerwall";
+    if (sunny) return (e.grid || 0) > 0.05 ? "Solar · sending extra to the grid" : "Running on solar";
+    if (draining && buying) return "Powerwall and grid power";
+    if (draining) return "Running on the Powerwall";
+    if (buying) return "Running on grid power";
+    return e.grid === null ? "Grid reading unavailable" : "Balanced";
+  }
+  /**
+   * Solar output, 6 AM–6 PM. Home Assistant records a value when it changes, so a reading holds until the next one:
+   * a flat zero is drawn as a line, not a gap. Only unavailable readings break the line. Past 6 PM the range is
+   * complete (no "now"); before it, the rest of the day is a dashed, empty future.
+   */
+  private edSpark(): TemplateResult {
+    const d0 = new Date(this.now); d0.setHours(6, 0, 0, 0);
+    const a = d0.getTime(), b = a + 12 * 3600e3, W = 320, H = 58, base = H - 6;
+    const end = Math.min(b, this.now);
+    const raw = ((this.hist && this.hist.solar) || []).filter((p) => p[0] <= end).sort((x, y) => x[0] - y[0]);
+    // the reading in force at 6 AM, then every change after it
+    const before = raw.filter((p) => p[0] < a).slice(-1);
+    const pts = before.map((p) => [a, p[1]] as [number, number]).concat(raw.filter((p) => p[0] >= a) as Array<[number, number]>);
+    const peak = Math.max(0, ...pts.filter((p) => isFinite(p[1])).map((p) => p[1]));
+    const top = Math.max(1, Math.ceil(peak)); // whole kilowatts: the scale only moves when a new record is set
+    const X = (t: number) => ((t - a) / (b - a)) * W, Y = (v: number) => base - (Math.max(0, v) / top) * (H - 14);
+    let d = "", pen = false;
+    pts.forEach((p, i) => {
+      const nx = i + 1 < pts.length ? pts[i + 1][0] : end;
+      if (!isFinite(p[1])) { pen = false; return; }
+      d += (pen ? "L" : "M") + X(p[0]).toFixed(1) + " " + Y(p[1]).toFixed(1) + "L" + X(nx).toFixed(1) + " " + Y(p[1]).toFixed(1);
+      pen = true;
+    });
+    const live = this.now >= a && this.now < b;
+    const nx = X(end);
+    const lastV = pts.length ? pts[pts.length - 1][1] : NaN;
+    return html`<div class="edsparkw"><span class="edcap">Solar output · 6 AM–6 PM${live ? "" : this.now >= b ? " · today" : ""}</span><span class="edtop num">${top} kW</span>
+<div class="edsvgw"><svg class="edspark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label=${"Solar output today, peak " + peak.toFixed(1) + " kilowatts"}>${svg`
+<defs><linearGradient id="edsun" x2="0" y2="1"><stop stop-color="#f3ce9a" stop-opacity=".3"></stop><stop offset="1" stop-color="#f3ce9a" stop-opacity="0"></stop></linearGradient></defs>
+<path d=${"M0 " + base + "H" + W} stroke="rgba(255,255,255,.16)" vector-effect="non-scaling-stroke"></path>
+${d ? svg`<path d=${d + "L" + nx.toFixed(1) + " " + base + "L" + X(pts[0][0]).toFixed(1) + " " + base + "Z"} fill="url(#edsun)"></path><path d=${d} stroke="#F2D19C" stroke-width="2" fill="none" stroke-linejoin="round" vector-effect="non-scaling-stroke"></path>` : nothing}
+${live ? svg`<path d=${"M" + nx.toFixed(1) + " " + base + "H" + W} stroke="#B9C6D0" stroke-dasharray="3 5" opacity=".7" vector-effect="non-scaling-stroke"></path>` : nothing}`}</svg>
+${live && isFinite(lastV) ? html`<i class="ednow" style=${"left: " + ((nx / W) * 100).toFixed(1) + "%; top: " + ((Y(lastV) / H) * 100).toFixed(1) + "%"} aria-hidden="true"></i>` : nothing}</div>
+<div class="edaxis"><span>6 AM</span><span>Noon</span><span>6 PM</span></div></div>`;
+  }
+  private edEnergy(e: Energy): TemplateResult {
+    const t = this.energyToday();
+    const p = Math.max(0, Math.min(100, e.pct));
+    return html`<button type="button" class="ed edenergy" aria-label="Energy: open details" @click=${() => this.open("energy", () => { this.sheet = "energy"; })}>
+<span class="edeb">The house · Energy</span>
+<div class="edrow"><div style="min-width: 0"><div class="edread num">${e.house.toFixed(1)}<small> kW</small></div><p class="eds">House load · ${this.edSrc(e).replace(/^Running on /, "")}</p></div>
+<div class="edbat" aria-label=${"Powerwall " + e.pct + "%"}><svg viewBox="0 0 30 58" aria-hidden="true">${svg`<rect x="10" y="1" width="10" height="5" rx="2" fill="#bdc9c8"></rect><rect x="3" y="7" width="24" height="48" rx="6" fill="#344c51" stroke="#9fb9b0"></rect><rect x="7" y=${11 + 40 * (1 - p / 100)} width="16" height=${40 * (p / 100)} rx="4" fill="#b0cfa6"></rect>`}</svg><span class="num">${e.pct}%</span><small>Powerwall</small></div></div>
+${this.edSpark()}
+${t ? html`<div class="edstats"><span><b class="num">${t.solar.toFixed(1)}<small> kWh</small></b>Solar today</span><span><b class="num">${t.usage.toFixed(1)}<small> kWh</small></b>Used today</span><span><b class="num">${t.self}%</b>From solar or battery</span></div>` : nothing}</button>`;
+  }
+  private edCellarPick(): { w: Wine | undefined; dfi: { name: string; by: number; past: boolean } | null; kind: string } {
+    const all = this.wines(); const dfi = this.drinkFirstInfo();
+    const w = (dfi && all.find((x) => x.name === dfi.name)) || all[0];
+    return { w, dfi, kind: !w ? "wine" : w.kind === "rose" ? "rosé" : w.kind };
+  }
+  private edCellar(): TemplateResult {
+    const { w, dfi, kind } = this.edCellarPick();
+    const short = (x: string) => x.replace(/^(19|20)\d\d\s+/, "");
+    const eve = new Date(this.now).getHours() >= 14;
+    return html`<button type="button" class="ed edwine" aria-label="Cellar: open the wine list" @click=${() => this.open("cellar", () => this.C.cellar && this.C.cellar.path && this.navigate(this.C.cellar.path))}>
+<span class="edarch">${w && w.image ? html`<img src=${w.image} alt="" referrerpolicy="no-referrer" style=${bottleCrop(w.image)}>` : w ? bottleArt(w, 150) : nothing}</span>
+<div class="edwtx"><span class="edeb">From the cellar${eve ? " · For tonight" : ""}</span>
+${dfi ? this.edH("A " + kind + " worth", "opening.", "edh", true) : this.edH("From the cellar.", "", "edh")}
+<p class="edname">${w ? short(w.name) : ""}</p>
+<p class="edmeta">${[w && w.vintage, dfi ? (dfi.past ? "Past its suggested drinking window" : dfi.by ? "Drink by " + dfi.by : "") : ""].filter(Boolean).join(" · ")}</p></div><i class="edchev" aria-hidden="true">›</i></button>`;
+  }
+  /**
+   * Hikes. A trail counts as doable only if, leaving now plus 10 minutes to get going, the drive and an estimated hike
+   * still end 30 minutes before sunset. The estimate is an estimate (2.5 mph plus half an hour per 1,000 ft) and says so.
+   */
+  private edHikes(): TemplateResult {
+    const hs = this.hikes();
+    const hours = (h: Hike) => (h.miles ? h.miles / 2.5 : 0) + (h.gain ? (h.gain / 1000) * 0.5 : 0);
+    const dur = (x: number) => { const m = Math.round((x * 60) / 15) * 15; return m < 60 ? m + " min" : Math.floor(m / 60) + "h" + (m % 60 ? " " + (m % 60) + "m" : ""); };
+    const set = Date.parse(String(this.S(this.C.sun)?.attributes.next_setting || ""));
+    const wd = new Date(this.now).getDay();
+    const weekend = wd === 6 || wd === 0;
+    const today = weekend && isFinite(set) && set - this.now < 14 * 3600e3;
+    const leaveBy = (h: Hike) => set - 30 * 60e3 - hours(h) * 3600e3 - (h.drive || 0) * 60e3 - 10 * 60e3;
+    const ok = (h: Hike) => today && !h.done && hours(h) > 0 && leaveBy(h) > this.now;
+    const open = hs.filter((h) => !h.done);
+    const can = open.filter(ok);
+    const ord = can.concat(hs.filter((h) => !can.includes(h)));
+    const tight = can.length > 0 && leaveBy(can[0]) - this.now < 45 * 60e3;
+    const [a, b] = !today ? ["Trails for", "the weekend."] : !can.length ? ["Too late for a hike", "before dark."] : tight ? ["One more chance", "to get outside."] : can.length > 1 ? ["Two ways", "to get outside."] : ["A good afternoon", "for a hike."];
+    const hr = new Date(this.now).getHours();
+    const part = hr >= 17 ? "evening" : hr >= 12 ? "afternoon" : "morning";
+    const day = new Date(this.now).toLocaleDateString([], { weekday: "long" });
+    const sunset = isFinite(set) && set - this.now < 20 * 3600e3 ? "Sunset " + hmA(new Date(set)) : "";
+    // pins are numbered in the order the trails are listed, so the one to do first is always 1
+    const mt = this.mapTrails(ord), bx = this._mapBox.tile;
+    return html`<div class="ed edhike">
+<span class="edeb">The outdoors · ${today ? day + " " + part : "This weekend"}</span>
+${this.edH(a, b, "edh big", true)}
+<p class="eds">${[this.outTemp() + " and " + this.wxWord().toLowerCase(), sunset].filter(Boolean).join(" · ")}</p>
+${mt.length ? html`<div class="hmapw edmap" data-mapbox="tile">${bx ? trailMap(mt, bx[0], bx[1], { pad: 30, bleed: 0, homeEdge: this.homeEdge(hs), flat: true }) : nothing}</div>` : nothing}
+<div class="edtrails">${ord.map((h, i) => { const fine = ok(h), lb = leaveBy(h), soon = lb - this.now < 20 * 60e3; const n = i + 1; const p = i === 0 && fine;
+      const mark = h.done ? nothing : html`<button type="button" class="edbtn2" aria-label=${"Mark " + h.name + " done"} @click=${() => { this.rateHike = h.uid; this.requestUpdate(); }}>Mark done</button>`;
+      return html`<div class=${"edtrail" + (p ? " p" : "") + (h.done ? " done" : "")}>
+<i class=${"edpin " + (h.kind === "moderate" ? "mod" : "easy")} aria-hidden="true">${n}</i>
+<div class="edtm"><button type="button" class="edto" @click=${() => this.openHike(h)} aria-label=${"Trail " + n + ", " + h.name + ", open in AllTrails"}><b>${h.name.replace(/\s+Trail$/i, "").replace(/\s+and\s+/g, " & ").replace(/\s+Loop$/i, "")}</b>
+<span>${[h.miles ? h.miles + " mi" : "", h.gain ? h.gain.toLocaleString() + " ft up" : "", hours(h) ? "about " + dur(hours(h)) : "", h.drive ? h.drive + " min drive" : ""].filter(Boolean).join(" · ")}${!p ? (h.done ? html` · <b class="edok">Hiked${h.stars ? " " + "★".repeat(h.stars) : ""}</b>` : today && !fine ? html` · <span class="edno">too late to finish before dark</span>` : fine ? html` · leave by ${hmA(new Date(lb))}` : nothing) : nothing}</span></button>
+${p ? html`<div class="edtacts"><span class=${"edtag" + (soon ? " soon" : "")}>${soon ? "Leave now · limited daylight" : "Leave by " + hmA(new Date(lb))}</span>${mark}</div>` : nothing}${this.cmds.get("hike:" + h.uid) ? this.cmdNote("hike:" + h.uid) : nothing}</div>${p ? nothing : mark}</div>`; })}</div>
+${can.length ? html`<p class="edfine">Times are estimates and leave a 30-minute daylight buffer.</p>` : nothing}${this.hikeRater(hs)}</div>`;
+  }
+  /** The itinerary: a schematic arc over a ridgeline (not a map), airport labels set in HTML so they never shrink below reading size. */
+  private edRoute(t: { e: CalEvent; dep: number }): TemplateResult {
+    const ls = legs(t.e.summary + "\n" + (t.e.description || ""));
+    const mins = (s: string) => { const m = /(\d{1,2}):(\d{2})\s*([AP]M)/i.exec(s); return m ? ((+m[1] % 12) + (/p/i.test(m[3]) ? 12 : 0)) * 60 + +m[2] : NaN; };
+    const pts: Array<{ code: string; time: string; what: string }> = [];
+    if (ls.length) {
+      pts.push({ code: ls[0].from, time: ls[0].dep, what: "Departs" });
+      ls.forEach((l, i) => {
+        const nx = ls[i + 1];
+        let what = "Arrives";
+        if (nx) { const d = mins(nx.dep) - mins(l.arr); what = isFinite(d) && d > 0 ? Math.floor(d / 60) + "h " + (d % 60) + "m layover · out " + nx.dep.replace(/\s+/, " ") : "Connection"; }
+        pts.push({ code: l.to, time: l.arr, what });
+      });
+    } else {
+      pts.push({ code: (this.C.airport && this.C.airport.name) || "RNO", time: hmA(new Date(t.dep)), what: "Departs" });
+      stops(t.e.summary + "\n" + (t.e.description || "")).forEach((st) => pts.push({ code: st.code, time: st.at || "", what: st.final ? "Arrives" : "Connection" }));
+    }
+    const n = pts.length;
+    const X = (i: number) => (n < 2 ? 50 : 9 + (82 * i) / (n - 1)), Y = (i: number) => [22, 34, 18, 30][i % 4];
+    const d = pts.map((_, i) => (i ? `Q ${(X(i - 1) + X(i)) / 2} ${i % 2 ? -4 : 52} ${X(i)} ${Y(i)}` : `M ${X(0)} ${Y(0)}`)).join(" ");
+    return html`<div class="edroutew" role="img" aria-label=${pts.map((p) => p.code + " " + p.time + " " + p.what).join(", ")}>
+<svg class="edridge" viewBox="0 0 470 100" preserveAspectRatio="none" aria-hidden="true">${svg`<defs><linearGradient id="edfade" x2="0" y2="1"><stop offset=".3" stop-color="#b6c6d5" stop-opacity=".16"></stop><stop offset="1" stop-color="#b6c6d5" stop-opacity="0"></stop></linearGradient></defs>
+<path d="M0 54L64 14L109 45L159 1L212 44L260 26L321 54L381 13L470 52V100H0Z" fill="url(#edfade)"></path><path d="M0 74L66 50L120 72L188 40L240 70L307 44L375 68L435 40L470 56V100H0Z" fill="url(#edfade)"></path>`}</svg>
+<svg class="edarc" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${svg`<path d=${d} stroke="#F5D0A1" stroke-width="1.6" stroke-dasharray="4 5" fill="none" vector-effect="non-scaling-stroke"></path>`}</svg>
+${pts.map((p, i) => html`<div class=${"edstop" + (i === 0 ? " first" : i === n - 1 ? " last" : "")} style=${"left: " + X(i) + "%; top: " + Y(i) + "%"}><i></i><b>${p.code}</b><span class="num">${p.time}${((z) => (z ? " " + z : ""))(tzAbbr(p.code, t.dep))}</span><small>${p.what}</small></div>`)}</div>`;
+  }
+  private edTrip(big: boolean): TemplateResult {
+    const t = this.trip()!;
+    const leave = new Date(t.leave || t.dep - 3600e3);
+    const wx = this.tripWx(t).filter((w) => w.ready);
+    const fin = stops(t.e.summary + "\n" + (t.e.description || "")).slice(-1)[0];
+    const lotsRaw = ((this.C.airport && this.C.airport.lots) || []).map((l) => ({ n: l.short || l.name, st: this.S(l.entity), v: num(this.S(l.entity)) }));
+    const lots = lotsRaw.filter((x) => x.v !== null && (x.v as number) > 0).slice(0, 2);
+    const lotAt = Math.max(0, ...lots.map((l) => Date.parse(String((l.st as unknown as { last_updated?: string; last_changed?: string } | undefined)?.last_updated || l.st?.last_changed || "")) || 0));
+    // a reading stamped in the future (a clock off somewhere) has no trustworthy age: call it last known, without an age
+    const future = lotAt > this.now + 60e3;
+    const stale = !!lotAt && (future || this.now - lotAt > 45 * 60e3);
+    const lotWhen = !lotAt || future ? "" : ((d: Date) => { const t0 = new Date(this.now); t0.setHours(0, 0, 0, 0); const days = Math.round((t0.getTime() - new Date(d).setHours(0, 0, 0, 0)) / 864e5); return days === 0 ? hmA(d) : days === 1 ? "yesterday " + hmA(d) : d.toLocaleDateString([], { month: "short", day: "numeric" }) + " " + hmA(d); })(new Date(lotAt));
+    const ls = legs(t.e.summary + "\n" + (t.e.description || ""));
+    const pn = this.packNotes(t);
+    const when = whenWord(t.e.start, this.now).replace(/\s+\d.*$/, "");
+    const acc = this._accents < 2;
+    if (acc) this._accents++;
+    return html`<button type="button" class=${"ed edtrip" + (big ? " big" : "")} aria-label="Trip: open the itinerary" @click=${() => this.openStory("trip")}>
+<span class="edeb">${when}${fin ? " · " + fin.city : ""}</span>
+<h2 class="edh edleave">Leave at ${acc ? html`<em>${hmA(leave)}.</em>` : hmA(leave) + "."}</h2>
+<p class="eds">${new Date(t.dep).toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })} · One hour before takeoff${t.drive ? " · " + t.drive + " drive right now" : ""}</p>
+${t.change ? html`<p class="edalert">${t.change.title}</p>` : nothing}
+${t.delays.length ? html`<p class="edalert">${(this.C.airport && this.C.airport.name) || "Airport"}: ${t.delays[0].toLowerCase()}</p>` : nothing}
+${this.edRoute(t)}
+${big && wx.length ? html`<div class="eddests">${wx.map((w) => html`<div class=${"eddest" + (rough(w.code ?? 0) ? " rough" : "")}><span class="edeb">${w.s.city} ${w.s.final ? "arrival" : "layover"}</span><b class="num">${w.temp ?? w.hi}°</b><span>Forecast: ${wmoWord(w.code ?? 0).toLowerCase()} · <span class="nw">H ${w.hi}° / L ${w.lo}°</span></span></div>`)}</div>` : nothing}
+${pn.length ? html`<div class="edpack"><span>Pik's packing note</span>${pn.join(" ")}</div>` : nothing}
+<p class="edtfoot"><span>${ls.map((l) => l.flight).join(" · ")}</span>${lots.length ? html`<span>${stale ? "Last known open spaces" : "Open spaces"}: ${lots.map((l) => l.v + " " + l.n.toLowerCase()).join(" · ")}${lotWhen ? " · " + lotWhen : ""}</span>` : nothing}</p></button>`;
+  }
+  /** Looking ahead: the next flight this week, as a quiet travel card. */
+  private edAhead(): TemplateResult {
+    const t = this.tripAhead()!;
+    const st = stops(t.e.summary + "\n" + (t.e.description || "")).slice(-1)[0];
+    return html`<button type="button" class="ed edahead" aria-label="Upcoming trip" @click=${() => this.flash((st ? st.city + " · " : "") + hmA(new Date(t.dep)) + " departure")}>
+<span class="edeb">Looking ahead · ${this.tripAheadWord()}</span>
+<b class="edserif">Leave at ${hmA(new Date(t.dep - 3600e3))}</b>
+<p class="eds">${st ? st.city + " · " : ""}${hmA(new Date(t.dep))} flight</p><i class="edchev" aria-hidden="true">›</i></button>`;
+  }
+  /** A concise label for a calendar entry: flights become "Washington · 9 AM flight". */
+  private edWhat(e: CalEvent): string {
+    if (/\bflight\b/i.test(e.summary)) {
+      const st = stops(e.summary + "\n" + (e.description || "")).slice(-1)[0];
+      if (st) return st.city + (/T/.test(e.start) ? " · " + hmA(new Date(startMs(e))) + " flight" : " flight");
+    }
+    return e.summary.replace(/\s*\(.*?\)\s*$/, "");
+  }
+  /** The week ahead: seven days with what's on them, then the plans themselves. */
+  private edWeek(): TemplateResult {
+    const d0 = new Date(this.now); d0.setHours(0, 0, 0, 0);
+    const ymd = (d: Date) => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
+    const days = [...Array(7)].map((_, i) => { const d = new Date(d0); d.setDate(d0.getDate() + i); return d; });
+    const on = (d: Date) => { const k = ymd(d); return this.calEvents.filter((e) => (/T/.test(e.start) ? ymd(new Date(e.start)) === k : e.start <= k && String(e.end || e.start) > k)); };
+    const w = this.week();
+    const rest = days.slice(1).flatMap((d) => on(d).map((e) => ({ d, e })));
+    return html`<button type="button" class="ed edweek" aria-label="The week ahead: open the week" @click=${() => this.openWeekStory()}>
+<span class="edeb">The week ahead</span>
+${w ? this.edH(w.head, "", "edh wk") : nothing}
+<div class="eddays" role="list">${days.map((d, i) => { const ev = on(d), fl = ev.some((e) => /\bflight\b/i.test(e.summary)); return html`<span role="listitem" class=${"edday" + (fl ? " fl" : "") + (i === 0 ? " today" : "")} aria-label=${d.toLocaleDateString([], { weekday: "long" }) + ": " + (ev.length ? ev.length + (ev.length === 1 ? " plan" : " plans") : "nothing planned")}><i>${d.toLocaleDateString([], { weekday: "narrow" })}</i><b class="num">${d.getDate()}</b><u>${fl ? ico("trip", 11) : ev.length ? html`${[...Array(Math.min(3, ev.length))].map(() => html`<s></s>`)}` : nothing}</u></span>`; })}</div>
+${rest.length ? html`<div class="edwlist">${rest.slice(0, 5).map((x) => html`<span><i>${x.d.toLocaleDateString([], { weekday: "short" })}</i><em>${this.edWhat(x.e)}</em></span>`)}${rest.length > 5 ? html`<span class="more">and ${rest.length - 5} more</span>` : nothing}</div>` : this.calFailed && !this.calEvents.length ? html`<p class="eds">The calendar couldn't be reached, so plans may be missing here.</p>` : html`<p class="eds">Nothing else on the calendar this week.</p>`}
+<span class="edlink edwk">Open the week ›</span></button>`;
+  }
+  private edInside(): TemplateResult {
+    const c = this.S(this.C.thermostat)!;
+    const na = ["unavailable", "unknown"].includes(c.state);
+    const cur = na ? NaN : Number(c.attributes.current_temperature), sp = na ? NaN : Number(c.attributes.temperature);
+    const act = na ? "" : String(c.attributes.hvac_action || "");
+    const nudge = (d: number) => this.setTemp(d);
+    return html`<div class=${"ed edinside" + (act === "heating" ? " heat" : act === "cooling" ? " cool" : "")}><span class="edlb">Inside${act === "heating" ? " · heating" : act === "cooling" ? " · cooling" : ""}</span>
+<div class="edctl"><button type="button" class="edbtn" ?disabled=${!isFinite(sp)} aria-label=${isFinite(sp) ? "Cooler: set to " + (sp - 0.5) + "°" : "Cooler (thermostat unavailable)"} @click=${() => nudge(-0.5)}>−</button><button type="button" class="edread num" aria-label=${isFinite(cur) ? "Thermostat: " + Math.round(cur) + "° inside. More controls" : "Thermostat: no reading. More controls"} @click=${() => this.moreInfo(this.C.thermostat!)}>${isFinite(cur) ? Math.round(cur) + "°" : "—"}</button><button type="button" class="edbtn" ?disabled=${!isFinite(sp)} aria-label=${isFinite(sp) ? "Warmer: set to " + (sp + 0.5) + "°" : "Warmer (thermostat unavailable)"} @click=${() => nudge(0.5)}>+</button></div>
+${this.cmds.get("thermo") ? this.cmdNote("thermo", "dark") : html`<span class="eds num">${isFinite(sp) ? (act === "heating" ? "Heating to " : act === "cooling" ? "Cooling to " : "Set to ") + sp + "°" : na ? "Thermostat unavailable" : "Setpoint unavailable"}</span>`}</div>`;
+  }
+  private edOutside(): TemplateResult {
+    const w = this.S(this.C.weather);
+    const st = w ? w.state : "";
+    const night = this.S("sun.sun")?.state === "below_horizon";
+    const kind = /rain|pour|lightning/.test(st) ? "rain" : /snow|hail/.test(st) ? "snow" : /cloud|fog/.test(st) ? "cloud" : night ? "night" : "sun";
+    const alert = this.outside()[0];
+    const mp0 = this.C.echo && this.S(this.C.echo.media_player);
+    const hrs = this.hours(14).filter((x) => x.t > this.now).filter((_, i) => i % 2 === 1).slice(0, this.narrow && !(mp0 && mp0.state === "playing") ? 6 : 3);
+    const sa = (this.S(this.C.sun)?.attributes || {}) as Record<string, unknown>;
+    const set = Date.parse(String(sa.next_setting || "")), rise = Date.parse(String(sa.next_rising || ""));
+    const sunLine = night ? (isFinite(rise) ? "Sunrise " + hmA(new Date(rise)) : "") : isFinite(set) ? "Sunset " + hmA(new Date(set)) : "";
+    return html`<button type="button" class=${"ed edout " + (night ? "night" : kind) + (alert ? " warn" : "")} aria-label="Weather: open the forecast" @click=${() => w && this.moreInfo(this.C.weather!)}><span class="edlb">Outside${alert ? " · " + alert.eb : ""}</span>
+<div class="edrow"><b class="edread num">${this.outTemp()}</b><svg class="edcloud" viewBox="0 0 90 60" aria-hidden="true">${kind === "sun" && !night ? svg`<circle cx="52" cy="28" r="15" fill="#F7D79C"></circle><circle cx="52" cy="28" r="24" fill="#F7D79C" opacity=".25"></circle>` : kind === "night" || (night && kind === "sun") ? svg`<path d="M58 10 a18 18 0 1 0 12 30 a14 14 0 1 1 -12 -30z" fill="#F3E7C6"></path>` : svg`<ellipse cx="39" cy="36" rx="31" ry="15" fill=${night ? "#9FB0C4" : "#e4ebed"}></ellipse><ellipse cx="59" cy="26" rx="28" ry="17" fill=${night ? "#C3CFDC" : "#f7faf6"}></ellipse><ellipse cx="37" cy="29" rx="17" ry="18" fill=${night ? "#B3C1D1" : "#eff3ee"}></ellipse>${kind === "rain" ? svg`<path d="M30 52l-3 6M46 52l-3 6M62 52l-3 6" stroke="#7E9CB4" stroke-width="2" stroke-linecap="round"></path>` : kind === "snow" ? svg`<circle cx="30" cy="55" r="2" fill="#fff"></circle><circle cx="46" cy="57" r="2" fill="#fff"></circle><circle cx="62" cy="55" r="2" fill="#fff"></circle>` : nothing}`}</svg></div>
+<span class="eds">${alert ? html`<b class="edwarn">${alert.big}</b>` : html`${night && /^(sunny|clear-night)$/.test(st) ? "Clear" : condWord(st)}${this.hi !== null ? " · H " + this.hi + "°" : ""}${this.low !== null ? " / L " + this.low + "°" : ""}`}</span>
+${hrs.length ? html`<div class="edhrs">${hrs.map((x) => html`<span>${new Date(x.t).toLocaleTimeString([], { hour: "numeric" })}<b class="num">${x.temp}°</b></span>`)}</div>` : nothing}
+${sunLine ? html`<span class="edsun">${sunLine}</span>` : nothing}</button>`;
+  }
+  /** Lights: a summary of the rooms that are on and one clear way into every control. */
+  private edLights(): TemplateResult {
+    const gs = (this.C.lights || []).map((g) => ({ name: g.name, on: g.entities.filter((id) => this.S(id)?.state === "on").length, n: g.entities.length }));
+    const n = gs.reduce((a, g) => a + g.on, 0), lit = gs.filter((g) => g.on);
+    const open = (room: string) => { this.log("inside", "open"); this.lightsRoom = room; this.sheet = "lights"; this.requestUpdate(); };
+    const line = !n ? "All lights are off." : lit.length === 1 ? "Just the " + lit[0].name.toLowerCase() + "." : "On in " + lit.length + " rooms.";
+    const mp = this.C.echo && this.S(this.C.echo.media_player);
+    const shown = lit.slice(0, mp && mp.state === "playing" ? 2 : this.narrow ? 5 : 4);
+    const off = gs.length - lit.length;
+    return html`<div class="ed edlights"><span class="edlb">Lights · ${n ? n + " on" : "all off"}</span><b class="edserif">${line}</b>
+${shown.length ? html`<div class="edrooms" role="list">${shown.map((g) => html`<span role="listitem" class="edroom on"><span>${g.name}</span><span class="num"><i aria-hidden="true"></i>${g.on}${g.on < g.n ? " of " + g.n : ""} on</span></span>`)}</div>` : nothing}
+<span class="edsub">${lit.length > shown.length ? lit.length - shown.length + " more on · " : ""}${off ? off + (off === 1 ? " room" : " rooms") + " off" : "Every room has a light on"}</span>
+<button type="button" class="edctlbtn" @click=${() => open("")}>Room controls ›</button></div>`;
+  }
+  /** Music: compact while idle with the cover and a real play button; the full tile only while something plays. */
+  private edMusic(): TemplateResult {
+    const id = this.C.echo!.media_player!;
+    const st = this.S(id);
+    if (st && st.state === "playing") return this.musicTile();
+    if (Date.now() - this._lastAt > 600000) { this._lastAt = Date.now(); void this.loadLast(id); }
+    const last = this.C.music_device ? this.lastPlayed : null;
+    const a = (st ? st.attributes : {}) as Record<string, unknown>;
+    const title = last ? last.title : String(a.media_title || "");
+    const artist = last ? last.artist : String(a.media_artist || "");
+    const pic = last ? this.artFor(last.title, last.artist) : st && st.state === "paused" && a.entity_picture ? String(a.entity_picture) : "";
+    const play = () => { this.log("music", "tap"); if (last) this.playAgain(last); else this.mediaCmd("media_play"); };
+    const t = title.replace(/\s*\(feat\..*?\)/i, "");
+    return html`<div class="ed edmusic"><span class="edlb">${title ? "Recently played" : "Music"}</span>
+<b class="edserif edmtitle">${t || "Nothing yet"}</b>
+<div class="edrow">${pic ? html`<img src=${pic} alt="" referrerpolicy="no-referrer">` : html`<span class="edcover" aria-hidden="true"><i>${t}</i></span>`}<span class="edmt"><span title=${[title, artist].filter(Boolean).join(" · ")}>${title ? artist || "Play again" : "Say “Hey Luna, play…”"}</span></span>
+${title ? html`<button type="button" class="edplay" aria-busy=${this.cmds.busy("music") ? "true" : "false"} aria-label=${"Play " + t + (artist ? " by " + artist : "") + " again"} @click=${play}><svg viewBox="0 0 12 14" aria-hidden="true"><path d="M2 1.5v11l9-5.5z" fill="currentColor"></path></svg></button>` : nothing}</div>${this.cmdNote("music", "dark")}</div>`;
+  }
+  /**
+   * The smoker during a cook. Live probe values lead; every number says how fresh it is; a probe that stops
+   * reading mid-cook says so (it isn't hidden, and it isn't treated as the cook ending). The tile only exists
+   * while input_boolean.smoke_on is on, so a finished or abandoned cook never shows here as a fault.
+   */
+  private smokeProbes(): Array<{ id: string; n: number; food: string; short: string; rate: number; kind: string; v: number; target: number; age: number; eta: number; flat: boolean; reading: boolean; named: boolean }> {
+    const sm = this.C.smoke!;
+    const st0 = this.S("input_datetime.smoke_started");
+    const ts0 = st0 ? Number(st0.attributes.timestamp) : NaN;
+    const began = isFinite(ts0) && ts0 > 0 ? ts0 * 1000 : NaN;
+    return sm.probes.map((id, i) => {
+      const e = this.S(id);
+      const at = (e?.attributes || {}) as Record<string, unknown>;
+      const raw = String(at.food || this.S("input_text.smoke_probe_" + (i + 1) + "_food")?.state || "");
+      const named = !!raw && !["unknown", "unavailable"].includes(raw);
+      const v = e ? parseFloat(e.state) : NaN;
+      const upd = e ? Date.parse(e.last_updated || e.last_changed || "") : NaN;
+      // a named probe that went quiet before this cook began is left over from an earlier cook, not a fault now
+      const quietSince = e && !isFinite(v) ? Date.parse(e.last_changed || "") : NaN;
+      const leftover = !isFinite(v) && isFinite(began) && isFinite(quietSince) && quietSince < began;
+      return { id, n: i + 1, food: named ? raw : "Probe " + (i + 1), short: named ? shortFood(raw) : "Probe " + (i + 1), rate: Number(at.rate), kind: String(at.kind || (/^(smoker|pit|grill)$/i.test(raw) ? "smoker" : "food")), v, target: Number(at.target) || 0, age: isFinite(upd) ? Math.max(0, this.now - upd) : NaN, eta: Number(at.eta_min), flat: !!at.flat, reading: isFinite(v), named: named && !leftover };
+    }).filter((p) => p.reading || p.named);
+  }
+  private edSmoker(): TemplateResult {
+    const sm = this.C.smoke!;
+    const ps = this.smokeProbes();
+    const pit = ps.find((p) => p.kind === "smoker");
+    const foods = ps.filter((p) => p.kind !== "smoker");
+    const st = this.S("input_datetime.smoke_started");
+    const ts = st ? Number(st.attributes.timestamp) : NaN;
+    const since = isFinite(ts) && ts > 0 ? ts * 1000 : st && st.state && !["unknown", "unavailable"].includes(st.state) ? Date.parse(st.state.replace(" ", "T")) : NaN;
+    const mins = isFinite(since) ? Math.max(0, Math.round((this.now - since) / 60000)) : NaN;
+    const dur = (m: number) => (m >= 60 ? Math.floor(m / 60) + "h " + p2(m % 60) + "m" : Math.round(m) + " min");
+    const stale = (p: { age: number }) => isFinite(p.age) && p.age > 5 * 60e3;
+    const done = foods.filter((p) => p.reading && p.target > 0 && p.v >= p.target);
+    const lost = ps.filter((p) => !p.reading);
+    const lead = done[0] || foods.filter((p) => p.reading && p.target).sort((a, b) => (b.v / b.target) - (a.v / a.target))[0] || foods.find((p) => p.reading);
+    const nm = (p: { short: string }) => p.short.toLowerCase();
+    const head = done.length ? ["Pull the", nm(done[0]) + "."] : lead ? [cap1(lead.short) + " at", Math.round(lead.v) + "°."] : pit && pit.reading ? ["Smoker at", Math.round(pit.v) + "°."] : ["Waiting for", "the Inkbird."];
+    const sub = done.length ? "It reached " + done[0].target + "°. Rest it before slicing."
+      : lead && lead.target ? "Pulling at " + lead.target + "°" + (lead.flat ? " · holding steady (the stall)" : isFinite(lead.eta) && lead.eta > 0 ? " · about " + dur(lead.eta) + " at this pace" : "")
+      : lead ? "No pull temperature set for it." : pit && pit.reading ? "Plug a probe into the food and it shows up here." : "No probe is reading yet.";
+    return html`<button type="button" class=${"ed edsmoke" + (done.length ? " done" : "") + (lost.length ? " warn" : "")} aria-label="Smoker: open the smoking page" @click=${() => this.open("smoker", () => sm.path && this.navigate(sm.path))}>
+<svg class="edwisp" viewBox="0 0 120 200" aria-hidden="true">${svg`${[22, 60, 98].map((x, i) => svg`<path d=${`M${x} 210 C${x - 16} 160 ${x + 18} 120 ${x} 76 C${x - 12} 46 ${x + 8} 24 ${x} -6`} fill="none" stroke="#FFE7CF" stroke-opacity=${0.09 - i * 0.02} stroke-width=${9 - i * 2} stroke-linecap="round"></path>`)}`}</svg>
+<span class="edeb">The smoker${isFinite(mins) ? " · " + dur(mins) + " in" : ""}</span>
+${this.edH(head[0], head[1], "edh", true)}
+<p class="eds">${sub}</p>
+<div class="edprobes" role="list">${foods.map((p) => { const f = p.reading && p.target ? Math.max(0, Math.min(1, (p.v - 40) / (p.target - 40))) : 0; const fin = p.reading && p.target > 0 && p.v >= p.target;
+      return html`<div role="listitem" class=${"edprobe" + (fin ? " fin" : "") + (!p.reading ? " lost" : stale(p) ? " stale" : "")} aria-label=${p.food + ": " + (p.reading ? Math.round(p.v) + "°" + (p.target ? ", pulling at " + p.target + "°" : "") : "probe not reading")}>
+<span class="edpn" title=${p.food}>${p.short}</span>
+${p.reading ? html`<b class="num">${Math.round(p.v)}°</b>` : html`<b class="edpl">Not reading</b>`}
+${p.reading && p.target ? html`<span class="edtrack" aria-hidden="true"><i style=${"width: " + f * 100 + "%"}></i><b style="left: 100%"></b></span>` : html`<span></span>`}
+<span class="edpt">${!p.reading ? "Check the probe and the Inkbird" : fin ? "Done · pull it" : (p.target ? "to " + p.target + "°" : "no target") + (p.flat ? " · holding steady" : isFinite(p.rate) && Math.abs(p.rate) >= 1 ? " · " + (p.rate > 0 ? "rising " : "falling ") + Math.round(Math.abs(p.rate)) + "°/hr" : "")}${p.reading && stale(p) ? " · reading " + Math.round(p.age / 60000) + " min old" : ""}</span></div>`; })}</div>
+<div class="edfoot"><span>${pit ? (pit.reading ? "Smoker " + Math.round(pit.v) + "°" + (pit.target ? " · set " + pit.target + "°" : "") + (stale(pit) ? " · " + Math.round(pit.age / 60000) + " min old" : "") : "Smoker probe not reading") : "No smoker probe set"}${isFinite(since) ? " · started " + hmA(new Date(since)) : ""}</span><span class="edlink">Smoking page ›</span></div></button>`;
+  }
+  /** Deliveries on the way: what, when, the live map if the app gave one, and "Got it" (confirmed by the list). */
+  private edDeliveries(): TemplateResult {
+    const ds = this.deliveries();
+    const one = ds[0];
+    return html`<div class="ed eddel">${this.edParcel()}
+<span class="edeb">On the way${ds.length > 1 ? " · " + ds.length : ""}</span>
+${((done, coming) => !one ? this.edH("Nothing on the way.", "", "edh sm")
+      : ds.length === 1 ? this.edH(one.title.replace(/\.$/, "") + ".", "", "edh sm")
+      : done && coming ? this.edH(coming === 1 ? "One on the way," : coming + " on the way,", done === 1 ? "one delivered." : done + " delivered.", "edh", true)
+      : done ? this.edH(done + " deliveries", "delivered.", "edh", true) : this.edH(coming + " deliveries", "on the way.", "edh", true))(ds.filter((f) => /\bdelivered\b/i.test(f.detail || "")).length, ds.filter((f) => !/\bdelivered\b/i.test(f.detail || "")).length)}
+<div class="eddrows" role="list">${ds.map((f) => html`<div role="listitem" class="eddrow"><span class="edtx"><b title=${f.title}>${f.title}</b>${f.detail ? html`<span title=${f.detail}>${f.detail}</span>` : nothing}</span>
+<span class="edacts">${f.open ? html`<button type="button" class="edbtn2" @click=${() => { this.log("deliveries", "open"); window.open(f.open, "_blank", "noopener"); }}>Live map</button>` : nothing}<button type="button" class="edpill" ?disabled=${this.cmds.busy("g:feed")} @click=${() => { this.log("deliveries", "tap"); f.done(); }}>Got it</button></span></div>`)}</div>
+${this.cmds.get("g:feed") ? this.cmdNote("g:feed") : nothing}</div>`;
+  }
+  private edParcel(): TemplateResult {
+    return html`<svg class="edparcel" viewBox="0 0 120 100" aria-hidden="true">${svg`<path d="M20 34 L60 16 L100 34 L100 78 L60 96 L20 78 Z" fill="#E9C99D"></path><path d="M20 34 L60 52 L100 34" fill="none" stroke="#C99A69" stroke-width="2"></path><path d="M60 52 V96" stroke="#C99A69" stroke-width="2"></path><path d="M40 25 L80 43 V58" fill="none" stroke="#F6E6CC" stroke-width="7"></path>`}</svg>`;
+  }
+  /** Dinners: tonight first (with its recipe), anything to do tonight for tomorrow, then the rest of the week. */
+  private edDinners(): TemplateResult {
+    const ds = this.dinners();
+    const tonight = ds.find((d) => this.dayWord(d.day) === "Tonight");
+    const tmrw = ds.find((d) => this.dayWord(d.day) === "Tomorrow");
+    const prep = tmrw && /thaw|soak|marinat|brine|overnight|defrost/i.test(tmrw.notes) ? tmrw.notes : "";
+    const rest = ds.filter((d) => d !== tonight).slice(0, 4);
+    const open = (d: { title: string; url: string; notes: string }) => { this.log("dinners", "open"); if (d.url) window.open(d.url, "_blank", "noopener"); else this.openStory("dinners"); };
+    return html`<div class="ed eddin2">${this.edPot()}
+<span class="edeb">Dinners${tonight ? " · tonight" : ""}</span>
+${tonight ? this.edH("Tonight:", tonight.title + ".", "edh", true) : this.edH("Nothing planned", "tonight.", "edh sm")}
+${tonight && tonight.notes ? html`<p class="eds">${tonight.notes}</p>` : nothing}
+${prep ? html`<p class="edprep"><b>For tomorrow</b> ${prep}</p>` : nothing}
+<div class="eddlist" role="list">${rest.map((d) => html`<button type="button" role="listitem" class="eddl" @click=${() => open(d)}><i>${this.dayWord(d.day)}</i><span title=${d.title}>${d.title}</span>${d.url ? html`<u>Recipe ›</u>` : nothing}</button>`)}</div>
+<div class="edfoot">${tonight && tonight.url ? html`<button type="button" class="edpill" @click=${() => open(tonight)}>Tonight's recipe</button>` : html`<span>${ds.length ? ds.length + (ds.length === 1 ? " dinner" : " dinners") + " planned" : "Plan dinners by asking Pik"}</span>`}<button type="button" class="edlink" @click=${() => this.openStory("dinners")}>The week's dinners ›</button></div></div>`;
+  }
+  private edPot(): TemplateResult {
+    return html`<svg class="edpot" viewBox="0 0 140 110" aria-hidden="true">${svg`<path d="M30 52 H110 V78 Q110 98 90 98 H50 Q30 98 30 78 Z" fill="#C8644A"></path><rect x="24" y="46" width="92" height="9" rx="4.5" fill="#E2896B"></rect><path d="M30 60 H14 M110 60 H126" stroke="#C8644A" stroke-width="6" stroke-linecap="round"></path><path d="M58 38 C52 28 64 22 58 10 M78 38 C72 28 84 22 78 10" fill="none" stroke="#F7D9C4" stroke-width="3" stroke-linecap="round" opacity=".7"></path>`}</svg>`;
+  }
+  /** A low-relevance subject as a small editorial strip, still recognisable by its artwork. */
+  private edStrip(id: string): TemplateResult {
+    if (id === "cellar") {
+      const { w, dfi, kind } = this.edCellarPick();
+      const short = (x: string) => x.replace(/^(19|20)\d\d\s+/, "");
+      return html`<button type="button" class="ed edstrip edwine" aria-label="Cellar: open the wine list" @click=${() => this.open("cellar", () => this.C.cellar && this.C.cellar.path && this.navigate(this.C.cellar.path))}>
+<span class="edarch sm">${w && w.image ? html`<img src=${w.image} alt="" referrerpolicy="no-referrer" style=${bottleCrop(w.image)}>` : w ? bottleArt(w, 48) : nothing}</span>
+<span class="edstx"><span class="edeb">From the cellar</span><b class="edserif">${dfi ? "A " + kind + " worth opening." : "From the cellar."}</b><span>${w ? short(w.name) : ""}</span></span><i class="edchev" aria-hidden="true">›</i></button>`;
+    }
+    if (id === "hikes") {
+      const hs = this.hikes().filter((h) => !h.done);
+      return html`<button type="button" class="ed edstrip edhike" aria-label="Hikes: open the trails" @click=${() => this.openStory("hikes")}>
+<svg class="edmtn" viewBox="0 0 48 32" aria-hidden="true">${svg`<path d="M2 30L16 10L24 20L32 8L46 30Z" fill="rgba(90,60,40,.18)"></path><path d="M2 30L16 10L24 20L32 8L46 30" fill="none" stroke="#5A3C2A" stroke-width="1.6" stroke-linejoin="round"></path>`}</svg>
+<span class="edstx"><span class="edeb">Hikes</span><b class="edserif">${hs.length > 1 ? hs.length + " trails picked for the weekend" : "A trail for the weekend"}</b><span>${hs.map((h) => h.name.replace(/\s+Trail$/i, "")).slice(0, 2).join(" · ")}</span></span><i class="edchev" aria-hidden="true">›</i></button>`;
+    }
+    if (id === "dinners") {
+      const d = this.dinners()[0];
+      return html`<button type="button" class="ed edstrip eddin" @click=${() => this.openStory("dinners")}><span class="edstx"><span class="edeb">Dinners</span><b class="edserif">${d ? this.dayWord(d.day) + ": " + d.title : "Dinners this week"}</b></span><i class="edchev" aria-hidden="true">›</i></button>`;
+    }
+    return this.edAhead();
+  }
+  /** A low-relevance subject, small but recognisable: its own colour, a miniature of its artwork, one line. */
+  private hyStrip(id: string): TemplateResult {
+    const chev = html`<i class="hyx" aria-hidden="true">›</i>`;
+    if (id === "cellar") {
+      const all = this.wines(); const dfi = this.drinkFirstInfo();
+      const w = (dfi && all.find((x) => x.name === dfi.name)) || all[0];
+      const short = (x: string) => x.replace(/^(19|20)\d\d\s+/, "");
+      return html`<button type="button" class="hys s-cellar" @click=${() => this.open("cellar", () => this.C.cellar && this.C.cellar.path && this.navigate(this.C.cellar.path))}>
+<span class="hyart arch">${w && w.image ? html`<img src=${w.image} alt="" referrerpolicy="no-referrer" style=${bottleCrop(w.image)}>` : w ? bottleArt(w, 44) : nothing}</span>
+<span class="hytx"><span class="eb">${dfi ? "Open soon" : "The cellar"}</span><b>${w ? short(w.name) : "The cellar"}</b></span>${chev}</button>`;
+    }
+    if (id === "hikes") {
+      const hs = this.hikes().filter((h) => !h.done);
+      const h = hs[0];
+      return html`<button type="button" class="hys s-hikes" @click=${() => this.openStory("hikes")}>${ridge()}
+<span class="hyart">${h ? this.hikeHill(h) : nothing}</span>
+<span class="hytx"><span class="eb">${ico("hikes")}${hs.length > 1 ? hs.length + " hikes" : "Hike"}</span><b>${h ? h.name.replace(/\s+Trail$/i, "") + (h.miles ? " · " + h.miles + " mi" : "") : ""}</b></span>${chev}</button>`;
+    }
+    if (id === "dinners") {
+      const ds = this.dinners(); const d = ds[0];
+      return html`<button type="button" class="hys s-dinners" @click=${() => this.openStory("dinners")}>
+<span class="hyart">${ico("plans", 22)}</span><span class="hytx"><span class="eb">Dinners</span><b>${d ? this.dayWord(d.day) + ": " + d.title : ""}</b></span>${chev}</button>`;
+    }
+    // looking ahead: the next flight this week
+    const t = this.tripAhead()!;
+    const st = stops(t.e.summary + "\n" + (t.e.description || "")).slice(-1)[0];
+    return html`<button type="button" class="hys s-ahead" @click=${() => this.flash((st ? st.city + " · " : "") + hmA(new Date(t.dep)) + " departure")}>
+<span class="hyart plane">${ico("trip", 24)}</span>
+<span class="hytx"><span class="eb">${this.tripAheadWord()}${st ? " · " + st.city : ""}</span><b>Leave at ${hmA(new Date(t.dep - 3600e3))}</b></span>${chev}</button>`;
+  }
   private houseTile(id: string, e: Energy | null, timers: PoolTimer[]): TemplateResult {
     if (id === "timers") return this.timersTile(timers);
     if (id === "smoker") return this.smokeTile();
@@ -2302,7 +3115,64 @@ ${hrs.length ? html`<div class="whrs">${hrs.map((x) => html`<span><small>${new D
 </button>`;
   }
 
+  /**
+   * The phone, in the same editorial system as the kitchen screen: the same tiles, stacked for one hand.
+   * Order: what needs doing (the plan's features), Up next, then the house at a glance, then the rest.
+   * Nothing auto-rotates; every tile opens its full view, and stories open as a sheet with Close.
+   */
+  private phoneEd(): TemplateResult {
+    const d = new Date(this.now);
+    this._accents = 0;
+    const people = this.C.people || [];
+    const today = this.today();
+    const feed = this.feed().slice(0, 10);
+    const moms = this.moments();
+    const e = this.energy();
+    const pl = this.hyPlan(false);
+    const mp = this.C.echo && this.S(this.C.echo.media_player);
+    const sug = this.rules().filter((r) => r.state === "suggested").length;
+    const feats = pl.feat.filter((x) => x !== "week" && x !== "ahead");
+    const shown = [...feats, "plants", "energy", "outside"];
+    const one = (id: string): TemplateResult => {
+      if (id === "trip") return this.edTrip(false);
+      if (id === "plants") return this.edPlants(true, true);
+      if (id === "hikes") return this.edHikes();
+      if (id === "cellar") return this.edStrip("cellar");
+      if (id === "smoker") return this.edSmoker();
+      if (id === "deliveries") return this.edDeliveries();
+      if (id === "dinners") return this.edDinners();
+      return html``;
+    };
+    const extras = ["hikes", "dinners", "cellar"].filter((x) => !feats.includes(x) && (x === "hikes" ? this.hikes().some((h) => !h.done) : x === "dinners" ? this.dinners().length > 0 : this.cellarItems.length > 0));
+    return html`<div class="phonewrap phed">
+<div class="ph-top">
+<div class="halo ph-halo"><button type="button" class="pikbtn pik p-rest" aria-label="Pik">${pikArt("Pik")}</button></div>
+<div style="min-width: 0"><div class="ph-clock">${hm(d)} <span>${d.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })}</span></div>
+<div class="wxl">${this.outTemp()} ${this.wxWord().toLowerCase()}${this.hi !== null ? ", high " + this.hi : ""}</div></div>
+</div>
+<div class="bubble ph-bub"><div class="who"><span>A word from Pik</span></div><div class="line">${this.headline()}</div>${this.weekNote()}</div>
+${moms.map((m) => this.banner(m))}
+<div class="uschips">${people.map((p) => { const st = this.S(p.person); const where = !st || ["unknown", "unavailable"].includes(st.state) ? "" : st.state === "home" ? "home" : "away";
+      return html`<span class="uchip"><span class="av xs" style=${"background: " + p.color}>${p.name[0]}<span class="dot" style=${"background: " + (where === "home" ? "#6FBF73" : "#C9BBA8")}></span></span>${p.name}${where ? " · " + where : ""}</span>`; })}</div>
+${feats.map((id) => html`<div class=${"ph-ed pf-" + id}>${one(id)}</div>`)}
+${this.nowPanel(today, feed, shown)}
+<div class="ph-lbl">The house</div>
+<div class="ph-edgrid">
+${this.S(this.C.thermostat) ? html`<div class="ph-ed half">${this.edInside()}</div>` : nothing}
+${this.S(this.C.weather) ? html`<div class="ph-ed half">${this.edOutside()}</div>` : nothing}
+${!feats.includes("plants") && this.groups().length ? html`<div class="ph-ed full">${this.edPlants()}</div>` : nothing}
+${e ? html`<div class="ph-ed full">${this.edEnergy(e)}</div>` : nothing}
+${(this.C.lights || []).length ? html`<div class="ph-ed half">${this.edLights()}</div>` : nothing}
+${mp ? html`<div class="ph-ed half">${this.edMusic()}</div>` : nothing}
+</div>
+${extras.length || this.calEvents.length ? html`<div class="ph-lbl">Coming up</div>` : nothing}
+${this.calEvents.length ? html`<div class="ph-ed full">${this.edWeek()}</div>` : nothing}
+${extras.map((id) => html`<div class="ph-ed full">${this.edStrip(id)}</div>`)}
+<div style="display: flex; justify-content: center; padding: 10px 0 22px"><button type="button" class="chip" @click=${() => { this.sheet = "notes"; this.requestUpdate(); }}>Pik's notes${sug ? html` <b style="color: var(--clay)">· ${sug} new</b>` : nothing}</button></div>
+</div>`;
+  }
   private phoneLayer(): TemplateResult {
+    if (this.hy) return this.phoneEd();
     const d = new Date(this.now);
     const people = this.C.people || [];
     const today = this.today();
@@ -2348,7 +3218,8 @@ ${hrs.length ? html`<div class="whrs">${hrs.map((x) => html`<span><small>${new D
 ${moms.map((m) => this.banner(m))}
 <div class="uschips">${people.map((p) => {
       const st = this.S(p.person);
-      const where = !st ? "" : st.state === "home" ? "home" : "away";
+      // unknown is not away: say nothing rather than guess
+      const where = !st || ["unknown", "unavailable"].includes(st.state) ? "" : st.state === "home" ? "home" : "away";
       return html`<span class="uchip"><span class="av xs" style=${"background: " + p.color}>${p.name[0]}<span class="dot" style=${"background: " + (where === "home" ? "#6FBF73" : "#C9BBA8")}></span></span>${p.name}${where ? " · " + where : ""}</span>`;
     })}</div>
 ${feat ? html`<div class="ph-feat">${feat.body()}</div>` : nothing}
@@ -2362,12 +3233,12 @@ ${rest.length ? html`<div class="ph-lbl">Plans and picks</div>
   }
 
   render() {
-    if (this.narrow && this.H) return html`<div class="root phone" @pointerdown=${() => { this.touched = Date.now(); }}>${this.phoneLayer()}
+    if (this.narrow && this.H) return html`<div class="root phone" @keydown=${this.onKey} @pointerdown=${() => { this.touched = Date.now(); }}>${this.phoneLayer()}
 ${this.pinned ? this.phoneStory() : nothing}
 ${this.sheet === "energy" ? this.energySheet() : nothing}
 ${this.sheet === "notes" ? this.notesSheet() : nothing}
 ${this.sheet === "lights" ? this.lightsSheet() : nothing}
-${this.toast ? html`<div class="toast" role="status">${this.toast}</div>` : nothing}</div>`;
+${this.toast ? html`<div class="toast" role="status">${this.toast}</div>` : nothing}${this.cmdToast()}${this.offlineBar()}</div>`;
     if (!this.H) return html`<div class="root"><div class="empty" style="padding: 60px">Waiting for Home Assistant…</div></div>`;
     const moms = this.moments();
     const m = moms[0];
@@ -2385,16 +3256,61 @@ ${this.toast ? html`<div class="toast" role="status">${this.toast}</div>` : noth
         body = html`<div class="amb" style=${"background: " + (BG[s.theme] || "#F3EADD")} @click=${() => this.wake()}>${s.render()}${s.id !== "night" ? this.sfoot(list, i, dark) : nothing}</div>`;
       }
     } else body = this.homeLayer();
-    return html`<div class="root" @pointerdown=${() => { this.touched = Date.now(); }}>
+    return html`<div class="root" @keydown=${this.onKey} @pointerdown=${() => { this.touched = Date.now(); }}>
 ${body}
 ${m ? html`<button type="button" class=${"mexit" + (["leave", "storm", "doorbell"].includes(m.kind) ? " light" : "")} @click=${() => this.dismissMoment(m)} aria-label="Back to home">Home <span aria-hidden="true">×</span></button>` : nothing}
+${m && moms.length > 1 ? html`<div class=${"mqueue" + (["leave", "storm", "doorbell"].includes(m.kind) ? " light" : "")} role="status">Also waiting: ${moms.slice(1, 4).map((x) => MOMENT_NAME[x.kind] || x.kind).join(" · ")}</div>` : nothing}
 ${m && m.kind !== "cooking" ? this.voiceBubble() : nothing}
 ${!m && this.sheet === "energy" ? this.energySheet() : nothing}
 ${!m && this.sheet === "notes" ? this.notesSheet() : nothing}
 ${!m && this.sheet === "lights" ? this.lightsSheet() : nothing}
-${this.toast ? html`<div class="toast" role="status">${this.toast}</div>` : nothing}
+${this.toast ? html`<div class="toast" role="status">${this.toast}</div>` : nothing}${this.cmdToast()}${this.offlineBar()}
 </div>`;
   }
+  /** Keyboard: Enter and Space work on tiles that act as buttons; Escape closes a sheet or an opened story. */
+  private onKey = (e: KeyboardEvent): void => {
+    this.touched = Date.now();
+    const t = e.composedPath()[0] as HTMLElement;
+    if ((e.key === "Enter" || e.key === " ") && t && t.getAttribute && t.getAttribute("role") === "button" && t.tagName !== "BUTTON") { e.preventDefault(); t.click(); return; }
+    if (e.key === "Escape") {
+      if (this.sheet) { this.sheet = ""; this.lightsRoom = ""; this.requestUpdate(); }
+      else if (this.pinned) { this.pinned = ""; this.wake(); }
+      else if (this.rateHike) { this.rateHike = null; this.requestUpdate(); }
+    }
+  };
+  /** While the connection to Home Assistant is down: say so, and say how old what's on screen is. */
+  private offlineBar(): TemplateResult | typeof nothing {
+    if (!this.H || this.H.connected !== false) return nothing;
+    const mins = Math.max(0, Math.round((Date.now() - this._seenAt) / 60000));
+    return html`<div class="offbar" role="alert"><i class="cmdspin" aria-hidden="true"></i><span>Reconnecting to the house. What you see is from ${mins < 1 ? "just now" : hmA(new Date(this._seenAt))}; controls are paused.</span></div>`;
+  }
+}
+
+/** "Brisket (the big 14 lb packer)" → "Brisket": what fits a headline; the full name stays in the tooltip and the smoking page. */
+function shortFood(s: string): string {
+  const t = s.replace(/\s*\(.*?\)\s*/g, " ").split(/,| with | from /i)[0].trim();
+  return t.length > 26 ? t.slice(0, 25).replace(/\s+\S*$/, "") + "…" : t || s;
+}
+const MOMENT_NAME: Record<string, string> = { storm: "a weather alert", leave: "time to leave", timer: "a kitchen timer", doorbell: "the doorbell", cooking: "a cooking step", weather: "the weather" };
+function cap1(s: string): string { return s ? s[0].toUpperCase() + s.slice(1) : s; }
+const LAYOUT_KEY = "pik-home-layout";
+let _devLayout: "" | "new" | "classic" | null = null;
+/** Read once per page load: a ?pik_home= link sets this browser's choice; otherwise what it chose before. */
+function deviceLayout(): "" | "new" | "classic" {
+  if (_devLayout !== null) return _devLayout;
+  let v = "";
+  try {
+    const q = new URLSearchParams(location.search).get("pik_home");
+    if (q === "new" || q === "classic") localStorage.setItem(LAYOUT_KEY, q);
+    else if (q === "reset") localStorage.removeItem(LAYOUT_KEY);
+    v = localStorage.getItem(LAYOUT_KEY) || "";
+  } catch (_) { /* private mode: follow the house setting */ }
+  _devLayout = v === "new" || v === "classic" ? v : "";
+  return _devLayout;
+}
+function setDeviceLayout(v: "" | "new" | "classic"): void {
+  try { if (v) localStorage.setItem(LAYOUT_KEY, v); else localStorage.removeItem(LAYOUT_KEY); } catch (_) { /* private mode */ }
+  _devLayout = v;
 }
 
 function loadFonts(): void {

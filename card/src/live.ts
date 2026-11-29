@@ -2,12 +2,14 @@
 // The card hard-codes no entity IDs; they all come from the card's YAML config (see SPEC.md "Entity map").
 import type { Group } from "./mock-data";
 
-export interface HState { entity_id: string; state: string; attributes: Record<string, unknown>; last_changed: string }
+export interface HState { entity_id: string; state: string; attributes: Record<string, unknown>; last_changed: string; last_updated?: string }
 export interface Hass {
   states: Record<string, HState>;
   callService(domain: string, service: string, data?: Record<string, unknown>, target?: Record<string, unknown>): Promise<unknown>;
   connection?: { subscribeMessage<T>(cb: (m: T) => void, msg: Record<string, unknown>): Promise<() => void>; subscribeEvents?<T>(cb: (e: T) => void, type: string): Promise<() => void> };
   callWS?<T>(msg: Record<string, unknown>): Promise<T>;
+  /** False while the frontend has lost its connection to Home Assistant. */
+  connected?: boolean;
 }
 export interface TodoItem { uid: string; summary: string; status: string; description?: string | null; due?: string | null }
 
