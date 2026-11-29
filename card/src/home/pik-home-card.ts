@@ -222,6 +222,8 @@ export class PikHomeCard extends LitElement {
   private _mapBox: Record<string, [number, number]> = {};
   /** How many Now rows fit in the panel (measured), so nothing is silently cut off below the fold. */
   private _nowFit = 6;
+  private _nowBoxH = 0;
+  private _nowCeil = 99;
   protected updated(): void {
     if (!this.narrow) {
       const box = this.shadowRoot?.querySelector(".now .rows") as HTMLElement | null;
@@ -236,7 +238,10 @@ export class PikHomeCard extends LitElement {
         const last = rows[rows.length - 1].getBoundingClientRect().bottom;
         let fit = fitting < rows.length ? Math.max(2, fitting) : rows.length + Math.max(0, Math.floor((limit - last) / (tall + 1)));
         if (!more && fitting === rows.length) fit = Math.max(fit, this._nowFit);
-        fit = Math.max(2, fit);
+        // once a row overflowed at this panel height, never grow past that again (no grow/shrink loop)
+        if (box.clientHeight !== this._nowBoxH) { this._nowBoxH = box.clientHeight; this._nowCeil = 99; }
+        if (fitting < rows.length) this._nowCeil = Math.max(2, fitting);
+        fit = Math.max(2, Math.min(fit, this._nowCeil));
         if (fit !== this._nowFit) { this._nowFit = fit; this.requestUpdate(); }
       }
     }
