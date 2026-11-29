@@ -2173,7 +2173,7 @@ ${busy ? html`<div class="lhead">${halo}<div class="lhtx">${top}</div></div>${ch
 <div class=${"line" + (this.headline().length > 110 ? " s3" : this.headline().length > 70 ? " s2" : "")}>${this.headline()}</div>
 ${this.weekNote()}
 </div>
-${this.nowPanel(today, feed, main.concat(stack).map((t) => t.id))}
+${this.nowPanel(today, feed, this.hy ? this._hyShown : main.concat(stack).map((t) => t.id))}
 <div class="leftfoot">
 ${v ? html`<button type="button" class=${"chip" + (this.muted ? " on" : "")} aria-pressed=${this.muted ? "true" : "false"} @click=${() => this.toggleMic()}>${this.muted ? "Mic off" : "Mic on"}</button>` : nothing}
 <button type="button" class="chip" @click=${() => { this.sheet = "notes"; this.requestUpdate(); }}>Pik's notes${sug ? html` <b style="color: var(--clay)">· ${sug} new</b>` : nothing}</button>
@@ -2216,9 +2216,9 @@ ${talking ? this.stage(pikCls, side) : nothing}
     const people = this.C.people || [];
     const feed = this.nowFeed(allFeed, shown);
     return html`<div class="panel now">
-<div class="phead"><span class="eb">${ico("plans")}Up next</span><span class="legend">${people.map((p) => html`<i style=${"background: " + p.color}></i>${p.name}`)}<i style="background: #5E8A5A"></i>Both</span></div>
+<div class="phead"><span class="eb">${ico("plans")}Up next</span><span class="legend">${people.map((p) => html`<i style=${"background: " + p.color}></i>${p.name}`)}<i style="background: #5E8A5A"></i>Both${today.some((r) => r.who === "?") ? html`<i class="unk" aria-hidden="true"></i>Unassigned` : nothing}</span></div>
 <div class="rows">${repeat(today.map((r, i) => ({ r, i, done: !!r.ck && this.isChecked(r.ck) })).sort((a, b) => (a.done === b.done ? a.i - b.i : a.done ? 1 : -1)).slice(0, this.nowCap(today.length, feed.length)), (x) => x.r.key, ({ r, done }) => html`<div class=${"nrow" + (r.past ? " past" : "") + (done ? " ticked" : "") + (this.hy && !r.past && !done && r === today.find((q) => !q.past) ? " next" : "")}><button type="button" class="nmain" @click=${() => r.tap && r.tap()}>
-<span class="t">${r.t}${r.tsub ? html`<small>${r.tsub}</small>` : nothing}</span><span class=${"c" + (r.who === "?" ? " unk" : "")} style=${r.who === "?" ? "border-color: " + r.color : "background: " + r.color} role="img" aria-label=${r.who === "?" ? "no owner set" : r.who === "both" ? "for both" : "for " + ((this.person(r.who || "")?.name) || r.who)}></span><span class="w"><b>${r.what}</b>${r.note ? html`<small>${r.note}</small>` : nothing}</span></button>${r.ck ? html`<button type="button" class=${"nck" + (done ? " on" : "") + (this.cmds.busy("ck:" + r.ck) ? " pend" : "")} aria-busy=${this.cmds.busy("ck:" + r.ck) ? "true" : "false"} aria-label=${(done ? "Mark not done: " : "Mark done: ") + r.what} @click=${() => this.toggleCheck(r.ck!)}></button>` : nothing}${r.ck && this.cmds.get("ck:" + r.ck) && !this.cmds.busy("ck:" + r.ck) ? this.cmdNote("ck:" + r.ck, "row") : nothing}</div>`)}${repeat(feed, (f) => f.uid, (f) => {
+<span class="t">${r.t}${r.tsub ? html`<small>${r.tsub}</small>` : nothing}</span><span class=${"c" + (r.who === "?" ? " unk" : "")} style=${r.who === "?" ? "border-color: " + r.color : "background: " + r.color} role="img" aria-label=${r.who === "?" ? "unassigned (the event doesn't say who it's for)" : r.who === "both" ? "for both" : "for " + ((this.person(r.who || "")?.name) || r.who)}></span><span class="w"><b>${r.what}</b>${r.note ? html`<small>${r.note}</small>` : nothing}</span></button>${r.ck ? html`<button type="button" class=${"nck" + (done ? " on" : "") + (this.cmds.busy("ck:" + r.ck) ? " pend" : "")} aria-busy=${this.cmds.busy("ck:" + r.ck) ? "true" : "false"} aria-label=${(done ? "Mark not done: " : "Mark done: ") + r.what} @click=${() => this.toggleCheck(r.ck!)}></button>` : nothing}${r.ck && this.cmds.get("ck:" + r.ck) && !this.cmds.busy("ck:" + r.ck) ? this.cmdNote("ck:" + r.ck, "row") : nothing}</div>`)}${repeat(feed, (f) => f.uid, (f) => {
       const p = this.person(f.who);
       return html`<div class=${"nrow f" + (f.urgent ? " urgent" : "")}>
 <span class="t">${p ? p.name : "House"}</span>${p ? html`<span class="av xs" style=${"background: " + p.color}>${p.name[0]}</span>` : html`<span class="av xs house" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M3 11 12 4l9 7v9H3z"></path></svg></span>`}
@@ -2475,10 +2475,13 @@ ${this.cmdNote("light:" + id, "sheet")}
     if (!isFinite(set) || set - this.now > 14 * 3600e3) return false;
     return this.hikes().some((h) => { const hr = (h.miles ? h.miles / 2.5 : 0) + (h.gain ? (h.gain / 1000) * 0.5 : 0); return !h.done && hr > 0 && set - 30 * 60e3 - hr * 3600e3 - (h.drive || 0) * 60e3 - 10 * 60e3 > this.now; });
   }
+  /** What the hybrid page is showing, so Up next doesn't repeat it (deliveries, a trip, hikes, dinners). */
+  private _hyShown: string[] = [];
   private hybridGrid(lift: string, busyCal: boolean): TemplateResult {
     this._accents = 0;
     const e = this.energy();
     const pl = this.hyPlan(busyCal);
+    this._hyShown = [...pl.feat, ...pl.mid, ...pl.strips, ...pl.under, "outside"];
     const mp = this.C.echo && this.S(this.C.echo.media_player);
     const playing = !!mp && mp.state === "playing";
     const feat = (id: string): TemplateResult => {
@@ -2763,7 +2766,10 @@ ${pts.map((p, i) => html`<div class=${"edstop" + (i === 0 ? " first" : i === n -
     const lotsRaw = ((this.C.airport && this.C.airport.lots) || []).map((l) => ({ n: l.short || l.name, st: this.S(l.entity), v: num(this.S(l.entity)) }));
     const lots = lotsRaw.filter((x) => x.v !== null && (x.v as number) > 0).slice(0, 2);
     const lotAt = Math.max(0, ...lots.map((l) => Date.parse(String((l.st as unknown as { last_updated?: string; last_changed?: string } | undefined)?.last_updated || l.st?.last_changed || "")) || 0));
-    const stale = lotAt && this.now - lotAt > 45 * 60e3;
+    // a reading stamped in the future (a clock off somewhere) has no trustworthy age: call it last known, without an age
+    const future = lotAt > this.now + 60e3;
+    const stale = !!lotAt && (future || this.now - lotAt > 45 * 60e3);
+    const lotWhen = !lotAt || future ? "" : ((d: Date) => { const t0 = new Date(this.now); t0.setHours(0, 0, 0, 0); const days = Math.round((t0.getTime() - new Date(d).setHours(0, 0, 0, 0)) / 864e5); return days === 0 ? hmA(d) : days === 1 ? "yesterday " + hmA(d) : d.toLocaleDateString([], { month: "short", day: "numeric" }) + " " + hmA(d); })(new Date(lotAt));
     const ls = legs(t.e.summary + "\n" + (t.e.description || ""));
     const pn = this.packNotes(t);
     const when = whenWord(t.e.start, this.now).replace(/\s+\d.*$/, "");
@@ -2778,7 +2784,7 @@ ${t.delays.length ? html`<p class="edalert">${(this.C.airport && this.C.airport.
 ${this.edRoute(t)}
 ${big && wx.length ? html`<div class="eddests">${wx.map((w) => html`<div class=${"eddest" + (rough(w.code ?? 0) ? " rough" : "")}><span class="edeb">${w.s.city} ${w.s.final ? "arrival" : "layover"}</span><b class="num">${w.temp ?? w.hi}°</b><span>Forecast: ${wmoWord(w.code ?? 0).toLowerCase()} · H ${w.hi}° / L ${w.lo}°</span></div>`)}</div>` : nothing}
 ${pn.length ? html`<div class="edpack"><span>Pik's packing note</span>${pn.join(" ")}</div>` : nothing}
-<p class="edtfoot"><span>${ls.map((l) => l.flight).join(" · ")}</span>${lots.length ? html`<span>${stale ? "Last known open spaces" : "Open spaces"}: ${lots.map((l) => l.v + " " + l.n.toLowerCase()).join(" · ")}${lotAt ? " · " + hmA(new Date(lotAt)) : ""}</span>` : nothing}</p></button>`;
+<p class="edtfoot"><span>${ls.map((l) => l.flight).join(" · ")}</span>${lots.length ? html`<span>${stale ? "Last known open spaces" : "Open spaces"}: ${lots.map((l) => l.v + " " + l.n.toLowerCase()).join(" · ")}${lotWhen ? " · " + lotWhen : ""}</span>` : nothing}</p></button>`;
   }
   /** Looking ahead: the next flight this week, as a quiet travel card. */
   private edAhead(): TemplateResult {
@@ -2827,7 +2833,8 @@ ${this.cmds.get("thermo") ? this.cmdNote("thermo", "dark") : html`<span class="e
     const night = this.S("sun.sun")?.state === "below_horizon";
     const kind = /rain|pour|lightning/.test(st) ? "rain" : /snow|hail/.test(st) ? "snow" : /cloud|fog/.test(st) ? "cloud" : night ? "night" : "sun";
     const alert = this.outside()[0];
-    const hrs = this.hours(14).filter((x) => x.t > this.now).filter((_, i) => i % 2 === 1).slice(0, 6);
+    const mp0 = this.C.echo && this.S(this.C.echo.media_player);
+    const hrs = this.hours(14).filter((x) => x.t > this.now).filter((_, i) => i % 2 === 1).slice(0, mp0 && mp0.state === "playing" ? 3 : 6);
     const sa = (this.S(this.C.sun)?.attributes || {}) as Record<string, unknown>;
     const set = Date.parse(String(sa.next_setting || "")), rise = Date.parse(String(sa.next_rising || ""));
     const sunLine = night ? (isFinite(rise) ? "Sunrise " + hmA(new Date(rise)) : "") : isFinite(set) ? "Sunset " + hmA(new Date(set)) : "";
@@ -2876,6 +2883,9 @@ ${title ? html`<button type="button" class="edplay" aria-busy=${this.cmds.busy("
    */
   private smokeProbes(): Array<{ id: string; n: number; food: string; short: string; rate: number; kind: string; v: number; target: number; age: number; eta: number; flat: boolean; reading: boolean; named: boolean }> {
     const sm = this.C.smoke!;
+    const st0 = this.S("input_datetime.smoke_started");
+    const ts0 = st0 ? Number(st0.attributes.timestamp) : NaN;
+    const began = isFinite(ts0) && ts0 > 0 ? ts0 * 1000 : NaN;
     return sm.probes.map((id, i) => {
       const e = this.S(id);
       const at = (e?.attributes || {}) as Record<string, unknown>;
@@ -2883,7 +2893,10 @@ ${title ? html`<button type="button" class="edplay" aria-busy=${this.cmds.busy("
       const named = !!raw && !["unknown", "unavailable"].includes(raw);
       const v = e ? parseFloat(e.state) : NaN;
       const upd = e ? Date.parse(e.last_updated || e.last_changed || "") : NaN;
-      return { id, n: i + 1, food: named ? raw : "Probe " + (i + 1), short: named ? shortFood(raw) : "Probe " + (i + 1), rate: Number(at.rate), kind: String(at.kind || (/^(smoker|pit|grill)$/i.test(raw) ? "smoker" : "food")), v, target: Number(at.target) || 0, age: isFinite(upd) ? Math.max(0, this.now - upd) : NaN, eta: Number(at.eta_min), flat: !!at.flat, reading: isFinite(v), named };
+      // a named probe that went quiet before this cook began is left over from an earlier cook, not a fault now
+      const quietSince = e && !isFinite(v) ? Date.parse(e.last_changed || "") : NaN;
+      const leftover = !isFinite(v) && isFinite(began) && isFinite(quietSince) && quietSince < began;
+      return { id, n: i + 1, food: named ? raw : "Probe " + (i + 1), short: named ? shortFood(raw) : "Probe " + (i + 1), rate: Number(at.rate), kind: String(at.kind || (/^(smoker|pit|grill)$/i.test(raw) ? "smoker" : "food")), v, target: Number(at.target) || 0, age: isFinite(upd) ? Math.max(0, this.now - upd) : NaN, eta: Number(at.eta_min), flat: !!at.flat, reading: isFinite(v), named: named && !leftover };
     }).filter((p) => p.reading || p.named);
   }
   private edSmoker(): TemplateResult {

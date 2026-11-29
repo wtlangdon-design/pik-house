@@ -1207,11 +1207,9 @@ button.edlink{all:unset;cursor:pointer;font-size:13px;font-weight:700;text-decor
 .edfoot.stack{flex-direction:column;align-items:flex-start;gap:8px}.edfoot.stack .edacts{justify-content:flex-start}
 .hyr>.r-inside{flex:0 0 auto}.hyr>.r-out{flex:1 1 0;min-height:150px}.hyr>.r-lights{flex:0 0 auto}.hyr>.r-music{flex:0 0 auto}
 .hyg.playing .hyr>.r-music{flex:0 0 215px}.hyg.playing .hyr>.r-lights{flex:0 0 auto}
-.edout{container-type:size}.edhrs{display:grid;grid-template-columns:repeat(3,1fr);row-gap:6px}.edhrs span:nth-child(n+4){display:none}
-@container (min-height:250px){.edhrs span:nth-child(n+4){display:flex}}
+.edhrs{display:grid;grid-template-columns:repeat(3,1fr);row-gap:6px}.edhrs span:nth-child(n+4){display:none}
 .hyg.playing .hyr>.r-music{flex:0 0 196px}.hyg.playing .hyr>.r-out{min-height:118px}.hyg.playing .edout .eds{display:none}
 .mode-busy .hyf>.f-plants{flex:0 0 auto}.mode-busy .hyf>.f-plants .edfoot{margin-top:14px}.mode-busy .hyf>.f-trip{flex:1 1 0}
-.hyed.m-week,.hyed.f-week{container-type:size}@container (max-height:250px){.edweek .edh.wk,.edweek .edwlist{display:none}.edweek .eddays{margin-top:6px}}
 
 /* command feedback: one look everywhere; the light variant for dark tiles */
 .cmdn{display:flex;align-items:center;gap:7px;font:500 12.5px/1.3 "Instrument Sans",system-ui,sans-serif;color:#4A3A2C;margin-top:6px;min-height:20px}
@@ -1294,4 +1292,20 @@ button[disabled]{cursor:not-allowed}
 .f-smoker .edprobe .edpn{font-size:16px}
 .f-smoker .edprobe .edpt{font-size:13px}
 .f-smoker .edprobe .edtrack{height:8px}
+.legend i.unk{background:transparent!important;border:1.5px solid #8C7D6E;box-sizing:border-box}
+.hy .phead{flex-wrap:wrap;row-gap:4px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}}
+/* release candidate: tiles take the height of their content; the flexible ones (energy chart, music art) take what's left */
+.hyg .hyr>.r-inside,.hyg .hyr>.r-out,.hyg .hyr>.r-lights{flex:0 1 auto;min-height:0}
+.hyg .hyr>.r-music{flex:1 1 auto;min-height:150px}
+.hyg .hym>.m-plants,.hyg .hym>.m-week,.hyg .hym>.m-ahead{flex:0 0 auto}
+.hyg .hym>.m-energy{flex:1 1 0;min-height:230px}
+.hyg .hym.two>.m-plants{flex:0 0 auto}
+.edhrs span:nth-child(n+4){display:flex}
+.edweek .edwlist{flex:0 0 auto}
+.edweek .edlink.edwk,.edweek .edbtn{margin-top:10px}
+.edstop small{font-size:14px}
+.edstop span{font-size:15.5px}
+.edstop b{font-size:30px}
+.edmusic .edrow{margin-top:auto}
 `;

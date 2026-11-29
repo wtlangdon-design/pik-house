@@ -175,7 +175,26 @@ ${ang === null ? nothing : svg`<g transform=${`translate(${pw - 13} 13) rotate($
 ${trails.map((t) => t.geo.lines.map((l) => svg`<path d=${path(l)} fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" stroke-opacity=".9"></path><path d=${path(l)} fill="none" stroke=${t.color} stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"></path>`))}
 ${home ? pill(home[0], home[1], "Home", null) : nothing}
 ${edge}
-${trails.map((t) => { const q = P(t.geo.head); return svg`<g transform=${`translate(${q[0]} ${q[1]})`}><path d="M0 0 C-7 -9 -11 -14 -11 -20 A11 11 0 0 1 11 -20 C11 -14 7 -9 0 0Z" fill=${t.color} stroke="#fff" stroke-width="2.5"></path><text x="0" y="-16" text-anchor="middle" font-family="Instrument Sans, sans-serif" font-size="11" font-weight="700" fill="#fff">${t.label}</text></g>`; })}
+${pins(trails.map((t) => P(t.geo.head))).map((q, i) => { const t = trails[i]; const moved = q[2] !== q[0] || q[3] !== q[1];
+    // pins whose trailheads nearly touch fan out sideways; a dot and a short leader keep the true trailhead exact
+    return svg`${moved ? svg`<path d=${`M${q[0]} ${q[1]} L${q[2]} ${q[3]}`} stroke=${t.color} stroke-width="2" stroke-linecap="round"></path><circle cx=${q[0]} cy=${q[1]} r="3.6" fill=${t.color} stroke="#fff" stroke-width="1.6"></circle>` : nothing}<g transform=${`translate(${q[2]} ${q[3]})`}><path d="M0 0 C-7 -9 -11 -14 -11 -20 A11 11 0 0 1 11 -20 C11 -14 7 -9 0 0Z" fill=${t.color} stroke="#fff" stroke-width="2.5"></path><text x="0" y="-16" text-anchor="middle" font-family="Instrument Sans, sans-serif" font-size="11" font-weight="700" fill="#fff">${t.label}</text></g>`; })}
 `}</svg>
 <span class="tmattr">© OpenStreetMap · OpenTopoMap</span></div>`;
+}
+
+/** Where each pin's tip goes: [trueX, trueY, tipX, tipY]. Pins closer than 30 px spread left and right of their
+ *  shared point (and up a little), so both numbers stay readable without moving the trails themselves. */
+function pins(ps: number[][]): number[][] {
+  const out = ps.map((p) => [p[0], p[1], p[0], p[1]]);
+  for (let i = 0; i < out.length; i++) {
+    for (let j = i + 1; j < out.length; j++) {
+      const dx = out[j][2] - out[i][2], dy = out[j][3] - out[i][3];
+      if (Math.hypot(dx, dy) < 30) {
+        const side = dx >= 0 ? 1 : -1;
+        out[i][2] -= side * 17; out[j][2] += side * 17;
+        out[i][3] -= 6; out[j][3] -= 6;
+      }
+    }
+  }
+  return out;
 }
