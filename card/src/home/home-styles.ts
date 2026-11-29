@@ -1082,4 +1082,8 @@ button:focus-visible,[role=button]:focus-visible,a:focus-visible{outline:2px sol
 .edcover{display:flex;align-items:flex-end;padding:4px;box-sizing:border-box;background:linear-gradient(160deg,#E3D774,#B7AE45)!important;box-shadow:2px 2px 0 rgba(0,0,0,.18)}.edcover i{font-style:normal;font-family:var(--serif);font-size:6.5px;line-height:1.05;color:#4A4520;overflow:hidden;max-height:100%}
 .mode-busy .hyf>.f-plants{flex:1.18 1 0}.mode-busy .hyf>.f-trip{flex:1 1 0}
 .edplant.act{gap:8px}.edplant.act .edbars{gap:5px}.edplant.act .edfoot{margin-top:auto;padding-top:2px}
+.edweek{justify-content:flex-start}.edweek .edeb{margin-top:2px}
+.edwlist{display:flex;flex-direction:column;min-height:0;overflow:hidden;flex:1 1 0;margin-top:4px}
+.edwlist span{display:flex;gap:12px;align-items:baseline;font-size:13px;padding:7px 0;border-bottom:1px solid rgba(70,56,44,.1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none}
+.edwlist i{font-style:normal;font-size:10.5px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#956B4D;width:30px;flex:none}
 `;

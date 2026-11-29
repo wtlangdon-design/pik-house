@@ -2603,7 +2603,8 @@ ${pn.length ? html`<div class="edpack"><span>Pik's packing note</span>${pn.join(
 <span class="edeb">The week ahead</span>
 ${head ? (cut > 0 ? this.edH(head.slice(0, cut + 1), head.slice(cut + 2), "edh mid") : this.edH(head, "", "edh mid")) : nothing}
 <div class="edrule"></div>
-<div class="eddays">${days.map((d) => { const ev = on(d), fl = ev.some((e) => /\bflight\b/i.test(e.summary)); return html`<span class=${"edday" + (fl ? " fl" : "")}><i>${d.toLocaleDateString([], { weekday: "narrow" })}</i><b>${d.getDate()}</b><u>${fl ? "✈" : ev.length ? "•".repeat(Math.min(3, ev.length)) : "·"}</u></span>`; })}</div></button>`;
+<div class="eddays">${days.map((d) => { const ev = on(d), fl = ev.some((e) => /\bflight\b/i.test(e.summary)); return html`<span class=${"edday" + (fl ? " fl" : "")}><i>${d.toLocaleDateString([], { weekday: "narrow" })}</i><b>${d.getDate()}</b><u>${fl ? "✈" : ev.length ? "•".repeat(Math.min(3, ev.length)) : "·"}</u></span>`; })}</div>
+${((rest) => (rest.length ? html`<div class="edwlist">${rest.map((x) => html`<span><i>${x.d.toLocaleDateString([], { weekday: "short" })}</i>${x.e.summary.replace(/\s*\(.*?\)\s*$/, "")}</span>`)}</div>` : nothing))(days.slice(1).flatMap((d) => on(d).map((e) => ({ d, e }))).slice(0, 4))}</button>`;
   }
   private edInside(): TemplateResult {
     const c = this.S(this.C.thermostat)!;
