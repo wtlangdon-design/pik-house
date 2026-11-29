@@ -375,7 +375,7 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 /* the phone row stretches every svg to fill its box: keep the weather art up in its corner, clear of the words */
 .ph-mini .wtile .wart{width:50%!important;height:52%!important;top:4px;right:6px;left:auto}
 /* playing music on the phone: one line of title so the controls fit */
-.ph-mini .tile.mtile:not(.idle){padding:12px 14px;gap:2px}.ph-mini .tile.mtile:not(.idle) .mtitle{-webkit-line-clamp:1;font-size:22px}.ph-mini .tile.mtile:not(.idle) .mctl{margin-top:2px}
+.ph-mini .tile.mtile:not(.idle) .mshade{background:linear-gradient(180deg,rgba(16,12,24,.62) 0%,rgba(16,12,24,.5) 45%,rgba(16,12,24,.9) 100%)}.ph-mini .tile.mtile:not(.idle){padding:12px 14px;gap:2px}.ph-mini .tile.mtile:not(.idle) .mtitle{-webkit-line-clamp:1;font-size:22px}.ph-mini .tile.mtile:not(.idle) .mctl{margin-top:2px}
 .tile.wtile{position:relative;border:0;color:#14243A;text-align:left;justify-content:flex-end;gap:2px;overflow:hidden;background:linear-gradient(180deg,#8EC0E6 0%,#C9E2F3 100%)}
 .tile.wtile.cloud{background:linear-gradient(180deg,#9AA9B8 0%,#D3DCE4 100%)}
 .tile.wtile.rain{background:linear-gradient(180deg,#5D6F82 0%,#93A3B3 100%);color:#F2F6FA}
