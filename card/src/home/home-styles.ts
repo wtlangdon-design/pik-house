@@ -1334,4 +1334,8 @@ button[disabled]{cursor:not-allowed}
 .phed .edbtn{width:44px;height:44px}
 .phed .edplay{width:44px;height:44px}
 .phed .nck{width:32px;height:32px}
+.phed .nmain,.phed .nmore,.phed .wknote,.phed .edctlbtn,.phed .chip,.phed .eddl,.phed .edlink{min-height:44px;box-sizing:border-box}
+.phed .nmore,.phed .wknote,.phed .edlink{display:inline-flex;align-items:center}
+.phed .rb{min-width:44px;min-height:44px}
+.phed .edread{min-height:44px}
 `;
