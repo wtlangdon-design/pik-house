@@ -2276,7 +2276,7 @@ ${talking ? this.stage(pikCls, side) : nothing}
 <button type="button" class="w fb" @click=${f.primary}><b>${f.title}</b><small>${[p ? p.name + "'s Pik" : f.label, !p && f.detail ? f.detail : ""].filter(Boolean).join(" · ")}</small></button>
 <button type="button" class="fx" aria-label=${f.secLabel} @click=${f.secondary}>×</button></div>`;
     })}${today.length > this.nowCap(today.length, feed.length) ? html`<button type="button" class="nmore" @click=${() => this.openStory("day")}>+${today.length - this.nowCap(today.length, feed.length)} more today · see the whole day</button>` : nothing}
-${!today.length && !feed.length ? (this.calFailed && !this.calOkAt ? html`<div class="empty">Couldn't reach the calendar. Trying again in a few minutes.</div>` : html`<div class="empty">You're all caught up.<small>${this.hy && this.tripAhead() ? "Next: " + this.tripAheadWord() + "'s flight." : "Send Pik a plan and it shows up here."}</small></div>`) : nothing}
+${!today.length && !feed.length ? (this.calFailed && !this.calOkAt ? html`<div class="empty">Couldn't reach the calendar. Trying again in a few minutes.</div>` : title === "Later today" ? html`<div class="empty">Nothing else today.</div>` : html`<div class="empty">You're all caught up.<small>${this.hy && this.tripAhead() ? "Next: " + this.tripAheadWord() + "'s flight." : "Send Pik a plan and it shows up here."}</small></div>`) : nothing}
 ${this.calFailed && this.calOkAt ? html`<div class="calstale">Calendar as of ${hmA(new Date(this.calOkAt))} · couldn't refresh</div>` : nothing}</div>
 </div>`;
   }
