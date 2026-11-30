@@ -6,7 +6,7 @@
 // Forget the choice: ?pik_home=reset
 // If the release candidate fails to load, the screen falls back to the stable build by itself.
 const STABLE = "/local/pik-house-card-388e42a.js";
-const RC = "/local/pik-rc-1372267.js";   // release candidate, commit 1372267
+const RC = "/local/pik-rc-6ef9936.js";   // release candidate (pilot), commit 6ef9936
 
 let choice = null;
 try {
@@ -14,6 +14,8 @@ try {
   if (q === "new" || q === "classic") localStorage.setItem("pik-home-layout", q);
   else if (q === "reset") localStorage.removeItem("pik-home-layout");
   choice = localStorage.getItem("pik-home-layout");
+  // take the switch out of the address once it's remembered, so a later reload can't undo a choice made on screen
+  if (q) { const u = new URL(location.href); u.searchParams.delete("pik_home"); history.replaceState(history.state, "", u.pathname + u.search + u.hash); }
 } catch (e) { /* private mode or blocked storage: stable */ }
 
 try {

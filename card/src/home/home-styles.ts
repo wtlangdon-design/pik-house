@@ -1405,4 +1405,40 @@ button[disabled]{cursor:not-allowed}
 .hyr .cmdn>span{flex-basis:calc(100% - 26px);font-size:12px}
 .hyr .cmdn>.cmdc{margin-left:auto}
 .edinside{gap:6px}
+.eddrow{flex-wrap:wrap}
+.eddrow .cmdn{flex-basis:100%}
+.eddrow.in .edtx b::before{content:"✓ ";color:#4F7A4B}
+.edstale{display:flex;flex-direction:column;gap:2px;background:rgba(255,205,170,.14);border-left:3px solid #FFB58A;border-radius:10px;padding:9px 12px}
+.edstale b{font-family:var(--serif);font-weight:400;font-size:22px;color:#FFE3CC}
+.edstale span{font-size:13px;color:#FFD9C2;font-weight:600}
+.edprobe b.num.old{color:#FFD2B5}
+.edprobe b.num small{font-family:var(--sans);font-size:12px;font-weight:700;letter-spacing:.4px;margin-left:6px;color:#FFC2A8}
+/* phone, pilot: time first */
+.phed .ph-clock small{font-family:var(--sans);font-size:13px;font-weight:600;margin-left:4px;color:#6B5E51;letter-spacing:.3px}
+.phed .phlead{background:#FAF5EA;box-shadow:inset 0 0 0 1px #E4D8C6;color:#3A2E25;margin:0 0 12px;gap:4px;width:100%;text-align:left}
+.phed .phlead.soon{box-shadow:inset 0 0 0 2px #C9875A}
+.phed .phlead .edeb{color:#8A4E2F}
+.phed .phltime{font-family:var(--serif);font-weight:400;font-size:40px;line-height:1.05;letter-spacing:-.6px}
+.phed .phlwhat{font-size:19px;font-weight:600;line-height:1.3}
+.phed .phlmeta{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:14px;color:#5E5145;margin-top:4px}
+.phed .phlmeta span{display:inline-flex;align-items:center;gap:6px}
+.phed .phlmeta .pdot{width:9px;height:9px;border-radius:50%;display:inline-block}
+.phed .phlmeta .pdot.unk{border:1.5px solid #8C7D6E;box-sizing:border-box}
+.phed .phlgo{margin-left:auto;font-weight:700;color:#8A4E2F}
+.phed .phsum{width:100%;margin:0 0 10px;padding:14px 16px;gap:3px;min-height:64px;text-align:left}
+.phed .phsum .edeb{font-size:11px}
+.phed .phsl{display:flex;align-items:baseline;gap:10px}
+.phed .phsl b{font-family:var(--serif);font-weight:400;font-size:25px;line-height:1.1;letter-spacing:-.4px;flex:1;min-width:0}
+.phed .phsl i{font-style:normal;font-size:22px;opacity:.85}
+.phed .phss{font-size:13.5px;opacity:.95;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.phed .phsum.edplant .edleaf,.phed .phsum .edwisp,.phed .phsum .edparcel,.phed .phsum .edpot{display:none}
+.phed .phless{all:unset;cursor:pointer;display:block;margin:-4px auto 12px;padding:12px 18px;min-height:44px;box-sizing:border-box;font-size:14px;font-weight:700;color:#84573A}
+.phed .phless:focus-visible,.phed .phsum:focus-visible,.phed .phlead:focus-visible{outline:2px solid #B85E32;outline-offset:2px}
+/* the needs-a-look plant tile: no bright corner behind the readings; the light sits low and left, under the actions */
+.edplant.act{background:radial-gradient(ellipse at 0% 100%,#506A55 0%,transparent 50%),linear-gradient(160deg,#3A5541,#28402F)}
+.edplant.act .edleaf{opacity:.12}
+.edbar .num{color:#FFF1DC}
+.edg>span{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;line-height:1.2}
+.edg{align-items:flex-start}
+.edg i{flex:none}
 `;

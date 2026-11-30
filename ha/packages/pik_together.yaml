@@ -190,7 +190,7 @@ automation:
               {% set key = (e.summary ~ e.start) | lower %}
               {% if key not in ns.seen and not (e.description | default('', true) is search("(?i)\\bno alert\\b|don'?t alert")) %}
                 {% set ns.seen = ns.seen + [key] %}
-                {% set when = as_datetime(e.start).strftime('%-I:%M %p') if 'T' in e.start else 'All day' %}
+                {% set when = (as_datetime(e.start) | as_local).strftime('%-I:%M %p') if 'T' in e.start else 'All day' %}
                 {% set pick = (e.description | default('', true) | regex_findall("(?i)pik'?s pick:\s*([^\n]+)") | first) | default('') %}
                 {% set ns.out = ns.out + [when ~ ' · ' ~ e.summary ~ ((' · ' ~ e.location.split(',')[0]) if e.location | default('', true) else '') ~ ((' · Pik\'s pick: ' ~ pick) if pick else '')] %}
               {% endif %}
