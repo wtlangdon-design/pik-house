@@ -2263,11 +2263,11 @@ ${talking ? this.stage(pikCls, side) : nothing}
     // the measured fit already leaves room for the "+N more" link
     return room;
   }
-  private nowPanel(today: TodayRow[], allFeed: FeedRow[], shown: string[]): TemplateResult {
+  private nowPanel(today: TodayRow[], allFeed: FeedRow[], shown: string[], title = "Up next"): TemplateResult {
     const people = this.C.people || [];
     const feed = this.nowFeed(allFeed, shown);
     return html`<div class="panel now">
-<div class="phead"><span class="eb">${ico("plans")}Up next</span><span class="legend">${people.map((p) => html`<i style=${"background: " + p.color}></i>${p.name}`)}<i style="background: #5E8A5A"></i>Both${today.some((r) => r.who === "?") ? html`<i class="unk" aria-hidden="true"></i>Unassigned` : nothing}</span></div>
+<div class="phead"><span class="eb">${ico("plans")}${title}</span><span class="legend">${people.map((p) => html`<i style=${"background: " + p.color}></i>${p.name}`)}<i style="background: #5E8A5A"></i>Both${today.some((r) => r.who === "?") ? html`<i class="unk" aria-hidden="true"></i>Unassigned` : nothing}</span></div>
 <div class="rows">${repeat(today.map((r, i) => ({ r, i, done: !!r.ck && this.isChecked(r.ck) })).sort((a, b) => (a.done === b.done ? a.i - b.i : a.done ? 1 : -1)).slice(0, this.nowCap(today.length, feed.length)), (x) => x.r.key, ({ r, done }) => html`<div class=${"nrow" + (r.past ? " past" : "") + (done ? " ticked" : "") + (this.hy && !r.past && !done && r === today.find((q) => !q.past) ? " next" : "")}><button type="button" class="nmain" @click=${() => r.tap && r.tap()}>
 <span class="t">${r.t}${r.tsub ? html`<small>${r.tsub}</small>` : nothing}</span><span class=${"c" + (r.who === "?" ? " unk" : "")} style=${r.who === "?" ? "border-color: " + r.color : "background: " + r.color} role="img" aria-label=${r.who === "?" ? "unassigned (the event doesn't say who it's for)" : r.who === "both" ? "for both" : "for " + ((this.person(r.who || "")?.name) || r.who)}></span><span class="w"><b>${r.what}</b>${r.note ? html`<small>${r.note}</small>` : nothing}</span></button>${r.ck ? html`<button type="button" class=${"nck" + (done ? " on" : "") + (this.cmds.busy("ck:" + r.ck) ? " pend" : "")} aria-busy=${this.cmds.busy("ck:" + r.ck) ? "true" : "false"} aria-label=${(done ? "Mark not done: " : "Mark done: ") + r.what} @click=${() => this.toggleCheck(r.ck!)}></button>` : nothing}${r.ck && this.cmds.get("ck:" + r.ck) && !this.cmds.busy("ck:" + r.ck) ? this.cmdNote("ck:" + r.ck, "row") : nothing}</div>`)}${repeat(feed, (f) => f.uid, (f) => {
       const p = this.person(f.who);
@@ -2977,41 +2977,70 @@ ${title ? html`<button type="button" class="edplay" aria-busy=${this.cmds.busy("
     const since = isFinite(ts) && ts > 0 ? ts * 1000 : st && st.state && !["unknown", "unavailable"].includes(st.state) ? Date.parse(st.state.replace(" ", "T")) : NaN;
     const mins = isFinite(since) ? Math.max(0, Math.round((this.now - since) / 60000)) : NaN;
     const dur = (m: number) => (m >= 60 ? Math.floor(m / 60) + "h " + p2(m % 60) + "m" : Math.round(m) + " min");
-    const stale = (p: { age: number }) => isFinite(p.age) && p.age > 5 * 60e3;
-    const done = foods.filter((p) => p.reading && p.target > 0 && p.v >= p.target);
+    // the hub reads each probe once a minute: a reading older than 3 minutes is "last known", never live
+    const FRESH = 3 * 60e3;
+    const stale = (p: { age: number; reading: boolean }) => p.reading && isFinite(p.age) && p.age > FRESH;
+    const ago = (p: { age: number }) => { const m = Math.round(p.age / 60000); return m < 60 ? m + " min ago" : Math.floor(m / 60) + " h " + (m % 60) + " min ago"; };
+    const done = foods.filter((p) => p.reading && !stale(p) && p.target > 0 && p.v >= p.target);
     const lost = ps.filter((p) => !p.reading);
     const lead = done[0] || foods.filter((p) => p.reading && p.target).sort((a, b) => (b.v / b.target) - (a.v / a.target))[0] || foods.find((p) => p.reading);
+    const leadStale = !!lead && stale(lead);
     const nm = (p: { short: string }) => p.short.toLowerCase();
-    const head = done.length ? ["Pull the", nm(done[0]) + "."] : lead ? [cap1(lead.short) + " at", Math.round(lead.v) + "°."] : pit && pit.reading ? ["Smoker at", Math.round(pit.v) + "°."] : ["Waiting for", "the Inkbird."];
-    const sub = done.length ? "It reached " + done[0].target + "°. Rest it before slicing."
-      : lead && lead.target ? "Pulling at " + lead.target + "°" + (lead.flat ? " · holding steady (the stall)" : isFinite(lead.eta) && lead.eta > 0 ? " · about " + dur(lead.eta) + " at this pace" : "")
-      : lead ? "No pull temperature set for it." : pit && pit.reading ? "Plug a probe into the food and it shows up here." : "No probe is reading yet.";
-    return html`<button type="button" class=${"ed edsmoke" + (done.length ? " done" : "") + (lost.length ? " warn" : "")} aria-label="Smoker: open the smoking page" @click=${() => this.open("smoker", () => sm.path && this.navigate(sm.path))}>
+    // targets are the cook's own numbers, not a safety check: the copy says "reached your target", never "done" or "safe"
+    const head = done.length ? [cap1(done[0].short) + " reached", done[0].target + "°."] : lead && leadStale ? [cap1(lead.short) + " last read", Math.round(lead.v) + "°."] : lead ? [cap1(lead.short) + " at", Math.round(lead.v) + "°."] : pit && pit.reading ? ["Smoker at", Math.round(pit.v) + "°."] : ["Waiting for", "the Inkbird."];
+    // a time estimate only from a current reading with a steady trend
+    const sub = done.length ? "That's the target you set. Check it with a thermometer before you pull it."
+      : lead && leadStale ? "That reading is " + ago(lead) + ", so there's no time estimate. Check the Inkbird and its connection."
+      : lead && lead.target ? "Target " + lead.target + "°" + (lead.flat ? " · holding steady (the stall), so no time estimate" : isFinite(lead.eta) && lead.eta > 0 ? " · roughly " + dur(lead.eta) + " at the last hour's pace" : "")
+      : lead ? "No target set for it." : pit && pit.reading ? "Plug a probe into the food and it shows up here." : "No probe is reading yet.";
+    const pitStale = !!pit && stale(pit);
+    return html`<button type="button" class=${"ed edsmoke" + (done.length ? " done" : "") + (lost.length || pitStale || leadStale ? " warn" : "")} aria-label="Smoker: open the smoking page" @click=${() => this.open("smoker", () => sm.path && this.navigate(sm.path))}>
 <svg class="edwisp" viewBox="0 0 120 200" aria-hidden="true">${svg`${[22, 60, 98].map((x, i) => svg`<path d=${`M${x} 210 C${x - 16} 160 ${x + 18} 120 ${x} 76 C${x - 12} 46 ${x + 8} 24 ${x} -6`} fill="none" stroke="#FFE7CF" stroke-opacity=${0.09 - i * 0.02} stroke-width=${9 - i * 2} stroke-linecap="round"></path>`)}`}</svg>
 <span class="edeb">The smoker${isFinite(mins) ? " · " + dur(mins) + " in" : ""}</span>
 ${this.edH(head[0], head[1], "edh", true)}
 <p class="eds">${sub}</p>
-<div class="edprobes" role="list">${foods.map((p) => { const f = p.reading && p.target ? Math.max(0, Math.min(1, (p.v - 40) / (p.target - 40))) : 0; const fin = p.reading && p.target > 0 && p.v >= p.target;
-      return html`<div role="listitem" class=${"edprobe" + (fin ? " fin" : "") + (!p.reading ? " lost" : stale(p) ? " stale" : "")} aria-label=${p.food + ": " + (p.reading ? Math.round(p.v) + "°" + (p.target ? ", pulling at " + p.target + "°" : "") : "probe not reading")}>
+${pitStale ? html`<div class="edstale" role="status"><b>Smoker ${Math.round(pit!.v)}° · last known</b><span>Updated ${ago(pit!)}${pit!.target ? " · target " + pit!.target + "°" : ""} · check the connection</span></div>` : pit && !pit.reading ? html`<div class="edstale" role="status"><b>Smoker probe not reading</b><span>Check the probe and the Inkbird</span></div>` : nothing}
+<div class="edprobes" role="list">${foods.map((p) => { const f = p.reading && p.target ? Math.max(0, Math.min(1, (p.v - 40) / (p.target - 40))) : 0; const fin = p.reading && !stale(p) && p.target > 0 && p.v >= p.target;
+      return html`<div role="listitem" class=${"edprobe" + (fin ? " fin" : "") + (!p.reading ? " lost" : stale(p) ? " stale" : "")} aria-label=${p.food + ": " + (p.reading ? Math.round(p.v) + "°" + (stale(p) ? ", last known, " + ago(p) : "") + (p.target ? ", target " + p.target + "°" : "") : "probe not reading")}>
 <span class="edpn" title=${p.food}>${p.short}</span>
-${p.reading ? html`<b class="num">${Math.round(p.v)}°</b>` : html`<b class="edpl">Not reading</b>`}
+${p.reading ? html`<b class=${"num" + (stale(p) ? " old" : "")}>${Math.round(p.v)}°${stale(p) ? html`<small> last known</small>` : nothing}</b>` : html`<b class="edpl">Not reading</b>`}
 ${p.reading && p.target ? html`<span class="edtrack" aria-hidden="true"><i style=${"width: " + f * 100 + "%"}></i><b style="left: 100%"></b></span>` : html`<span></span>`}
-<span class="edpt">${!p.reading ? "Check the probe and the Inkbird" : fin ? "Done · pull it" : (p.target ? "to " + p.target + "°" : "no target") + (p.flat ? " · holding steady" : isFinite(p.rate) && Math.abs(p.rate) >= 1 ? " · " + (p.rate > 0 ? "rising " : "falling ") + Math.round(Math.abs(p.rate)) + "°/hr" : "")}${p.reading && stale(p) ? " · reading " + Math.round(p.age / 60000) + " min old" : ""}</span></div>`; })}</div>
-<div class="edfoot"><span>${pit ? (pit.reading ? "Smoker " + Math.round(pit.v) + "°" + (pit.target ? " · set " + pit.target + "°" : "") + (stale(pit) ? " · " + Math.round(pit.age / 60000) + " min old" : "") : "Smoker probe not reading") : "No smoker probe set"}${isFinite(since) ? " · started " + hmA(new Date(since)) : ""}</span><span class="edlink">Smoking page ›</span></div></button>`;
+<span class="edpt">${!p.reading ? "Check the probe and the Inkbird" : stale(p) ? "Updated " + ago(p) + " · check the connection" : fin ? "Reached your " + p.target + "° target" : (p.target ? "target " + p.target + "°" : "no target") + (p.flat ? " · holding steady" : isFinite(p.rate) && Math.abs(p.rate) >= 1 ? " · " + (p.rate > 0 ? "rising " : "falling ") + Math.round(Math.abs(p.rate)) + "°/hr" : "")}</span></div>`; })}</div>
+<div class="edfoot"><span>${pit ? (pit.reading && !pitStale ? "Smoker " + Math.round(pit.v) + "°" + (pit.target ? " · target " + pit.target + "°" : "") : "Smoker: see above") : "No smoker probe set"}${isFinite(since) ? " · started " + hmA(new Date(since)) : ""}</span><span class="edlink">Smoking page ›</span></div></button>`;
   }
   /** Deliveries on the way: what, when, the live map if the app gave one, and "Got it" (confirmed by the list). */
+  /** Delivered, from the app's own words ("delivered", "dropped off", "left at"), never from a promise ("will be delivered"). */
+  private isDelivered(f: FeedRow): boolean {
+    const t = (f.title + " " + (f.detail || "")).toLowerCase();
+    return /:\s*delivered\b/.test(f.title.toLowerCase()) || (/\b(delivered|dropped off|left at)\b/.test(t) && !/\b(will be|to be|being|should be|expected to be) delivered\b/.test(t));
+  }
+  /**
+   * Deliveries. The eyebrow and headline count the same things. "Got it" is only offered on something that has
+   * arrived (it clears it); an order still on the way offers the live map, and "It's here" for when it shows up
+   * before the app says so: an explicit receipt, not a silent dismissal.
+   */
   private edDeliveries(): TemplateResult {
     const ds = this.deliveries();
-    const one = ds[0];
+    const done = ds.filter((f) => this.isDelivered(f)), coming = ds.filter((f) => !this.isDelivered(f));
+    const eb = !ds.length ? "Deliveries" : !done.length ? "On the way · " + coming.length : !coming.length ? "Delivered · " + done.length : "Deliveries · " + ds.length;
+    const num = (n: number) => (n === 1 ? "One" : n === 2 ? "Two" : String(n));
+    const head = !ds.length ? this.edH("Nothing on the way.", "", "edh sm")
+      : ds.length === 1 ? this.edH((done.length ? "Delivered: " : "On the way: ") + ds[0].title.replace(/^[^:]*:\s*/, "").replace(/\.$/, "") + ".", "", "edh sm")
+      : done.length && coming.length ? this.edH(num(coming.length) + " on the way,", num(done.length).toLowerCase() + " delivered.", "edh", true)
+      : done.length ? this.edH(num(done.length) + " deliveries", "delivered.", "edh", true) : this.edH(num(coming.length) + " deliveries", "on the way.", "edh", true);
+    const row = (f: FeedRow) => {
+      const arrived = this.isDelivered(f), key = "feed:" + f.uid;
+      const clear = (doing: string, ok: string) => { this.log("deliveries", "tap"); this.act(key, doing, ok, "todo", "update_item", { item: f.uid, status: "completed" }, { entity_id: this.C.feed_list }, { fail: "Couldn't update the list", retry: true }); };
+      return html`<div role="listitem" class=${"eddrow" + (arrived ? " in" : "")}><span class="edtx"><b title=${f.title}>${f.title}</b>${f.detail ? html`<span title=${f.detail}>${f.detail}</span>` : nothing}</span>
+<span class="edacts">${!arrived && f.open ? html`<button type="button" class="edbtn2" @click=${() => { this.log("deliveries", "open"); window.open(f.open, "_blank", "noopener"); }}>Live map</button>` : nothing}${arrived
+        ? html`<button type="button" class="edpill" ?disabled=${this.cmds.busy(key)} aria-label=${"Got it: clear " + f.title} @click=${() => clear("Clearing it", "Cleared")}>Got it</button>`
+        : html`<button type="button" class="edbtn2" ?disabled=${this.cmds.busy(key)} aria-label=${"It's here: mark " + f.title + " as received"} @click=${() => clear("Marking it received", "Marked received")}>It's here</button>`}</span>
+${this.cmds.get(key) ? this.cmdNote(key) : nothing}</div>`;
+    };
     return html`<div class="ed eddel">${this.edParcel()}
-<span class="edeb">On the way${ds.length > 1 ? " · " + ds.length : ""}</span>
-${((done, coming) => !one ? this.edH("Nothing on the way.", "", "edh sm")
-      : ds.length === 1 ? this.edH(one.title.replace(/\.$/, "") + ".", "", "edh sm")
-      : done && coming ? this.edH(coming === 1 ? "One on the way," : coming + " on the way,", done === 1 ? "one delivered." : done + " delivered.", "edh", true)
-      : done ? this.edH(done + " deliveries", "delivered.", "edh", true) : this.edH(coming + " deliveries", "on the way.", "edh", true))(ds.filter((f) => /\bdelivered\b/i.test(f.detail || "")).length, ds.filter((f) => !/\bdelivered\b/i.test(f.detail || "")).length)}
-<div class="eddrows" role="list">${ds.map((f) => html`<div role="listitem" class="eddrow"><span class="edtx"><b title=${f.title}>${f.title}</b>${f.detail ? html`<span title=${f.detail}>${f.detail}</span>` : nothing}</span>
-<span class="edacts">${f.open ? html`<button type="button" class="edbtn2" @click=${() => { this.log("deliveries", "open"); window.open(f.open, "_blank", "noopener"); }}>Live map</button>` : nothing}<button type="button" class="edpill" ?disabled=${this.cmds.busy("g:feed")} @click=${() => { this.log("deliveries", "tap"); f.done(); }}>Got it</button></span></div>`)}</div>
-${this.cmds.get("g:feed") ? this.cmdNote("g:feed") : nothing}</div>`;
+<span class="edeb">${eb}</span>
+${head}
+<div class="eddrows" role="list">${coming.concat(done).map(row)}</div></div>`;
   }
   private edParcel(): TemplateResult {
     return html`<svg class="edparcel" viewBox="0 0 120 100" aria-hidden="true">${svg`<path d="M20 34 L60 16 L100 34 L100 78 L60 96 L20 78 Z" fill="#E9C99D"></path><path d="M20 34 L60 52 L100 34" fill="none" stroke="#C99A69" stroke-width="2"></path><path d="M60 52 V96" stroke="#C99A69" stroke-width="2"></path><path d="M40 25 L80 43 V58" fill="none" stroke="#F6E6CC" stroke-width="7"></path>`}</svg>`;
@@ -3120,11 +3149,69 @@ ${hrs.length ? html`<div class="whrs">${hrs.map((x) => html`<span><small>${new D
    * Order: what needs doing (the plan's features), Up next, then the house at a glance, then the rest.
    * Nothing auto-rotates; every tile opens its full view, and stories open as a sheet with Close.
    */
+  /** Which compact phone summaries someone has opened (they stay open until closed or the page reloads). */
+  private phOpen = new Set<string>();
+  /** The next timed plan today (or the one happening now), for the phone's lead card. */
+  private phLead(): CalEvent | null {
+    const d0 = new Date(this.now); d0.setHours(0, 0, 0, 0);
+    const eod = d0.getTime() + 864e5;
+    return this.calEvents.filter((e) => /T/.test(e.start) && endMs(e) > this.now && startMs(e) < eod).sort((a, b) => startMs(a) - startMs(b))[0] || null;
+  }
+  private phLeadCard(e: CalEvent): TemplateResult {
+    const st = startMs(e), mins = Math.round((st - this.now) / 60000);
+    const when = st <= this.now ? "Now · until " + hmA(new Date(endMs(e))) : mins < 60 ? "In " + Math.max(1, mins) + " min" : mins < 180 ? "In " + Math.floor(mins / 60) + " h" + (mins % 60 ? " " + (mins % 60) + " min" : "") : "Later today";
+    const w = forWho(e), who = w === "both" ? "Both" : w ? this.person(w)?.name || cap1(w) : "Unassigned";
+    const place = e.location ? e.location.split(",")[0] : "";
+    return html`<button type="button" class=${"ed phlead" + (mins <= 30 ? " soon" : "")} aria-label=${"Up next, " + when + ": " + e.summary + " at " + hmA(new Date(st)) + ", " + who + (place ? ", " + place : "") + ". Open the whole day"} @click=${() => this.openStory("day")}>
+<span class="edeb">Up next · ${when}</span>
+<b class="phltime num">${hmA(new Date(st))}</b>
+<span class="phlwhat">${e.summary}</span>
+<span class="phlmeta"><span><i class=${"pdot" + (w ? "" : " unk")} style=${w ? "background: " + this.colorFor(w) : ""} aria-hidden="true"></i>${who}</span>${place ? html`<span>${place}</span>` : nothing}<span class="phlgo">View the day ›</span></span></button>`;
+  }
+  /** A feature as a compact line on the phone; tapping it opens the full tile in place (same tile as the kitchen). */
+  private phSummary(id: string): { cls: string; eb: string; line: string; sub: string; urgent: boolean } | null {
+    if (id === "trip") {
+      const t = this.trip(); if (!t) return null;
+      const leave = t.leave || t.dep - 3600e3, fin = stopsFrom(t.e.summary + "\n" + (t.e.description || "")).slice(-1)[0];
+      return { cls: "edtrip", eb: whenWord(t.e.start, this.now).replace(/\s+\d.*$/, "") + (fin ? " · " + fin.city : ""), line: "Leave at " + hmA(new Date(leave)), sub: "One hour before takeoff", urgent: leave - this.now < 3 * 3600e3 };
+    }
+    if (id === "plants") {
+      const gs = this.groups(), dry = gs.filter((g) => g.dry), off = gs.filter((g) => g.state === "offline");
+      if (!dry.length) return null;
+      return { cls: "edplant", eb: "The indoor garden", line: dry.length === 1 ? "Check the " + dry[0].room.toLowerCase() : dry.length + " groups to check", sub: off.length ? off.length + (off.length === 1 ? " sensor" : " sensors") + " not reporting" : "Their sensors read below the line", urgent: false };
+    }
+    if (id === "smoker") {
+      const ps = this.smokeProbes(), foods = ps.filter((p) => p.kind !== "smoker" && p.reading);
+      const old = ps.some((p) => p.reading && isFinite(p.age) && p.age > 3 * 60e3), lost = ps.some((p) => !p.reading);
+      const lead = foods[0];
+      return { cls: "edsmoke", eb: "The smoker", line: lead ? cap1(lead.short) + " " + (isFinite(lead.age) && lead.age > 3 * 60e3 ? "last read " : "at ") + Math.round(lead.v) + "°" : "Waiting for the Inkbird", sub: lost ? "A probe isn't reading" : old ? "A reading is out of date" : lead && lead.target ? "Target " + lead.target + "°" : "", urgent: lost || old || foods.some((p) => p.target && p.v >= p.target) };
+    }
+    if (id === "deliveries") {
+      const ds = this.deliveries(); if (!ds.length) return null;
+      const done = ds.filter((f) => this.isDelivered(f)).length, coming = ds.length - done;
+      return { cls: "eddel", eb: done && coming ? "Deliveries · " + ds.length : done ? "Delivered" : "On the way", line: done && coming ? coming + " on the way, " + done + " delivered" : done ? (done === 1 ? "One delivered" : done + " delivered") : coming === 1 ? "One on the way" : coming + " on the way", sub: ds[0].detail || "", urgent: false };
+    }
+    if (id === "dinners") {
+      const t = this.dinners().find((d) => this.dayWord(d.day) === "Tonight");
+      return { cls: "eddin2", eb: "Dinners", line: t ? "Tonight: " + t.title : "Nothing planned tonight", sub: t && t.notes ? t.notes : "", urgent: false };
+    }
+    if (id === "hikes") {
+      const hs = this.hikes().filter((h) => !h.done); if (!hs.length) return null;
+      return { cls: "edhike", eb: "The outdoors", line: hs.length === 1 ? hs[0].name.replace(/\s+Trail$/i, "") : hs.length + " trails to try", sub: "", urgent: false };
+    }
+    return null;
+  }
+  /**
+   * The phone, in the same editorial system as the kitchen screen, ordered by time: urgent moments (banners), then
+   * the next plan today, then Pik and who's home, then everything else as compact lines that open to the full tile
+   * in place, then the rest of the day, then the house. Nothing auto-rotates.
+   */
   private phoneEd(): TemplateResult {
     const d = new Date(this.now);
     this._accents = 0;
     const people = this.C.people || [];
-    const today = this.today();
+    const lead = this.phLead();
+    const today = this.today().filter((r) => !lead || r.key !== lead.start + lead.summary);
     const feed = this.feed().slice(0, 10);
     const moms = this.moments();
     const e = this.energy();
@@ -3132,42 +3219,53 @@ ${hrs.length ? html`<div class="whrs">${hrs.map((x) => html`<span><small>${new D
     const mp = this.C.echo && this.S(this.C.echo.media_player);
     const sug = this.rules().filter((r) => r.state === "suggested").length;
     const feats = pl.feat.filter((x) => x !== "week" && x !== "ahead");
-    const shown = [...feats, "plants", "energy", "outside"];
-    const one = (id: string): TemplateResult => {
+    const extras = ["hikes", "dinners"].filter((x) => !feats.includes(x) && (x === "hikes" ? this.hikes().some((h) => !h.done) : this.dinners().length > 0));
+    const lines = feats.concat(extras);
+    const shown = [...lines, "plants", "energy", "outside", "deliveries"];
+    const full = (id: string): TemplateResult => {
       if (id === "trip") return this.edTrip(false);
       if (id === "plants") return this.edPlants(true, true);
       if (id === "hikes") return this.edHikes();
-      if (id === "cellar") return this.edStrip("cellar");
       if (id === "smoker") return this.edSmoker();
       if (id === "deliveries") return this.edDeliveries();
       if (id === "dinners") return this.edDinners();
       return html``;
     };
-    const extras = ["hikes", "dinners", "cellar"].filter((x) => !feats.includes(x) && (x === "hikes" ? this.hikes().some((h) => !h.done) : x === "dinners" ? this.dinners().length > 0 : this.cellarItems.length > 0));
+    const item = (id: string): TemplateResult => {
+      const sm = this.phSummary(id);
+      if (!sm) return id === "cellar" ? html`<div class="ph-ed">${this.edStrip("cellar")}</div>` : html``;
+      // something that needs action now opens on its own; anything else stays a line until tapped
+      const open = sm.urgent || this.phOpen.has(id);
+      const toggle = () => { if (this.phOpen.has(id)) this.phOpen.delete(id); else this.phOpen.add(id); this.requestUpdate(); };
+      if (open) return html`<div class=${"ph-ed pf-" + id}>${full(id)}</div>${!sm.urgent ? html`<button type="button" class="phless" @click=${toggle} aria-expanded="true">Show less</button>` : nothing}`;
+      return html`<button type="button" class=${"ed phsum " + sm.cls} aria-expanded="false" aria-label=${sm.eb + ": " + sm.line + (sm.sub ? ". " + sm.sub : "") + ". Show details"} @click=${toggle}>
+<span class="edeb">${sm.eb}</span><span class="phsl"><b>${sm.line}</b><i aria-hidden="true">›</i></span>${sm.sub ? html`<span class="phss">${sm.sub}</span>` : nothing}</button>`;
+    };
     return html`<div class="phonewrap phed">
 <div class="ph-top">
 <div class="halo ph-halo"><button type="button" class="pikbtn pik p-rest" aria-label="Pik">${pikArt("Pik")}</button></div>
-<div style="min-width: 0"><div class="ph-clock">${hm(d)} <span>${d.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })}</span></div>
+<div style="min-width: 0"><div class="ph-clock">${hm(d)}<small>${d.toLocaleTimeString([], { hour: "numeric" }).replace(/^\d+\s?/, "")}</small> <span>${d.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })}</span></div>
 <div class="wxl">${this.outTemp()} ${this.wxWord().toLowerCase()}${this.hi !== null ? ", high " + this.hi : ""}</div></div>
 </div>
-<div class="bubble ph-bub"><div class="who"><span>A word from Pik</span></div><div class="line">${this.headline()}</div>${this.weekNote()}</div>
 ${moms.map((m) => this.banner(m))}
+${lead ? this.phLeadCard(lead) : nothing}
+<div class="bubble ph-bub"><div class="who"><span>A word from Pik</span></div><div class="line">${this.headline()}</div>${this.weekNote()}</div>
 <div class="uschips">${people.map((p) => { const st = this.S(p.person); const where = !st || ["unknown", "unavailable"].includes(st.state) ? "" : st.state === "home" ? "home" : "away";
       return html`<span class="uchip"><span class="av xs" style=${"background: " + p.color}>${p.name[0]}<span class="dot" style=${"background: " + (where === "home" ? "#6FBF73" : "#C9BBA8")}></span></span>${p.name}${where ? " · " + where : ""}</span>`; })}</div>
-${feats.map((id) => html`<div class=${"ph-ed pf-" + id}>${one(id)}</div>`)}
-${this.nowPanel(today, feed, shown)}
+${lines.map(item)}
+${this.nowPanel(today, feed, shown, lead ? "Later today" : "Up next")}
 <div class="ph-lbl">The house</div>
 <div class="ph-edgrid">
 ${this.S(this.C.thermostat) ? html`<div class="ph-ed half">${this.edInside()}</div>` : nothing}
 ${this.S(this.C.weather) ? html`<div class="ph-ed half">${this.edOutside()}</div>` : nothing}
-${!feats.includes("plants") && this.groups().length ? html`<div class="ph-ed full">${this.edPlants()}</div>` : nothing}
+${!lines.includes("plants") && this.groups().length ? html`<div class="ph-ed full">${this.edPlants()}</div>` : nothing}
 ${e ? html`<div class="ph-ed full">${this.edEnergy(e)}</div>` : nothing}
 ${(this.C.lights || []).length ? html`<div class="ph-ed half">${this.edLights()}</div>` : nothing}
 ${mp ? html`<div class="ph-ed half">${this.edMusic()}</div>` : nothing}
 </div>
-${extras.length || this.calEvents.length ? html`<div class="ph-lbl">Coming up</div>` : nothing}
+${this.calEvents.length || this.cellarItems.length ? html`<div class="ph-lbl">Coming up</div>` : nothing}
 ${this.calEvents.length ? html`<div class="ph-ed full">${this.edWeek()}</div>` : nothing}
-${extras.map((id) => html`<div class="ph-ed full">${this.edStrip(id)}</div>`)}
+${this.cellarItems.length && !lines.includes("cellar") ? html`<div class="ph-ed full">${this.edStrip("cellar")}</div>` : nothing}
 <div style="display: flex; justify-content: center; padding: 10px 0 22px"><button type="button" class="chip" @click=${() => { this.sheet = "notes"; this.requestUpdate(); }}>Pik's notes${sug ? html` <b style="color: var(--clay)">· ${sug} new</b>` : nothing}</button></div>
 </div>`;
   }

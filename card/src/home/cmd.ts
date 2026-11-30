@@ -97,6 +97,9 @@ export class Commands {
           continue;
         }
         if (c.st === "pending" && now > c.slowAt) { c.st = "slow"; c.msg = "Sent. Waiting for " + (c.o.device || "the house") + " to confirm…"; dirty = true; }
+      } else if (c.st === "timeout" && c.o.confirm && c.o.confirm()) {
+        // the device got there after all: say so instead of leaving a stale "no confirmation"
+        this.m.set(k, Object.assign(c, { st: "ok" as CmdSt, msg: c.o.ok + " (confirmed late)", at: now, retry: undefined })); dirty = true;
       } else if (c.st === "ok" && now - c.at > 4000) { this.m.delete(k); dirty = true; }
       else if ((c.st === "fail" || c.st === "timeout" || c.st === "unavailable") && now - c.at > 45000) { this.m.delete(k); dirty = true; }
     }
