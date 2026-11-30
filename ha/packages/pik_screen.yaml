@@ -252,6 +252,10 @@ script:
 automation:
   - id: pik_screen_headline
     alias: "Pik screen: Pik's line for the day"
+    # privacy: a run started by someone coming or going would keep that person's full state (with coordinates) in the
+    # automation's saved traces, so this automation keeps none
+    trace:
+      stored_traces: 0
     description: "Every two hours from 6 AM to 10 PM, and whenever one of them comes home or leaves, Claude writes the one line the screen leads with."
     mode: single
     triggers:
