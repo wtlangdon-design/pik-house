@@ -1438,4 +1438,7 @@ button[disabled]{cursor:not-allowed}
 .edplant.act{background:radial-gradient(ellipse at 0% 100%,#506A55 0%,transparent 50%),linear-gradient(160deg,#3A5541,#28402F)}
 .edplant.act .edleaf{opacity:.12}
 .edbar .num{color:#FFF1DC}
+.edg>span{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;line-height:1.2}
+.edg{align-items:flex-start}
+.edg i{flex:none}
 `;

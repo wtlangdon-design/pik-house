@@ -14,6 +14,8 @@ try {
   if (q === "new" || q === "classic") localStorage.setItem("pik-home-layout", q);
   else if (q === "reset") localStorage.removeItem("pik-home-layout");
   choice = localStorage.getItem("pik-home-layout");
+  // take the switch out of the address once it's remembered, so a later reload can't undo a choice made on screen
+  if (q) { const u = new URL(location.href); u.searchParams.delete("pik_home"); history.replaceState(history.state, "", u.pathname + u.search + u.hash); }
 } catch (e) { /* private mode or blocked storage: stable */ }
 
 try {

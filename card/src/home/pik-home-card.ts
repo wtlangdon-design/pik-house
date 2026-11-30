@@ -213,7 +213,7 @@ export class PikHomeCard extends LitElement {
     this.flash(v === "new" ? "Switching this screen to the new home…" : v === "classic" ? "Switching this screen back to the classic home…" : "This screen follows the house setting again…");
     this.requestUpdate();
     // reload so the loader (ha/www/pik-loader.js) picks the matching build for this screen
-    window.setTimeout(() => location.reload(), 900);
+    window.setTimeout(() => { const u = new URL(location.href); u.searchParams.delete("pik_home"); if (u.href !== location.href) location.replace(u.href); else location.reload(); }, 900);
   }
   static getStubConfig(): PikHomeConfig { return { type: "custom:pik-home-card" }; }
 
