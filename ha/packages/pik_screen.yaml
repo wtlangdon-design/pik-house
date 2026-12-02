@@ -365,7 +365,7 @@ automation:
       # the last good line, and after 6 hours falls back to its own factual line
       - variables:
           said: "{{ (out | default({})).data | default('') | string | trim | replace('\"', '') }}"
-      - if: "{{ said != '' and said | length <= 100 and not (said | lower is search('(^|[^a-z])(are|is|look|looks) (dry|thirsty|parched|dying)')) and '!' not in said }}"
+      - if: "{{ said != '' and said | length <= 100 and not (said | lower is search('(^|[^a-z])(are|is|look|looks) (dry|thirsty|parched|dying)')) and '!' not in said and not (said | lower is search("both (of you )?(are )?(away|out|home)|(you're|you are|charlie is|tyler is|charlie's|tyler's) (away|out|home|back)|home alone|while you're (out|away)|when you're (back|home)|welcome (home|back)")) }}"
         then:
           - action: input_text.set_value
             target: { entity_id: input_text.pik_headline }
