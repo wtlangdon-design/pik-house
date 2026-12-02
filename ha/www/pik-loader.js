@@ -5,8 +5,8 @@
 // Opt it back out:   ?pik_home=classic, or "Use the classic home here" in Pik's notes
 // Forget the choice: ?pik_home=reset
 // If the release candidate fails to load, the screen falls back to the stable build by itself.
-const STABLE = "/local/pik-house-card-388e42a.js";
-const RC = "/local/pik-rc-6ef9936.js";   // release candidate (pilot), commit 6ef9936
+const STABLE = "/local/pik-house-card-2dbdf6b.js";   // classic: 388e42a with home/away removed (branch stable-no-presence)
+const RC = "/local/pik-rc-312b1a9.js";   // new home (pilot), home/away removed
 
 let choice = null;
 try {

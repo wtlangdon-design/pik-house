@@ -7,7 +7,7 @@ picks a build for that browser:
 
 | This browser's setting (`pik-home-layout` in its local storage) | Build it loads | What it shows |
 |---|---|---|
-| not set (every screen today) | `/local/pik-house-card-388e42a.js`, the **stable** build | the current dashboard, unchanged |
+| not set (every screen today) | `/local/pik-house-card-2dbdf6b.js`, the **stable** build (388e42a, with home/away removed) | the current dashboard, unchanged |
 | `classic` | the stable build | the current dashboard |
 | `new` | `/local/pik-rc-<sha7>.js`, the **release candidate** | the new home |
 

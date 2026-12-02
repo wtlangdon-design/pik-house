@@ -1096,8 +1096,6 @@ ${pts.map((p, i) => html`<div class=${"trpt" + (i === 0 ? " first" : i === n - 1
     const fresh = h && !["unknown", "unavailable"].includes(h) && Date.now() - Date.parse(this.S(this.C.headline)!.last_changed) < 6 * 3600e3;
     if (fresh) return h;
     // Pik's own line is stale: a factual line that adds something the tiles don't already say
-    const ppl = (this.C.people || []).map((p) => this.S(p.person)?.state);
-    if (ppl.length && ppl.every((x) => x && x !== "home" && x !== "unknown" && x !== "unavailable")) return "Both of you are out. I'll keep an eye on things.";
     if (this.calFailed && !this.calEvents.length) return "I can't reach the calendar right now, so plans may be missing.";
     const t = this.trip();
     if (t && t.dep - this.now < 20 * 3600e3 && t.dep > this.now) return "A flight " + (new Date(t.dep).getDate() === new Date(this.now).getDate() ? "today" : "tomorrow") + ". Out the door at " + hmA(new Date(t.dep - 3600e3)) + ".";
@@ -1189,12 +1187,11 @@ ${light ? html`<button type="button" class="pill sun" @click=${() => { this.ligh
     const start = lv.start ? new Date(Date.parse(lv.start)) : null;
     const lots = (this.C.airport && this.C.airport.lots) || [];
     const lotTxt = lots.slice(0, 3).map((l) => ({ n: l.short || l.name, v: this.S(l.entity)?.state })).filter((x) => x.v && /^\d+$/.test(x.v));
-    const both = (this.C.people || []).filter((p) => this.S(p.person)?.state === "home").length > 1;
     return html`<div class="mom navy"><div class="mpad">
 <div style="display: flex; align-items: center; gap: 40px">
 <div class="cnt"><svg width="220" height="220" viewBox="0 0 250 250" aria-hidden="true"><circle cx="125" cy="125" r="112" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="12"></circle><circle cx="125" cy="125" r="112" fill="none" stroke="#F0B25E" stroke-width="12" stroke-linecap="round" stroke-dasharray="704" stroke-dashoffset=${704 * (1 - frac)} transform="rotate(-90 125 125)"></circle></svg>
 <div><b>${mins}</b><span>${mins === 1 ? "minute" : "minutes"}</span></div></div>
-<div style="flex: 1; min-width: 0"><div class="kicker" style="color: #A9B6D6">Time to go${both ? " · both of you" : ""}</div>
+<div style="flex: 1; min-width: 0"><div class="kicker" style="color: #A9B6D6">Time to go</div>
 <div class="h1" style="font-size: 60px">${mins > 0 ? "Leave at " + hmA(new Date(lv.at)) + "." : "Time to head out."}</div>
 <p style="margin: 12px 0 0; font-size: 20px; line-height: 1.45; color: #C7CEE3">${lv.t}${start ? " at " + hmA(start) : ""}. ${lv.drive ? "It's " + lv.drive + " with traffic right now." : ""}</p></div></div>
 <div class="g3">
@@ -2069,7 +2066,6 @@ ${f.detail ? html`<div style="font-size: 22px; color: var(--mute2); max-width: 9
     const e = this.energy();
     const tm = new Date(this.now + 864e5); tm.setHours(0, 0, 0, 0);
     const first = this.calEvents.find((ev) => startMs(ev) >= tm.getTime() && startMs(ev) < tm.getTime() + 864e5);
-    const away = (this.C.people || []).filter((p) => this.S(p.person)?.state !== "home");
     return html`<div class="story" style="color: #DCD8EC; justify-content: space-between; padding-bottom: 40px">
 <div style="display: flex; justify-content: space-between; align-items: flex-start"><div><div class="serif" style="font-size: 150px; line-height: .85">${hm(d)}</div>
 <div style="font-size: 17px; color: #9FA6C8; margin-top: 16px">${d.toLocaleDateString([], { weekday: "long" })} · ${this.outTemp()} ${this.wxWord().toLowerCase()}${this.hi !== null ? " · Tomorrow up to " + this.hi + "°" : ""}</div></div>
@@ -2079,7 +2075,6 @@ ${f.detail ? html`<div style="font-size: 22px; color: var(--mute2); max-width: 9
 <div>${lightsOn ? "• " + lightsOn + (lightsOn === 1 ? " light" : " lights") + " still on" : "✓ Lights off"}</div>
 ${e ? html`<div>✓ Powerwall ${e.pct}%${e.hours ? ", about " + e.hours + " hours at this rate" : ""}</div>` : nothing}
 ${this.low !== null && this.low <= 32 ? html`<div>• Freeze tonight, ${this.low}°</div>` : nothing}
-${away.length ? html`<div>• ${away.map((p) => p.name).join(" and ")} ${away.length > 1 ? "are" : "is"} out</div>` : html`<div>✓ You're both home</div>`}
 ${first ? html`<div style="color: #F0B25E">• Tomorrow ${/T/.test(first.start) ? hmA(new Date(startMs(first))) : ""} · ${first.summary}</div>` : nothing}
 </div></div>`;
   }
@@ -2207,12 +2202,8 @@ ${first ? html`<div style="color: #F0B25E">• Tomorrow ${/T/.test(first.start) 
     // hybrid, not busy: Up next takes only what it needs and Pik keeps the room
     const roomy = this.hy && !talking && !busy;
     const halo = html`<div class=${"halo" + (busy ? " sm" : idle ? " big" : "")}><button type="button" class=${"pikbtn pik " + pikCls} aria-label="Talk to Pik" @click=${() => this.tapPik()}>${pikArt("Pik")}</button></div>`;
-    const chips = html`<div class="uschips">${people.map((p) => {
-      const st = this.S(p.person);
-      // unknown is not away: say nothing rather than guess
-      const where = !st || ["unknown", "unavailable"].includes(st.state) ? "" : st.state === "home" ? "home" : "away";
-      return html`<span class="uchip"><span class="av xs" style=${"background: " + p.color}>${p.name[0]}<span class="dot" style=${"background: " + (where === "home" ? "#6FBF73" : "#C9BBA8")}></span></span>${p.name}${where ? " · " + where : ""}</span>`;
-    })}</div>`;
+    // who's home is never shown on the screen
+    const chips = nothing;
     const top = html`<div class="clock"><b>${hm(d)}</b><span>${d.toLocaleTimeString([], { hour: "numeric" }).replace(/^\d+\s?/, "")} · ${d.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })}</span></div>
 <div class="wxl">${this.outTemp()} ${this.wxWord().toLowerCase()}${this.hi !== null ? ", high of " + this.hi : ""}${this.S(this.C.thermostat) ? " · " + Math.round(Number(this.S(this.C.thermostat)!.attributes.current_temperature || 0)) + "° inside" : ""}</div>`;
     const hyg = this.hy ? this.hybridGrid(lift, busy) : null;
@@ -3250,8 +3241,6 @@ ${hrs.length ? html`<div class="whrs">${hrs.map((x) => html`<span><small>${new D
 ${moms.map((m) => this.banner(m))}
 ${lead ? this.phLeadCard(lead) : nothing}
 <div class="bubble ph-bub"><div class="who"><span>A word from Pik</span></div><div class="line">${this.headline()}</div>${this.weekNote()}</div>
-<div class="uschips">${people.map((p) => { const st = this.S(p.person); const where = !st || ["unknown", "unavailable"].includes(st.state) ? "" : st.state === "home" ? "home" : "away";
-      return html`<span class="uchip"><span class="av xs" style=${"background: " + p.color}>${p.name[0]}<span class="dot" style=${"background: " + (where === "home" ? "#6FBF73" : "#C9BBA8")}></span></span>${p.name}${where ? " · " + where : ""}</span>`; })}</div>
 ${lines.map(item)}
 ${this.nowPanel(today, feed, shown, lead ? "Later today" : "Up next")}
 <div class="ph-lbl">The house</div>
@@ -3314,12 +3303,6 @@ ${this.cellarItems.length && !lines.includes("cellar") ? html`<div class="ph-ed 
 </div>
 <div class="bubble ph-bub"><div class="who"><span>Pik</span></div><div class="line">${this.headline()}</div>${this.weekNote()}</div>
 ${moms.map((m) => this.banner(m))}
-<div class="uschips">${people.map((p) => {
-      const st = this.S(p.person);
-      // unknown is not away: say nothing rather than guess
-      const where = !st || ["unknown", "unavailable"].includes(st.state) ? "" : st.state === "home" ? "home" : "away";
-      return html`<span class="uchip"><span class="av xs" style=${"background: " + p.color}>${p.name[0]}<span class="dot" style=${"background: " + (where === "home" ? "#6FBF73" : "#C9BBA8")}></span></span>${p.name}${where ? " · " + where : ""}</span>`;
-    })}</div>
 ${feat ? html`<div class="ph-feat">${feat.body()}</div>` : nothing}
 ${this.nowPanel(today, feed, row.map((c) => c.id))}
 <div class="ph-lbl">The house</div>
