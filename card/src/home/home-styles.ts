@@ -1627,4 +1627,9 @@ button[disabled]{cursor:not-allowed}
 .shome.dk{background:#3A3340;color:#F5EFF8}
 .shome:active{background:#DDD0BE}.shome.dk:active{background:#4A4252}
 .sfoot{padding-top:8px!important;padding-bottom:16px!important}
+/* a short feature column: the plants tile gives back height first */
+.hyf.tight .f-plants .edh{font-size:clamp(26px,2.6vw,34px)!important;line-height:1.05}
+.hyf.tight .f-plants .edplant.wb .edbars{gap:4px}
+.hyf.tight .f-plants .edwbtn{height:28px;font-size:12px;padding:0 10px}
+.hyf.tight .f-plants .edplant{gap:6px}
 `;
