@@ -2097,7 +2097,7 @@ ${focus && focus.dry && names.length ? html`<div class="namechips" style="margin
     const m = this.S(SCREEN_MEDIA), c = this.C.screen_media;
     if (!m || !c) return html`<div class="story"></div>`;
     const a = m.attributes, playing = m.state === "playing";
-    const title = String(a.media_title || "").replace(/\s*\[explicit\]/i, ""), artist = String(a.media_artist || ""), album = String(a.media_album_name || "");
+    const title = String(a.media_title || "").replace(/\s*\[explicit\]/i, ""), artist = String(a.media_artist || ""), album = String(a.media_album_name || "").replace(/\s*\[explicit\]/i, "");
     const art = title ? this.artFor(title, artist) : "";
     const dur = Number(a.media_duration), pos = Number(a.media_position), upd = Date.parse(String(a.media_position_updated_at || ""));
     const at = isFinite(pos) ? Math.min(isFinite(dur) && dur > 0 ? dur : Infinity, pos + (playing && isFinite(upd) ? (this.now - upd) / 1000 : 0)) : NaN;
