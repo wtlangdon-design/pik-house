@@ -22,6 +22,7 @@ import { condWord, fetchEvents, liveGroups, num, parseDesc, parseQuiet, poolTime
 
 /** Stand-in entity id for the kitchen screen's own media apps (see screen_media). */
 const SCREEN_MEDIA = "screen.media";
+const SCREEN_VIDEO = "screen.video";
 const FONTS = "https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Instrument+Serif:ital@0;1&display=swap";
 
 interface Person { key: string; name: string; person: string; color: string }
@@ -225,33 +226,31 @@ export class PikHomeCard extends LitElement {
   private get H(): Hass { return this._hass as Hass; }
   private get C(): PikHomeConfig { return this.config; }
   private S(id?: string): HState | undefined {
-    if (id === SCREEN_MEDIA) return this.screenMedia();
+    if (id === SCREEN_MEDIA) return this.screenMedia("music");
+    if (id === SCREEN_VIDEO) return this.screenMedia("video");
     return id && this.H ? this.H.states[id] : undefined;
   }
-  /** The kitchen screen's media apps as a media player: whichever app is playing (Amazon Music first), else the one
-   *  holding a paused track. Durations come in milliseconds and go out in seconds. */
-  private screenMedia(): HState | undefined {
+  /** One of the kitchen screen's media apps (Amazon Music or Prime Video) as a media player, from the app's
+   *  Media session sensor. Durations come in milliseconds and go out in seconds. */
+  private screenMedia(kind: "music" | "video"): HState | undefined {
     const c = this.C.screen_media; const s = c && this.H && this.H.states[c.session];
     if (!c || !s) return undefined;
     const a = s.attributes as Record<string, unknown>;
     const st = (p: string) => String(a["playback_state_" + p] || "");
     const has = (p: string) => !!a["title_" + p] && a["title_" + p] !== "null";
-    const pkg = [c.music, c.video].find((p) => st(p) === "Playing" && has(p)) || [c.music, c.video].find((p) => has(p) && st(p) === "Paused") || "";
+    const want = kind === "video" ? c.video : c.music;
+    const pkg = has(want) && ["Playing", "Paused", "Buffering", "Connecting"].includes(st(want)) ? want : "";
     const v = (k: string) => { const x = pkg ? a[k + "_" + pkg] : undefined; return x === "null" || x === undefined ? "" : x; };
     const ps = st(pkg);
     const state = !pkg ? "idle" : ps === "Playing" || ps === "Buffering" || ps === "Connecting" ? "playing" : ps === "Paused" ? "paused" : "idle";
     const dur = Number(v("duration")), pos = Number(v("playback_position"));
-    return { entity_id: SCREEN_MEDIA, state, last_changed: s.last_changed, last_updated: s.last_updated, attributes: {
+    return { entity_id: kind === "video" ? SCREEN_VIDEO : SCREEN_MEDIA, state, last_changed: s.last_changed, last_updated: s.last_updated, attributes: {
       friendly_name: "Kitchen screen", media_title: String(v("title") || ""), media_artist: String(v("artist") || ""), media_album_name: String(v("album") || ""),
       media_duration: isFinite(dur) && dur > 0 ? dur / 1000 : undefined, media_position: isFinite(pos) && pos >= 0 ? pos / 1000 : undefined,
-      media_position_updated_at: s.last_updated, app_name: pkg === c.video ? "Prime Video" : "Amazon Music", app_id: pkg } } as unknown as HState;
+      media_position_updated_at: s.last_updated, app_name: kind === "video" ? "Prime Video" : "Amazon Music", app_id: want } } as unknown as HState;
   }
   /** Opens one of the screen's apps (the Home Assistant app hands app:// links to Android). */
   private openApp(pkg: string): void { this.log("music", "tap"); window.location.href = "app://" + pkg; }
-  private appRow(): TemplateResult | typeof nothing {
-    const c = this.C.screen_media; if (!c) return nothing;
-    return html`<div class="mapps"><button type="button" class="mapp" @click=${() => this.openApp(c.music)}>Amazon Music</button><button type="button" class="mapp" @click=${() => this.openApp(c.video)}>Prime Video</button></div>`;
-  }
 
   private _unBox?: () => void;
   private _unTrail?: () => void;
@@ -690,19 +689,20 @@ export class PikHomeCard extends LitElement {
     });
   }
   /** Speaker transport: confirmed by the Echo's reported state (playing, paused, or a new title). */
-  private mediaCmd(svc: "media_play" | "media_pause" | "media_next_track" | "media_previous_track"): void {
-    const id = this.C.echo && this.C.echo.media_player;
+  private mediaCmd(svc: "media_play" | "media_pause" | "media_next_track" | "media_previous_track", target?: string): void {
+    const id = target || (this.C.echo && this.C.echo.media_player);
     if (!id) return;
     const before = String(this.S(id)?.attributes.media_title || "");
     const word = svc === "media_play" ? "Playing" : svc === "media_pause" ? "Pausing" : svc === "media_next_track" ? "Skipping ahead" : "Going back";
     this.log("music", "tap");
-    if (id === SCREEN_MEDIA && this.C.screen_media) {
-      const c = this.C.screen_media, pkg = String(this.S(id)?.attributes.app_id || c.music);
+    if ((id === SCREEN_MEDIA || id === SCREEN_VIDEO) && this.C.screen_media) {
+      const c = this.C.screen_media, pkg = String(this.S(id)?.attributes.app_id || (id === SCREEN_VIDEO ? c.video : c.music));
       const mc = svc === "media_play" ? "play" : svc === "media_pause" ? "pause" : svc === "media_next_track" ? "next" : "previous";
       const [dom, srv] = c.notify.split(".");
-      this.cmds.run("music", {
+      this.cmds.run(id === SCREEN_VIDEO ? "video" : "music", {
         doing: word, fail: "Couldn't reach the kitchen screen", ok: svc === "media_pause" ? "Paused" : "Playing", device: "the kitchen screen", needs: [c.session], timeout: 15000,
-        call: () => this.H.callService(dom, srv, { message: "command_media", data: { media_command: mc, media_package_name: pkg } }),
+        // then ask the screen to report its sensors again, so the new song shows up right away
+        call: async () => { await this.H.callService(dom, srv, { message: "command_media", data: { media_command: mc, media_package_name: pkg } }); window.setTimeout(() => { void this.H.callService(dom, srv, { message: "command_update_sensors" }).catch(() => undefined); }, 1500); },
         confirm: () => { const e = this.S(id); if (!e) return false; if (svc === "media_play") return e.state === "playing"; if (svc === "media_pause") return e.state !== "playing"; return String(e.attributes.media_title || "") !== before; },
         now: () => { const e = this.S(id); return e ? "The screen reports " + (e.state === "playing" ? "it's playing " + String(e.attributes.media_title || "") : e.state) : ""; },
       });
@@ -743,6 +743,12 @@ export class PikHomeCard extends LitElement {
     this.toast = msg;
     this.requestUpdate();
     this._toastT = window.setTimeout(() => { this.toast = ""; this.requestUpdate(); }, 3200);
+  }
+  /** A bottle's details on the Cellar page. */
+  private openWine(name: string): void {
+    const p = this.C.cellar && this.C.cellar.path;
+    this.log("cellar", "open");
+    if (p) this.navigate(p + (p.includes("?") ? "&" : "?") + "wine=" + encodeURIComponent(name));
   }
   private navigate(path: string): void {
     history.pushState(null, "", path);
@@ -1358,6 +1364,8 @@ ${temps.length ? html`<div class="tile smoke" style="border-radius: 26px"><span 
       { id: "week", topic: "week", theme: "morning", score: this.week() ? this.rank("week", this.weekBoost()) : this.calEvents.length ? -10 : -99, render: () => this.weekStory() },
       { id: "hikes", topic: "hikes", theme: "trail", score: this.hikes().length ? this.rank("hikes", 0.5 + this.hikeBoost()) : -99, render: () => this.hikeStory() },
       { id: "trip", topic: "trip", theme: "morning", score: this.trip() ? this.rank("trip", 4) : -99, render: () => this.tripStory() },
+      // opened from the music tile only (never in the slideshow)
+      { id: "nowplaying", topic: "music", theme: "music", score: ((m) => (m && (m.state === "playing" || m.state === "paused") ? -10 : -99))(this.S(SCREEN_MEDIA)), render: () => this.nowPlayingStory() },
     ];
     if (all) return list.filter((s) => s.score > -50);
     return list.filter((s) => s.score > 0).sort((a, b) => b.score - a.score).slice(0, 5);
@@ -1380,8 +1388,8 @@ ${list.length > 1 ? html`<button type="button" class="skip" @click=${(ev: Event)
   private phoneStory(): TemplateResult | typeof nothing {
     const s = this.stories(true).find((x) => x.id === this.pinned);
     if (!s) return nothing;
-    const BG: Record<string, string> = { morning: "linear-gradient(180deg, #F7E3C8 0%, #F3EADD 70%)", energy: "#0F1720", garden: "#EEF0E4", cellar: "#2B1A16", trail: "linear-gradient(180deg, #E9A86C 0%, #C98B63 45%, #4A3B44 100%)" };
-    const dark = ["energy", "cellar", "night", "trail"].includes(s.theme);
+    const BG: Record<string, string> = { morning: "linear-gradient(180deg, #F7E3C8 0%, #F3EADD 70%)", energy: "#0F1720", garden: "#EEF0E4", cellar: "#2B1A16", music: "#17131F", trail: "linear-gradient(180deg, #E9A86C 0%, #C98B63 45%, #4A3B44 100%)" };
+    const dark = ["energy", "cellar", "night", "trail", "music"].includes(s.theme);
     return html`<div class=${"pstory" + (dark ? " dark" : "")} style=${"background: " + (BG[s.theme] || "#F3EADD")} role="dialog" aria-modal="true" aria-label="Details">
 <button type="button" class="pclose" @click=${() => { this.pinned = ""; this.requestUpdate(); }}>Close <span aria-hidden="true">×</span></button>
 ${s.render()}</div>`;
@@ -1665,16 +1673,15 @@ ${la ? html`<img class="mfull" src=${la} alt="" referrerpolicy="no-referrer"><sp
 <div class="mhead"><span class="eb">${ico("music")}${last ? "Recently played" : "Music"}</span></div>
 <button type="button" class="mmeta mrow2" @click=${() => this.open("music", () => (id === SCREEN_MEDIA && this.C.screen_media ? this.openApp(this.C.screen_media.music) : this.moreInfo(id)))} aria-label=${id === SCREEN_MEDIA ? "Open Amazon Music" : "Volume and more"}>
 ${last ? html`<span class="mart2" aria-hidden="true">${sleeve}${la ? html`<img class="mcov" src=${la} alt="" referrerpolicy="no-referrer">` : html`<span class="mcov mtype"><b>${last.title}</b><i>${last.artist}</i></span>`}</span>` : sleeve}<span class="mtxt"><span class="mtitle">${last ? last.title : "Nothing on"}</span>
-<span class=${"msub" + (last ? "" : " wrap")}>${last ? last.artist : this.C.music_device ? "Pick something to start on the Echo" : "Say “Hey Luna, play…”"}</span></span></button>
+<span class=${"msub" + (last ? "" : " wrap")}>${last ? last.artist : this.C.music_device ? "Pick something to start on the Echo" : id === SCREEN_MEDIA ? "Tap to open Amazon Music" : "Say “Hey Luna, play…”"}</span></span></button>
 ${this.C.music_device ? html`<div class="midle">${last ? html`<button type="button" class="magain" @click=${() => this.playAgain(last)}><span class="mplay" aria-hidden="true"><svg width="10" height="11" viewBox="0 0 10 11"><path d="M1.5 1.2 L9 5.5 L1.5 9.8 Z" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"></path></svg></span>Play again</button>` : nothing}
 <div class="mpicks">${this.musicPicks().map((p) => html`<button type="button" class="mpick" @click=${() => this.playPick(p)}>${p.label}</button>`)}</div></div>` : nothing}
-${this.appRow()}
 </div>`;
     }
     return html`<div class=${"tile mtile" + (playing ? " playing" : "") + (art ? " hasart" : " noart")}>
 ${art ? html`<img class="mfull" src=${art} alt=""><span class="mshade" aria-hidden="true"></span>` : vinyl}
 <div class="mhead"><span class="eb">${playing ? "Playing" : "Paused"}</span>${playing ? html`<span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>` : nothing}</div>
-<button type="button" class="mmeta" @click=${() => this.open("music", () => (id === SCREEN_MEDIA ? this.openApp(String(a.app_id || (this.C.screen_media && this.C.screen_media.music))) : this.moreInfo(id)))} title=${[a.media_title, a.media_artist, a.media_album_name].filter(Boolean).join(" · ")} aria-label=${[a.media_title, a.media_artist].filter(Boolean).join(" by ") + ". Volume, full details and more"}>
+<button type="button" class="mmeta" @click=${() => this.open("music", () => (id === SCREEN_MEDIA ? this.openStory("nowplaying") : this.moreInfo(id)))} title=${[a.media_title, a.media_artist, a.media_album_name].filter(Boolean).join(" · ")} aria-label=${[a.media_title, a.media_artist].filter(Boolean).join(" by ") + ". Volume, full details and more"}>
 <div class="mtitle">${String(a.media_title || a.media_artist || "Something good")}</div>
 <div class="msub">${String(a.media_artist || a.app_name || "")}</div></button>
 ${on ? html`<div class="mprog"><div class="mbar2"><i style=${"width: " + frac * 100 + "%"}></i></div>${isFinite(at) && isFinite(dur) && dur > 0 ? html`<div class="mtimes"><span>${mmss(at)}</span><span>−${mmss(Math.max(0, dur - at))}</span></div>` : nothing}</div>
@@ -1682,7 +1689,6 @@ ${on ? html`<div class="mprog"><div class="mbar2"><i style=${"width: " + frac * 
 <button type="button" class="rb ink big" aria-label=${playing ? "Pause" : "Play"} aria-busy=${this.cmds.busy("music") ? "true" : "false"} @click=${() => go(playing ? "media_pause" : "media_play")}>${icon(playing ? "pause" : "play")}</button>
 <button type="button" class="rb" aria-label="Next" @click=${() => go("media_next_track")}>${icon("next")}</button></div>` : nothing}
 ${this.cmdNote("music", "dark mus")}
-${this.appRow()}
 </div>`;
   }
 
@@ -2086,6 +2092,50 @@ ${focus ? html`${groupRing(focus, 300)}<div class="bigpct">${focus.m}%<small> so
 ${focus && focus.dry && names.length ? html`<div class="namechips" style="margin-top: 8px">${names.slice(0, 8).map((n) => html`<span>${n}</span>`)}</div>` : nothing}</div></div>
 </div></div></div>`;
   }
+  /** Now playing on the kitchen screen: big cover, the song, where it is, and the controls. */
+  private nowPlayingStory(): TemplateResult {
+    const m = this.S(SCREEN_MEDIA), c = this.C.screen_media;
+    if (!m || !c) return html`<div class="story"></div>`;
+    const a = m.attributes, playing = m.state === "playing";
+    const title = String(a.media_title || "").replace(/\s*\[explicit\]/i, ""), artist = String(a.media_artist || ""), album = String(a.media_album_name || "");
+    const art = title ? this.artFor(title, artist) : "";
+    const dur = Number(a.media_duration), pos = Number(a.media_position), upd = Date.parse(String(a.media_position_updated_at || ""));
+    const at = isFinite(pos) ? Math.min(isFinite(dur) && dur > 0 ? dur : Infinity, pos + (playing && isFinite(upd) ? (this.now - upd) / 1000 : 0)) : NaN;
+    const frac = isFinite(dur) && dur > 0 && isFinite(at) ? Math.min(1, at / dur) : 0;
+    const mmss = (x: number) => Math.floor(x / 60) + ":" + p2(Math.floor(x % 60));
+    const go = (ev: Event, svc: "media_play" | "media_pause" | "media_next_track" | "media_previous_track") => { ev.stopPropagation(); this.touched = Date.now(); this.mediaCmd(svc, SCREEN_MEDIA); };
+    let hue = 280; for (const ch of title + artist) hue = (hue * 31 + ch.charCodeAt(0)) % 360;
+    const I = (d: string, sz: number) => html`<svg width=${sz} height=${sz} viewBox="0 0 14 14" aria-hidden="true">${svg`<path d=${d} fill="currentColor"></path>`}</svg>`;
+    return html`<div class="story npstory">
+<div class="npart">${art ? html`<img src=${art} alt="" referrerpolicy="no-referrer">` : html`<span class="npblank" style=${"background: hsl(" + hue + " 32% 24%)"}><svg viewBox="0 0 100 100" aria-hidden="true">${svg`<circle cx="50" cy="50" r="40" fill="#120F18"></circle><circle cx="50" cy="50" r="14" fill=${"hsl(" + hue + " 55% 52%)"}></circle><circle cx="50" cy="50" r="2.5" fill="#120F18"></circle>`}</svg></span>`}</div>
+<div class="npinfo">
+<div class="kicker" style="color: #C9B8E6">${playing ? "Now playing" : "Paused"} · Amazon Music</div>
+<div class="h1 nptitle">${title || "Something good"}</div>
+${artist ? html`<div class="npartist">${artist}</div>` : nothing}${album && album !== title ? html`<div class="npalbum">${album}</div>` : nothing}
+<div class="npprog"><div class="npbar"><i style=${"width: " + frac * 100 + "%"}></i></div>${isFinite(at) && isFinite(dur) && dur > 0 ? html`<div class="nptimes"><span>${mmss(at)}</span><span>−${mmss(Math.max(0, dur - at))}</span></div>` : nothing}</div>
+<div class="npctl"><button type="button" class="npb" aria-label="Previous" @click=${(ev: Event) => go(ev, "media_previous_track")}>${I("M12 1 L4 7 L12 13 Z M1.5 1 h2 v12 h-2 Z", 26)}</button>
+<button type="button" class="npb big" aria-label=${playing ? "Pause" : "Play"} aria-busy=${this.cmds.busy("music") ? "true" : "false"} @click=${(ev: Event) => go(ev, playing ? "media_pause" : "media_play")}>${playing ? I("M2 1 h3.5 v12 h-3.5 Z M8.5 1 h3.5 v12 h-3.5 Z", 34) : I("M3 1 L12 7 L3 13 Z", 34)}</button>
+<button type="button" class="npb" aria-label="Next" @click=${(ev: Event) => go(ev, "media_next_track")}>${I("M2 1 L10 7 L2 13 Z M10.5 1 h2 v12 h-2 Z", 26)}</button></div>
+${this.cmdNote("music", "dark mus")}
+<button type="button" class="npopen" @click=${(ev: Event) => { ev.stopPropagation(); this.openApp(c.music); }}>Open in Amazon Music</button>
+</div></div>`;
+  }
+
+  /** Prime Video on the kitchen screen: opens the app; while something plays, what it is and pause/play. */
+  private videoTile(): TemplateResult {
+    const c = this.C.screen_media!;
+    const v = this.S(SCREEN_VIDEO);
+    const playing = !!v && v.state === "playing", on = playing || (!!v && v.state === "paused");
+    const t = on ? String(v!.attributes.media_title || "") : "";
+    return html`<div class=${"tile vtile" + (on ? " on" : "")}>
+<button type="button" class="vmain" @click=${() => this.open("music", () => this.openApp(c.video))} aria-label=${on ? "Back to " + (t || "Prime Video") : "Open Prime Video"}>
+<span class="vic" aria-hidden="true">${ico("tv", 22)}</span>
+<span class="vtx"><span class="eb">${playing ? "Watching" : on ? "Paused" : "Watch"}</span><b>${t || "Prime Video"}</b><span class="vsub">${on ? "Tap to go back to it" : "Tap to open Prime Video"}</span></span></button>
+${on ? html`<button type="button" class="rb ink" aria-label=${playing ? "Pause" : "Play"} @click=${() => this.mediaCmd(playing ? "media_pause" : "media_play", SCREEN_VIDEO)}>${playing ? html`<svg width="16" height="16" viewBox="0 0 14 14" aria-hidden="true"><rect x="2" y="1" width="3.5" height="12" fill="currentColor"></rect><rect x="8.5" y="1" width="3.5" height="12" fill="currentColor"></rect></svg>` : html`<svg width="16" height="16" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1 L12 7 L3 13 Z" fill="currentColor"></path></svg>`}</button>` : nothing}
+${this.cmdNote("video", "dark")}
+</div>`;
+  }
+
   private cellarStory(): TemplateResult {
     const ws = this.wines();
     const n = ws.reduce((a, w) => a + w.count, 0);
@@ -2096,13 +2146,14 @@ ${focus && focus.dry && names.length ? html`<div class="namechips" style="margin
     const fb = f ? this.bottles().find((b) => b.name === f.name) : undefined;
     const win = !fb || !fb.by ? "" : fb.by < y ? "Past its best, so drink it soon" : fb.from && fb.from > y ? "Hold until " + fb.from : fb.by === y ? "At its best this year" : "Ready now · best by " + fb.by;
     return html`<div class="story dark-s winestory">
-<div class="wfeat">${f ? html`<div class="wbig">${niche(f, 360, undefined, f.name === df)}</div>
+<div class="wfeat">${f ? html`<div class="wbig">${niche(f, 360, () => this.openWine(f.name), f.name === df)}</div>
 <div class="kicker" style="color: #E2A6A0">${f.name === df ? "Open this one soon" : "From your cellar"}</div>
 <div class="h1" style="font-size: 40px">${f.name}</div>
 <div class="wmeta">${[f.producer, f.region, f.grape].filter(Boolean).join(" · ")}${f.value ? html`<br><b>$${Math.round(f.value)}</b> a bottle` : nothing}${f.count > 1 ? " · " + f.count + " on hand" : ""}</div>${win ? html`<div class="wwin">${win}</div>` : nothing}` : nothing}</div>
 <div class="wright">
 <div class="kicker" style="color: #E2A6A0">The cellar · ${n} bottles${value ? " · about $" + Math.round(value).toLocaleString() : ""}</div>
-<div class="rack">${ws.slice(0, 12).map((w) => niche(w, 250, undefined, w.name === df))}</div>
+<div class="rack">${ws.slice(0, 12).map((w) => niche(w, 250, () => this.openWine(w.name), w.name === df))}</div>
+<div class="wtap">Tap a bottle for its details</div>
 ${df && f && df !== f.name ? html`<div class="wglow"><i></i>Drink first: ${df}</div>` : nothing}
 </div></div>`;
   }
@@ -2637,7 +2688,8 @@ ${this.cmdNote("light:" + id, "insheet")}
 <div class=${"hyr" + (this._tight.rail ? " tight" : "")}>${this.S(this.C.thermostat) ? this.edWrap("inside", lift, this.edInside(), "r-inside") : nothing}
 ${this.S(this.C.weather) ? this.edWrap("weather", lift, this.edOutside(), "r-out") : nothing}
 ${(this.C.lights || []).length ? this.edWrap("lights", lift, this.edLights(), "r-lights") : nothing}
-${mp ? this.edWrap("music", lift, this.musicTile(), "r-music c-music") : nothing}</div>
+${mp ? this.edWrap("music", lift, this.musicTile(), "r-music c-music") : nothing}
+${this.C.screen_media ? this.edWrap("video", lift, this.videoTile(), "r-video c-video") : nothing}</div>
 </div>`;
   }
   /** The week at a glance: seven days, the flight and plans marked, Pik's week headline. Tap for the full week. */
@@ -3411,8 +3463,8 @@ ${this.toast ? html`<div class="toast" role="status">${this.toast}</div>` : noth
       else {
         const i = pin ? 0 : this.storyAt0(list);
         const s = list[i];
-        const dark = ["energy", "cellar", "night", "trail"].includes(s.theme);
-        const BG: Record<string, string> = { morning: "linear-gradient(180deg, #F7E3C8 0%, #F3EADD 70%)", energy: "#0F1720", garden: "#EEF0E4", cellar: "radial-gradient(ellipse at 70% 30%, #4A2A22 0%, #2B1A16 55%, #1C110E 100%)", night: "radial-gradient(ellipse at 30% 20%, #26305A 0%, #1B2240 45%, #121730 100%)", trail: "linear-gradient(180deg, #F2C48D 0%, #D98E5B 38%, #6E5A6B 70%, #2E3340 100%)" };
+        const dark = ["energy", "cellar", "night", "trail", "music"].includes(s.theme);
+        const BG: Record<string, string> = { morning: "linear-gradient(180deg, #F7E3C8 0%, #F3EADD 70%)", energy: "#0F1720", garden: "#EEF0E4", cellar: "radial-gradient(ellipse at 70% 30%, #4A2A22 0%, #2B1A16 55%, #1C110E 100%)", night: "radial-gradient(ellipse at 30% 20%, #26305A 0%, #1B2240 45%, #121730 100%)", music: "#17131F", trail: "linear-gradient(180deg, #F2C48D 0%, #D98E5B 38%, #6E5A6B 70%, #2E3340 100%)" };
         body = html`<div class="amb" style=${"background: " + (BG[s.theme] || "#F3EADD")} @click=${() => this.wake()}>${s.render()}${s.id !== "night" ? this.sfoot(list, i, dark) : nothing}</div>`;
       }
     } else body = this.homeLayer();

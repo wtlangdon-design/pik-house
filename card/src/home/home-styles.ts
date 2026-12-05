@@ -1538,8 +1538,37 @@ button[disabled]{cursor:not-allowed}
 /* bottle photos sit on white so they don't depend on blending (the kitchen screen showed their white boxes) */
 .niche:has(img){background:#fff}
 .varch:has(img.vimg){background:#fff}
-/* the kitchen screen's own apps, from the music tile */
-.mapps{display:flex;gap:6px;margin-top:auto;padding-top:8px;position:relative;z-index:2;flex-wrap:wrap}
-.mapp{all:unset;box-sizing:border-box;cursor:pointer;font-size:12px;font-weight:600;color:#F5EFF8;background:#3A2F4A;border-radius:999px;padding:6px 12px}
-.mapp:active{background:#4C3F60}
+/* energy page: every surface solid (no see-through panels, no fading pulse) */
+.ebchart{background:#18212A!important;border-color:#27313B!important}
+.edaily div{background:#1B242D!important;border-color:#29323B!important}
+.hn .ico{opacity:1!important}.hn.dim{opacity:1!important}.hn.dim b{color:#9AA5B1!important}.hn.dim .hk,.hn.dim .hs{color:#76818D!important}.hn.dim .ico{color:#6C7884!important}
+.ebig .edot::before{animation:none!important;display:none}
+.elegend i.ghost{background:#8A7140!important}
+/* cellar page: the bottles open their details */
+.rack .niche,.wbig .niche{cursor:pointer}
+.wtap{font-size:14px;color:#BFA9A2;margin-top:-4px}
+/* now playing on the kitchen screen */
+.npstory{flex-direction:row;align-items:center;gap:56px;padding:40px 72px 0!important;color:#F4EFF8}
+.npart{flex:none;width:min(46vh,440px);aspect-ratio:1;border-radius:24px;overflow:hidden;background:#241D30}
+.npart img{width:100%;height:100%;object-fit:cover;display:block}
+.npblank{display:flex;width:100%;height:100%;align-items:center;justify-content:center}.npblank svg{width:72%;height:72%}
+.npinfo{flex:1;min-width:0;display:flex;flex-direction:column;gap:10px}
+.nptitle{color:#fff;font-size:clamp(40px,6vw,72px)!important;line-height:1.02}
+.npartist{font-size:26px;color:#E2D8F0}.npalbum{font-size:17px;color:#A99CBD}
+.npprog{margin-top:18px;max-width:640px}.npbar{height:6px;border-radius:3px;background:#3A3148}.npbar i{display:block;height:100%;border-radius:3px;background:#F4EFF8}
+.nptimes{display:flex;justify-content:space-between;font-size:14px;color:#A99CBD;margin-top:8px;font-variant-numeric:tabular-nums}
+.npctl{display:flex;align-items:center;gap:22px;margin-top:14px}
+.npb{all:unset;box-sizing:border-box;cursor:pointer;width:68px;height:68px;border-radius:50%;background:#2E2640;color:#fff;display:flex;align-items:center;justify-content:center}
+.npb.big{width:92px;height:92px;background:#fff;color:#221A33}.npb:active{background:#463B5C}.npb.big:active{background:#E4DCEE}
+.npopen{all:unset;box-sizing:border-box;cursor:pointer;align-self:flex-start;margin-top:22px;font-size:16px;font-weight:600;color:#F5EFF8;background:#3A2F4A;border-radius:999px;padding:12px 22px}
+.npopen:active{background:#4C3F60}
+/* Prime Video on the kitchen screen */
+.hyr>.r-video{flex:none}
+.vtile{display:flex;align-items:center;gap:10px;padding:14px 16px;background:#1D2A33;color:#EAF3F7}
+.vmain{all:unset;box-sizing:border-box;cursor:pointer;flex:1;min-width:0;display:flex;align-items:center;gap:14px}
+.vic{flex:none;width:44px;height:44px;border-radius:14px;background:#1A98FF;color:#fff;display:flex;align-items:center;justify-content:center}
+.vtx{display:flex;flex-direction:column;min-width:0;gap:2px}.vtx .eb{color:#9FC3D6}
+.vtx b{font-family:var(--serif);font-weight:400;font-size:24px;line-height:1.05;color:#fff;overflow-wrap:anywhere}
+.vsub{font-size:13px;color:#A9C2CE}
+.vtile .rb{flex:none;border:0;background:#fff;color:#1D2A33}
 `;
