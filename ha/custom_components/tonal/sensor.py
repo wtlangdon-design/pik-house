@@ -165,7 +165,9 @@ class Plan(Base):
         today = dt_util.now().date().isoformat()
         for d in self._days():
             if d["date"] == today:
-                return d["tiles"][0]["title"][:250] if d["tiles"] else "Rest day"
+                # a program day has a PROGRAM_WORKOUT; other days only carry Tonal's recovery suggestions
+                prog = [t for t in d["tiles"] if t["type"] == "PROGRAM_WORKOUT"]
+                return prog[0]["title"][:250] if prog else "Rest day"
         return None
 
     @property
