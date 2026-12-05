@@ -1447,4 +1447,29 @@ button[disabled]{cursor:not-allowed}
 .hyf.tight .f-plants .eds,.hyf.tight .f-plants .edscale{display:none}
 .hyf.tight .hmapw{min-height:100px}
 .hyf.tight .edhike .eds{display:none}
+/* classic tiles inside the new home: fill their slot */
+.hyed.c-hikes>.tile,.hyed.c-cellar>.tile,.hyed.c-music>.tile{flex:1 1 auto;min-height:0;width:100%}
+.hyed.c-hikes .htile.big .hwhy{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.hym>.m-cellar{flex:0 0 auto}
+.hym>.m-cellar .tile.wall.vc{min-height:150px;max-height:230px}
+.hym>.m-energy{flex:1 1 0}
+.lweek{display:flex;min-height:0;flex:0 1 auto;margin-top:12px}
+.lweek>.tile{flex:1}
+/* Up next: the tick-off circle sits in the middle of its row and reads as a checkbox */
+.nrow>.nck{align-self:center;margin-top:0}
+.nck:not(.on):not(.pend)::after{content:"";position:absolute;left:7px;top:3px;width:6px;height:11px;border:solid #D9CDBD;border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
+/* plant story: the key card keeps its own height instead of spilling over the card above */
+.pgrid{grid-auto-rows:minmax(min-content,1fr)}
+.pkey{overflow:hidden}
+/* hike story without a map: the two trails side by side across the page */
+.hbody.nomap{grid-template-columns:minmax(0,1fr)}
+.hbody.nomap .hcards{grid-template-columns:1fr 1fr;align-content:start}
+.hbody.nomap .hcard{min-height:280px}
+.hlb{align-self:flex-start;background:#F6C46A;color:#3A230F;font-weight:700;font-size:15px;border-radius:999px;padding:5px 14px}
+/* simpler effects (kitchen screen): no grain overlays, frosted glass or looping animation */
+:host([lite]) *,:host([lite]) *::before,:host([lite]) *::after{animation-iteration-count:1!important;transition:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;will-change:auto!important}
+:host([lite]) .home.hy::after,:host([lite]) .ed::before{display:none!important}
+:host([lite]) .varch .vimg,:host([lite]) .niche img{mix-blend-mode:normal!important}
+:host([lite]) .hrow,:host([lite]) .hcard{background:rgba(24,20,30,.62)}
+:host([lite]) .pcard{background:rgba(252,248,241,.9)}
 `;

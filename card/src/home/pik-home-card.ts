@@ -1917,9 +1917,9 @@ ${w.lines.length ? html`<div class="wkpik"><span class="eb">From Pik</span>${w.l
     const d = `M0 40 L0 ${y(0.06)} L14 ${y(0.22 + j(1) * 0.02)} L24 ${y(0.4)} L34 ${y(0.55 + j(2) * 0.03)} L44 ${y(0.78)} L54 ${y(0.92 + j(3) * 0.01)} L60 ${y(1)} L68 ${y(0.86)} L78 ${y(0.6 + j(4) * 0.03)} L88 ${y(0.42)} L100 ${y(0.18)} L100 40 Z`;
     return html`<svg class="hhill" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true">${svg`<path d=${d} fill="rgba(255,236,214,.26)"></path><path d=${d.replace(/^M0 40 L/, "M").replace(/ L100 40 Z$/, "")} fill="none" stroke="#FFE3C4" stroke-width="1.6" vector-effect="non-scaling-stroke" stroke-linejoin="round"></path><circle cx="60" cy=${top} r="2.2" fill="#FFF7EC"></circle>`}</svg>`;
   }
-  private hikesTile(): TemplateResult {
+  private hikesTile(force = false): TemplateResult {
     const hs = this.hikes();
-    const big = this.tsize === "L";
+    const big = force || this.tsize === "L";
     // about how long each takes: 2.5 mph plus half an hour per 1,000 ft of climb
     const hours = (h: Hike) => (h.miles ? h.miles / 2.5 : 0) + (h.gain ? (h.gain / 1000) * 0.5 : 0);
     const dur = (x: number) => { const m = Math.round((x * 60) / 15) * 15; return m < 60 ? m + " min" : Math.floor(m / 60) + (m % 60 ? ":" + p2(m % 60) : "") + " hr"; };
@@ -1979,14 +1979,23 @@ ${big && h.why && !h.done ? html`<span class="hwhy">${h.why}</span>` : nothing}<
 <div class="hrbtns">${h.done ? html`<button type="button" @click=${undo}>We didn't go</button>` : html`<button type="button" @click=${() => save(0)}>No stars</button>`}<button type="button" @click=${close}>Cancel</button></div>
 </div>`;
   }
+  /** "Leave by 12:33 PM" for a weekend day when the hike still fits before dark (drive + estimate + 30 min buffer). */
+  private hikeLeave(h: Hike): string {
+    const set = Date.parse(String(this.S(this.C.sun)?.attributes.next_setting || ""));
+    const hr = (h.miles ? h.miles / 2.5 : 0) + (h.gain ? (h.gain / 1000) * 0.5 : 0);
+    const wd = new Date(this.now).getDay();
+    if (h.done || !hr || !isFinite(set) || set - this.now > 14 * 3600e3 || (wd !== 6 && wd !== 0)) return "";
+    const lb = set - 30 * 60e3 - hr * 3600e3 - (h.drive || 0) * 60e3;
+    return lb < this.now ? "Too late to finish before dark today" : "Leave by " + hmA(new Date(lb)) + " today";
+  }
   private hikeStory(): TemplateResult {
     const hs = this.hikes();
     const fc = hs[0] && hs[0].forecast;
     return html`<div class="story hikestory">${ridge(true)}
 <div class="kicker" style="color: #8A4320">This weekend · AllTrails${fc ? " · " + fc : ""}</div>
 <div class="h1" style="font-size: 54px; color: #2B1A12">${hs.length > 1 ? "Two ways to get outside" : "One way to get outside"}</div>
-<div class="hbody"><div class="hcards">${hs.map((h) => html`<button type="button" class="hcard" @click=${(ev: Event) => { ev.stopPropagation(); this.openHike(h); }}>
-<span class="hkind"><i class=${"hpin " + (h.kind === "moderate" ? "mod" : "easy")}>${hs.indexOf(h) + 1}</i>${h.kind === "moderate" ? "Moderate" : "Easier"}</span><div class="hname">${h.name}</div><div class="hst">${this.hikeStats(h)}</div>${h.why ? html`<div class="hwhy">${h.why}</div>` : nothing}<span class="hgo">Open in AllTrails ›</span></button>`)}</div>${((mt) => (mt.length ? html`<div class="hsmaps"><div class="hsmap" data-mapbox="story">${this._mapBox.story ? trailMap(mt, this._mapBox.story[0], this._mapBox.story[1], { home: this.homeLL(), pad: 34, bleed: 0, flat: true }) : nothing}<span class="hsml">The trails and home</span></div></div>` : nothing))(this.mapTrails(hs))}</div></div>`;
+<div class=${"hbody" + (this.mapTrails(hs).length ? "" : " nomap")}><div class="hcards">${hs.map((h) => html`<button type="button" class="hcard" @click=${(ev: Event) => { ev.stopPropagation(); this.openHike(h); }}>
+<span class="hkind"><i class=${"hpin " + (h.kind === "moderate" ? "mod" : "easy")}>${hs.indexOf(h) + 1}</i>${h.kind === "moderate" ? "Moderate" : "Easier"}</span><div class="hname">${h.name}</div><div class="hst">${this.hikeStats(h)}</div>${h.why ? html`<div class="hwhy">${h.why}</div>` : nothing}${((lb) => (lb ? html`<span class="hlb">${lb}</span>` : nothing))(this.hikeLeave(h))}<span class="hgo">Open in AllTrails ›</span></button>`)}</div>${((mt) => (mt.length ? html`<div class="hsmaps"><div class="hsmap" data-mapbox="story">${this._mapBox.story ? trailMap(mt, this._mapBox.story[0], this._mapBox.story[1], { home: this.homeLL(), pad: 34, bleed: 0, flat: true }) : nothing}<span class="hsml">The trails and home</span></div></div>` : nothing))(this.mapTrails(hs))}</div></div>`;
   }
 
   private energyStory(): TemplateResult {
@@ -2216,6 +2225,7 @@ ${busy ? html`<div class="lhead">${halo}<div class="lhtx">${top}</div></div>${ch
 ${this.weekNote()}
 </div>
 ${this.nowPanel(today, feed, this.hy ? this._hyShown : main.concat(stack).map((t) => t.id))}
+${this.hy && roomy && !this.narrow && (this.calEvents.length || this.week()) ? html`<div class="lweek">${this.weekMini()}</div>` : nothing}
 <div class="leftfoot">
 ${v ? html`<button type="button" class=${"chip" + (this.muted ? " on" : "")} aria-pressed=${this.muted ? "true" : "false"} @click=${() => this.toggleMic()}>${this.muted ? "Mic off" : "Mic on"}</button>` : nothing}
 <button type="button" class="chip" @click=${() => { this.sheet = "notes"; this.requestUpdate(); }}>Pik's notes${sug ? html` <b style="color: var(--clay)">· ${sug} new</b>` : nothing}</button>
@@ -2315,6 +2325,7 @@ ${on.length ? on.map((r) => html`<div class="rule"><div class="rw">${r.words}<sm
 ${tops.length ? html`<div class="bars">${tops.slice(0, 8).map((t) => html`<div class="lbar"><span>${TOPIC_NAME[t.k]}</span><span class="tk"><i style=${"left: 50%; width: " + (Math.abs(t.v) / max) * 50 + "%; background: " + (t.v >= 0 ? "#5E8A5A" : "#E39B4B") + (t.v < 0 ? "; left: " + (50 - (Math.abs(t.v) / max) * 50) + "%" : "")}></i></span><span style="color: var(--mute); text-align: right">${t.v >= 0 ? "more" : "less"}</span></div>`)}</div>`
       : html`<div class="empty">Still learning. Give it a week or two of use.</div>`}
 <div class="eb" style="margin-top: 22px">This screen</div>
+<div style="display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px"><button type="button" class=${"chip" + (this.lite ? " on" : "")} aria-pressed=${this.lite ? "true" : "false"} @click=${() => this.setLite(!this.lite)}>Simpler effects${this.lite ? " · on" : ""}</button></div>
 <p style="font-size: 15px; color: var(--mute2); line-height: 1.5; margin: 8px 0 12px">${this.devLayout === "new" ? "This screen is previewing the new home. The other screens are unchanged." : this.devLayout === "classic" ? "This screen is set to the classic home." : this.hy ? "This screen shows the new home, like the rest of the house." : "This screen shows the classic home, like the rest of the house."}</p>
 <div style="display: flex; gap: 10px; flex-wrap: wrap">${this.hy ? html`<button type="button" class="chip" @click=${() => this.setDevLayout("classic")}>Use the classic home here</button>` : html`<button type="button" class="chip on" @click=${() => this.setDevLayout("new")}>Preview the new home here</button>`}${this.devLayout ? html`<button type="button" class="chip" @click=${() => this.setDevLayout("")}>Follow the house setting</button>` : nothing}</div>
 </div></div></div>`;
@@ -2539,15 +2550,16 @@ ${this.cmdNote("light:" + id, "insheet")}
     this._accents = 0;
     const e = this.energy();
     const pl = this.hyPlanStable(busyCal);
-    this._hyShown = [...pl.feat, ...pl.mid, ...pl.strips, ...pl.under, "outside"];
+    this._hyShown = [...pl.feat, ...pl.mid, ...pl.strips, ...pl.under, "outside", ...(this.cellarItems.length ? ["cellar"] : [])];
     const mp = this.C.echo && this.S(this.C.echo.media_player);
     const playing = !!mp && mp.state === "playing";
     const feat = (id: string): TemplateResult => {
       const hero = pl.mode === "priority";
       if (id === "trip") return this.edWrap(id, lift, this.edTrip(hero), "f-trip" + (hero ? " hero" : ""));
       if (id === "plants") return this.edWrap(id, lift, this.edPlants(true, pl.mode === "busy"), "f-plants");
-      if (id === "hikes") return this.edWrap(id, lift, this.edHikes(), "f-hikes");
-      if (id === "cellar") return this.edWrap(id, lift, this.edCellar(), "f-cellar");
+      // the richer cards from the classic home: trail notes, drive and leave-by on dark cards
+      if (id === "hikes") return this.edWrap(id, lift, this.hikesTile(true), "f-hikes c-hikes");
+      if (id === "cellar") return this.edWrap(id, lift, this.cellarTile(), "f-cellar c-cellar");
       if (id === "smoker") return this.edWrap(id, lift, this.edSmoker(), "f-smoker");
       if (id === "deliveries") return this.edWrap(id, lift, this.edDeliveries(), "f-del");
       if (id === "dinners") return this.edWrap(id, lift, this.edDinners(), "f-din");
@@ -2559,12 +2571,15 @@ ${this.cmdNote("light:" + id, "insheet")}
     const third0 = pl.mode === "quiet" ? (this.tripAhead() ? "ahead" : this.week() ? "week" : "") : this.week() || this.calEvents.length ? "week" : "";
     // never the same plan twice: if the week is on screen, its flight is too
     const third = pl.feat.includes(third0) ? (third0 === "ahead" ? "week" : "") : pl.feat.includes("week") && third0 === "ahead" ? "" : third0;
-    const mids = pl.mid.filter((x) => x !== "week" && x !== "ahead").concat(third ? [third] : []);
+    // the cellar sits under energy when it isn't featured, so the middle column isn't one tall, mostly empty chart
+    const cel = this.cellarItems.length && !pl.feat.includes("cellar") && pl.mode !== "busy" ? ["cellar"] : [];
+    const mids = pl.mid.filter((x) => x !== "week" && x !== "ahead").concat(cel, third && !cel.length ? [third] : []);
     const mid = (id: string): TemplateResult => {
       if (id === "plants") return this.edWrap(id, lift, this.edPlants(), "m-plants");
       if (id === "energy" && e) return this.edWrap(id, lift, this.edEnergy(e), "m-energy");
       if (id === "week") return this.edWrap(id, lift, this.edWeek(), "m-week");
       if (id === "ahead") return this.edWrap(id, lift, this.edAhead(), "m-ahead");
+      if (id === "cellar") return this.edWrap(id, lift, this.cellarTile(), "m-cellar c-cellar");
       return html``;
     };
     const strips = pl.mode === "busy" ? pl.strips.filter((x) => x !== "ahead").slice(0, 1) : [];
@@ -2574,7 +2589,7 @@ ${this.cmdNote("light:" + id, "insheet")}
 <div class=${"hyr" + (this._tight.rail ? " tight" : "")}>${this.S(this.C.thermostat) ? this.edWrap("inside", lift, this.edInside(), "r-inside") : nothing}
 ${this.S(this.C.weather) ? this.edWrap("weather", lift, this.edOutside(), "r-out") : nothing}
 ${(this.C.lights || []).length ? this.edWrap("lights", lift, this.edLights(), "r-lights") : nothing}
-${mp ? this.edWrap("music", lift, this.edMusic(), "r-music") : nothing}</div>
+${mp ? this.edWrap("music", lift, this.musicTile(), "r-music c-music") : nothing}</div>
 </div>`;
   }
   /** The week at a glance: seven days, the flight and plans marked, Pik's week headline. Tap for the full week. */
@@ -3315,7 +3330,24 @@ ${rest.length ? html`<div class="ph-lbl">Plans and picks</div>
 </div>`;
   }
 
+  /** Simpler effects: no grain overlays, frosted glass or looping animation. Some Android wall screens leave white
+   *  scraps behind when they redraw those. On by default for a large screen in the Home Assistant Android app;
+   *  each screen can switch it in Pik's notes. */
+  private get lite(): boolean {
+    let v: string | null = null;
+    try { v = localStorage.getItem("pik-lite"); } catch { /* storage blocked */ }
+    if (v === "1") return true;
+    if (v === "0") return false;
+    const ua = navigator.userAgent || "";
+    return /Android/i.test(ua) && (/; wv\)/.test(ua) || /Home ?Assistant/i.test(ua)) && Math.max(window.innerWidth, window.innerHeight) >= 1100;
+  }
+  private setLite(on: boolean): void {
+    try { localStorage.setItem("pik-lite", on ? "1" : "0"); } catch { /* storage blocked */ }
+    this.flash(on ? "Simpler effects on for this screen" : "Full effects on for this screen");
+    this.requestUpdate();
+  }
   render() {
+    this.toggleAttribute("lite", this.lite);
     if (this.narrow && this.H) return html`<div class="root phone" @keydown=${this.onKey} @pointerdown=${() => { this.touched = Date.now(); }}>${this.phoneLayer()}
 ${this.pinned ? this.phoneStory() : nothing}
 ${this.sheet === "energy" ? this.energySheet() : nothing}
