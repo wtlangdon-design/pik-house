@@ -1604,4 +1604,7 @@ button[disabled]{cursor:not-allowed}
 .hyg .hyr>.r-music,.hyg.playing .hyr>.r-music,.hyr>.r-video{flex:0 0 auto!important;min-height:0!important}
 .hyg .hyr>.r-out{flex:1 1 0;min-height:96px}
 .hyr.tight .edout .edsun{display:none}
+.rvid.on .rvic{display:none}.rvid.on{padding:12px 14px}.rvid.on .rvtx b{font-size:19px}.rvid.on .rmb{background:#F5EFF8;color:#0F2433}
+.rmart{width:56px!important;height:56px!important}.rmtitle{font-size:22px}
+.hyr.tight .rmus{padding-top:10px;padding-bottom:12px;gap:8px}.hyr.tight .rmart{width:44px!important;height:44px!important}.hyr.tight .rmb{width:34px;height:34px}.hyr.tight .rmb.big{width:42px;height:42px}
 `;

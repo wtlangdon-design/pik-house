@@ -2156,8 +2156,8 @@ ${this.cmdNote("music", "dark mus")}
     return html`<div class=${"tile rvid" + (on ? " on" : "")}>
 <button type="button" class="rvmain" @click=${() => this.open("music", () => this.openApp(c.video))} aria-label=${on ? (t || "Prime Video") : "Prime Video"}>
 <span class="rvic" aria-hidden="true"><svg viewBox="0 0 24 24">${svg`<path d="M8 5.5 L19 12 L8 18.5 Z" fill="currentColor"></path>`}</svg></span>
-<span class="rvtx"><span class="eb">${playing ? "Watching" : on ? "Paused" : "Watch"}</span><b>${t || "Prime Video"}</b>${t ? html`<span class="rvsub">Prime Video</span>` : nothing}</span></button>
-${on ? html`<button type="button" class="rmb big" aria-label=${playing ? "Pause" : "Play"} @click=${() => this.mediaCmd(playing ? "media_pause" : "media_play", SCREEN_VIDEO)}>${playing ? P("M2 1 h3.5 v12 h-3.5 Z M8.5 1 h3.5 v12 h-3.5 Z") : P("M3 1 L12 7 L3 13 Z")}</button>` : nothing}
+<span class="rvtx"><span class="eb">${playing ? "Watching" : on ? "Paused" : "Watch"}</span><b>${t || "Prime Video"}</b></span></button>
+${on ? html`<button type="button" class="rmb" aria-label=${playing ? "Pause" : "Play"} @click=${() => this.mediaCmd(playing ? "media_pause" : "media_play", SCREEN_VIDEO)}>${playing ? P("M2 1 h3.5 v12 h-3.5 Z M8.5 1 h3.5 v12 h-3.5 Z") : P("M3 1 L12 7 L3 13 Z")}</button>` : nothing}
 ${this.cmdNote("video", "dark")}
 </div>`;
   }
