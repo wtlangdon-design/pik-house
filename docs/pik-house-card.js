@@ -2980,9 +2980,10 @@ button[disabled]{cursor:not-allowed}
 /* classic tiles inside the new home: fill their slot */
 .hyed.c-hikes>.tile,.hyed.c-cellar>.tile,.hyed.c-music>.tile{flex:1 1 auto;min-height:0;width:100%}
 .hyed.c-hikes .htile.big .hwhy{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.hym>.m-cellar{flex:0 0 auto}
-.hym>.m-cellar .tile.wall.vc{min-height:150px;max-height:230px}
-.hym>.m-energy{flex:1 1 0}
+.hym>.m-energy{flex:0 1 auto}
+.hym>.m-energy .edsvgw{max-height:170px}
+.hym>.m-cellar{flex:1 1 0;min-height:150px}
+.hym>.m-cellar .tile.wall.vc{min-height:150px}
 .lweek{display:flex;min-height:0;flex:0 1 auto;margin-top:12px}
 .lweek>.tile{flex:1}
 /* Up next: the tick-off circle sits in the middle of its row and reads as a checkbox */
