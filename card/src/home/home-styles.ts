@@ -1661,4 +1661,7 @@ button[disabled]{cursor:not-allowed}
 .hyg .hym>.m-week .edwlist span{font-size:17px;padding:10px 0}
 .hyg .hym>.m-week .edwlist small{font-size:14px}
 .hyg .hym>.m-week .edwlist i{font-size:12px}
+.hyg .hym>.m-week .edwlist span{white-space:normal;align-items:flex-start}
+.hyg .hym>.m-week .edwlist em{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.25}
+.hyg .hym>.m-week .edwlist i,.hyg .hym>.m-week .edwlist small{padding-top:3px}
 `;
