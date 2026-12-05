@@ -127,22 +127,22 @@ export function energyChart(h: DayHist | null, now: number, w: number, ht: numbe
   const ticks = [6, 9, 12, 15, 18, 21];
   return html`<span class="echw"><svg viewBox=${`0 0 ${w} ${ht}`} width="100%" height="100%" preserveAspectRatio="none" aria-hidden="true" style="display: block; overflow: visible">${svg`
 <defs>
-<linearGradient id=${id + "a"} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFC861" stop-opacity=".85"></stop><stop offset=".55" stop-color="#F59A3C" stop-opacity=".35"></stop><stop offset="1" stop-color="#F59A3C" stop-opacity="0"></stop></linearGradient>
+<linearGradient id=${id + "a"} x1="0" y1="0" x2="0" y2="1">${opts.big ? svg`<stop offset="0" stop-color="#DCAF59"></stop><stop offset=".55" stop-color="#654B30"></stop><stop offset="1" stop-color="#18212A"></stop>` : svg`<stop offset="0" stop-color="#FFC861" stop-opacity=".85"></stop><stop offset=".55" stop-color="#F59A3C" stop-opacity=".35"></stop><stop offset="1" stop-color="#F59A3C" stop-opacity="0"></stop>`}</linearGradient>
 <linearGradient id=${id + "s"} x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFB25A"></stop><stop offset=".5" stop-color="#FFE08A"></stop><stop offset="1" stop-color="#FFB25A"></stop></linearGradient>
 </defs>
-${opts.big ? svg`${ticks.map((hh) => { const x = X(d0.getTime() + hh * 3600e3); return svg`<line x1=${x} x2=${x} y1=${padT} y2=${ht - padB} stroke="#fff" stroke-opacity=".07"></line><text x=${x} y=${ht - 6} text-anchor="middle" font-family="Instrument Sans, sans-serif" font-size="12" fill="#9FB0C4">${hh === 12 ? "noon" : (hh > 12 ? hh - 12 : hh) + (hh >= 12 ? "p" : "a")}</text>`; })}` : nothing}
-<line x1=${padL} x2=${w - padR} y1=${ht - padB} y2=${ht - padB} stroke="#fff" stroke-opacity=".14"></line>
-${ysp.length ? svg`<path d=${smooth(ysp) + ` L${ysp[ysp.length - 1][0].toFixed(1)} ${ht - padB} L${ysp[0][0].toFixed(1)} ${ht - padB} Z`} fill="#FFC861" fill-opacity=".035"></path><path d=${smooth(ysp)} fill="none" stroke="#FFC861" stroke-opacity=".28" stroke-width=${opts.big ? 1.6 : 1.2}></path>` : nothing}
+${opts.big ? svg`${ticks.map((hh) => { const x = X(d0.getTime() + hh * 3600e3); return svg`<line x1=${x} x2=${x} y1=${padT} y2=${ht - padB} stroke="#283139"></line><text x=${x} y=${ht - 6} text-anchor="middle" font-family="Instrument Sans, sans-serif" font-size="12" fill="#9FB0C4">${hh === 12 ? "noon" : (hh > 12 ? hh - 12 : hh) + (hh >= 12 ? "p" : "a")}</text>`; })}` : nothing}
+<line x1=${padL} x2=${w - padR} y1=${ht - padB} y2=${ht - padB} stroke=${opts.big ? "#384048" : "#fff"} stroke-opacity=${opts.big ? 1 : 0.14}></line>
+${ysp.length ? svg`<path d=${smooth(ysp) + ` L${ysp[ysp.length - 1][0].toFixed(1)} ${ht - padB} L${ysp[0][0].toFixed(1)} ${ht - padB} Z`} fill=${opts.big ? "none" : "#FFC861"} fill-opacity=".035"></path><path d=${smooth(ysp)} fill="none" stroke=${opts.big ? "#595039" : "#FFC861"} stroke-opacity=${opts.big ? 1 : 0.28} stroke-width=${opts.big ? 1.6 : 1.2}></path>` : nothing}
 ${area ? svg`<path d=${area} fill=${`url(#${id}a)`}></path>
-<path d=${smooth(sp)} fill="none" stroke="#FFC861" stroke-width=${opts.big ? 12 : 8} stroke-opacity=".16" stroke-linecap="round" stroke-linejoin="round"></path>
+<path d=${smooth(sp)} fill="none" stroke=${opts.big ? "#3D3C33" : "#FFC861"} stroke-width=${opts.big ? 12 : 8} stroke-opacity=${opts.big ? 1 : 0.16} stroke-linecap="round" stroke-linejoin="round"></path>
 <path d=${smooth(sp)} fill="none" stroke=${`url(#${id}s)`} stroke-width=${opts.big ? 2.6 : 2} stroke-linecap="round"></path>` : nothing}
-${lp.length ? svg`<path d=${smooth(lp)} fill="none" stroke="#DDE7F3" stroke-opacity=".4" stroke-width=${opts.big ? 1.8 : 1.4}></path>` : nothing}
-${(opts.big || opts.pctLine) && pp.length ? svg`<path d=${smooth(pp)} fill="none" stroke="#8EDB9A" stroke-width=${opts.big ? 2 : 1.4} stroke-opacity=${opts.big ? 0.9 : 0.6}></path>`: nothing}
+${lp.length ? svg`<path d=${smooth(lp)} fill="none" stroke=${opts.big ? "#67707A" : "#DDE7F3"} stroke-opacity=${opts.big ? 1 : 0.4} stroke-width=${opts.big ? 1.8 : 1.4}></path>` : nothing}
+${(opts.big || opts.pctLine) && pp.length ? svg`<path d=${smooth(pp)} fill="none" stroke=${opts.big ? "#82C88F" : "#8EDB9A"} stroke-width=${opts.big ? 2 : 1.4} stroke-opacity=${opts.big ? 1 : 0.6}></path>`: nothing}
 ${opts.big && pp.length ? svg`
-${[0, 50, 100].map((v) => svg`<text x=${w - padR + 6} y=${YP(v) + 4} font-family="Instrument Sans, sans-serif" font-size="11" fill="#8EDB9A" fill-opacity=".8">${v}%</text>`)}
+${[0, 50, 100].map((v) => svg`<text x=${w - padR + 6} y=${YP(v) + 4} font-family="Instrument Sans, sans-serif" font-size="11" fill="#76BA83">${v}%</text>`)}
 ${[0, peak / 1.15 / 2, peak / 1.15].map((v) => svg`<text x=${padL - 6} y=${Y(v) + 4} text-anchor="end" font-family="Instrument Sans, sans-serif" font-size="11" fill="#9FB0C4">${v.toFixed(v < 10 ? 1 : 0)}</text>`)}
 <text x=${padL - 6} y=${padT - 4} text-anchor="end" font-family="Instrument Sans, sans-serif" font-size="10" fill="#9FB0C4">kW</text>` : nothing}
-${showNow ? svg`<line x1=${nx} x2=${nx} y1=${padT} y2=${ht - padB} stroke="#fff" stroke-opacity=".18"></line>` : nothing}
+${showNow ? svg`<line x1=${nx} x2=${nx} y1=${padT} y2=${ht - padB} stroke=${opts.big ? "#424950" : "#fff"} stroke-opacity=${opts.big ? 1 : 0.18}></line>` : nothing}
 `}</svg>${showNow ? html`<span class=${"edot" + (opts.big ? " big" : "")} style=${`left: ${((nx / w) * 100).toFixed(2)}%; top: ${((ny / ht) * 100).toFixed(2)}%`} aria-hidden="true"></span>` : nothing}</span>`;
 }
 
@@ -201,6 +201,7 @@ export function groupRing(g: { room: string; m: number; thr: number; dry: boolea
 const LINE_ICONS: Record<string, string> = {
   trip: "M3 11l18-8-8 18-2-8-8-2zM11 13l5-5",
   home: "M3 10l9-7 9 7v11h-7v-7h-4v7H3z",
+  tv: "M3 5h18v12H3zM8 21h8M10 8.5l5 2.5-5 2.5z",
   plants: "M12 22v-9m0 3C5 16 3 9 4 5c5 0 8 3 8 8 0-6 3-9 8-10 1 7-1 11-8 13z",
   cellar: "M7 3h10l1 6a6 6 0 0 1-12 0zM12 15v6m-5 0h10M6 9h12",
   lights: "M9 18v-3a7 7 0 1 1 6 0v3zM9 21h6",

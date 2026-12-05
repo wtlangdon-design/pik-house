@@ -94,7 +94,15 @@ export class PikCellarCard extends LitElement {
   private broken = new Set<string>();
 
   setConfig(c: CellarConfig): void { this.config = { entity: "todo.wine_cellar", ...c }; if (this.isMock) this.items = MOCK.slice(); }
-  set hass(h: Hass) { this._hass = h; if (!this.isMock && !this.unsub && !this.subscribing) this.subscribe(); }
+  set hass(h: Hass) { this._hass = h; if (!this.isMock && !this.unsub && !this.subscribing) this.subscribe(); this.fromUrl(); }
+  /** The house screen links here with ?wine=<name>: open that bottle's details once the list is in. */
+  private fromUrl(): void {
+    if (location.search.indexOf("wine=") < 0 || !this.items.length) return;
+    const q = (new URLSearchParams(location.search).get("wine") || "").toLowerCase();
+    const u = new URL(location.href); u.searchParams.delete("wine"); history.replaceState(history.state, "", u.pathname + u.search + u.hash);
+    const b = this.bottles().filter((x) => x.name.toLowerCase() === q).sort((x, y) => Number(x.drunk) - Number(y.drunk))[0];
+    if (b) { this.tab = b.drunk ? "drank" : "have"; this.open = b.uid; this.rating = null; this.confirmRemove = false; this.bump(); }
+  }
   get hass(): Hass { return this._hass as Hass; }
   getCardSize(): number { return 12; }
   static getStubConfig(): CellarConfig { return { type: "custom:pik-cellar-card", entity: "todo.wine_cellar" }; }
@@ -110,7 +118,7 @@ export class PikCellarCard extends LitElement {
     if (!c) return;
     this.subscribing = true;
     try {
-      this.unsub = await c.subscribeMessage<{ items: TodoItem[] }>((m) => { this.items = m.items || []; this.bump(); }, { type: "todo/item/subscribe", entity_id: this.config.entity });
+      this.unsub = await c.subscribeMessage<{ items: TodoItem[] }>((m) => { this.items = m.items || []; this.bump(); this.fromUrl(); }, { type: "todo/item/subscribe", entity_id: this.config.entity });
     } catch (e) { this.flash("Couldn't read the cellar list (" + this.config.entity + ")."); } finally { this.subscribing = false; }
   }
   private bottles(): Bottle[] { return this.items.map(parseBottle); }
