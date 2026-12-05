@@ -1495,4 +1495,9 @@ button[disabled]{cursor:not-allowed}
 .pcard{background:#FCF8F1!important}
 .echip{background:#5A5560!important}
 .htile .hsun{display:none}
+/* The paper-grain overlays are SVG noise filters blended over the whole page, and the wine arch has a soft glow: both are
+   the same kind of effect that leaves white scraps on the kitchen screen. Off everywhere. */
+.home.hy::after,.ed::before{display:none!important}
+.varch{box-shadow:inset 0 0 0 1px rgba(255,236,214,.35)!important}
+.varch .vimg,.niche img{mix-blend-mode:normal!important}
 `;
