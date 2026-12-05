@@ -698,7 +698,9 @@ export class PikHomeCard extends LitElement {
     const sents = (a || "").match(/[^.!?]+[.!?]+["”’)]*\s*|[^.!?]+$/g) || [a || ""];
     const out: string[] = [];
     let cur = "";
-    sents.forEach((x) => { const t = x.trim(); if (!t) return; if (cur && (cur + " " + t).length > 120) { out.push(cur); cur = t; } else cur = cur ? cur + " " + t : t; });
+    // the speech bubble on the new home holds about twice what the old center card did
+    const max = this.hy ? 240 : 120;
+    sents.forEach((x) => { const t = x.trim(); if (!t) return; if (cur && (cur + " " + t).length > max) { out.push(cur); cur = t; } else cur = cur ? cur + " " + t : t; });
     if (cur) out.push(cur);
     return out.length ? out : [""];
   }
