@@ -1621,4 +1621,9 @@ button[disabled]{cursor:not-allowed}
 .hyed.c-hikes .htile.big:not(:has(.hmapw)) .hopen{display:flex!important;flex-direction:column;justify-content:center}
 .hyed.c-hikes .htile.big:not(:has(.hmapw)) .hdid{align-self:center}
 .hyed.c-hikes .htile.big>*:not(.ridge):not(.hsun){flex-shrink:0}
+/* stories: a real Home button (tapping anywhere else still goes home too) */
+.shome{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;gap:8px;height:48px;padding:0 22px 0 16px;border-radius:999px;background:#EDE3D4;color:#2A221B;font-size:16px;font-weight:700}
+.shome span{font-size:24px;line-height:1;margin-top:-2px}
+.shome.dk{background:#3A3340;color:#F5EFF8}
+.shome:active{background:#DDD0BE}.shome.dk:active{background:#4A4252}
 `;
