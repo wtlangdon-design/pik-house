@@ -1501,11 +1501,14 @@ button[disabled]{cursor:not-allowed}
 .varch{box-shadow:inset 0 0 0 1px rgba(255,236,214,.35)!important}
 .varch .vimg,.niche img{mix-blend-mode:normal!important}
 /* Hike rows: nothing see-through inside them either (pills, Did it circles, the row edge) */
-.hrow{box-shadow:none!important;border:1px solid #574250}
+.hrow{box-shadow:none!important;border:0!important}
 .hrow .hchip{background:#58434A}
 .hrows>.hrow:nth-child(2) .hchip{background:#4C404B}
 .hrow .hdid{background:#523E48;border-color:#A28A7F}
 .hrows>.hrow:nth-child(2) .hdid{background:#463B47}
 .hrow .hchip.go{background:#F0B25E!important}
 .hrow .hchip.go.late{background:#6A4A4A!important}
+/* the mountain outline behind the hike rows is the last thing overlapping their edges: not drawn on the home tile */
+.hyed.c-hikes .htile>.ridge{display:none}
+.hyed.c-hikes .htile{background:linear-gradient(180deg,#E7A66C 0%,#B8664A 38%,#5B4A5E 72%,#2F3141 100%)}
 `;
