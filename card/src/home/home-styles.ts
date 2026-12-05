@@ -1758,7 +1758,7 @@ button[disabled]{cursor:not-allowed}
 .tnready{font-size:12.5px;color:#A79F95;display:flex;justify-content:space-between;gap:8px}
 .tnready em{font-style:normal;color:#E2B85C;font-weight:700}
 /* tighter still when the slot holds Tonal: energy drops its daily stats row, Tonal its readiness line */
-.hym:has(>.m-flex .edtonal)>.m-energy .estats{display:none!important}
+.hym:has(>.m-flex .edtonal)>.m-energy .edstats{display:none!important}
 .hym>.m-flex .edtonal{gap:6px}
 .hym>.m-flex .edtonal .tnhead{font-size:22px}
 .hym>.m-flex .edtonal .tndays span{height:22px}
