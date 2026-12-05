@@ -1514,7 +1514,7 @@ button[disabled]{cursor:not-allowed}
 .flow{stroke-dasharray:none!important;animation:none!important;stroke-opacity:.45}
 .flow.off{stroke-opacity:.15}
 /* plant page: the plant-name chips stay inside the key card */
-.pkey .namechips{max-height:64px;overflow:hidden}
+.pkey .namechips{max-height:none;overflow:visible}
 /* Home hike tile on the kitchen screen's WebView: separate rounded cards over the gradient, and the mountain outline
    behind them, bring the white scraps back along the card edges (tested Dec 5). One panel, no outline, stays clean.
    The full hike page keeps its mountains and separate cards; it renders cleanly. */
@@ -1617,7 +1617,7 @@ button[disabled]{cursor:not-allowed}
 @media (prefers-reduced-motion: reduce){.halo .pik.p-rest .body,.halo .pik.p-rest .f-rest,.halo .pik.p-rest svg{animation:none!important}}
 /* hikes without a map: the two trail cards share the tile's spare height, content centred in each */
 .hyed.c-hikes .htile.big:not(:has(.hmapw)) .hrows{flex:1 1 auto!important;display:flex;flex-direction:column;min-height:0}
-.hyed.c-hikes .htile.big:not(:has(.hmapw)) .hrow{flex:1 1 0;align-items:stretch}
+.hyed.c-hikes .htile.big:not(:has(.hmapw)) .hrow{flex:1 0 auto;align-items:stretch}
 .hyed.c-hikes .htile.big:not(:has(.hmapw)) .hopen{display:flex!important;flex-direction:column;justify-content:center}
 .hyed.c-hikes .htile.big:not(:has(.hmapw)) .hdid{align-self:center}
 `;
