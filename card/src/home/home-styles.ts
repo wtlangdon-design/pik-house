@@ -1562,13 +1562,57 @@ button[disabled]{cursor:not-allowed}
 .npb.big{width:92px;height:92px;background:#fff;color:#221A33}.npb:active{background:#463B5C}.npb.big:active{background:#E4DCEE}
 .npopen{all:unset;box-sizing:border-box;cursor:pointer;align-self:flex-start;margin-top:22px;font-size:16px;font-weight:600;color:#F5EFF8;background:#3A2F4A;border-radius:999px;padding:12px 22px}
 .npopen:active{background:#4C3F60}
-/* Prime Video on the kitchen screen */
+/* side column: music and Prime Video (solid colours only) */
 .hyr>.r-video{flex:none}
-.vtile{display:flex;align-items:center;gap:10px;padding:14px 16px;background:#1D2A33;color:#EAF3F7}
-.vmain{all:unset;box-sizing:border-box;cursor:pointer;flex:1;min-width:0;display:flex;align-items:center;gap:14px}
-.vic{flex:none;width:44px;height:44px;border-radius:14px;background:#1A98FF;color:#fff;display:flex;align-items:center;justify-content:center}
-.vtx{display:flex;flex-direction:column;min-width:0;gap:2px}.vtx .eb{color:#9FC3D6}
-.vtx b{font-family:var(--serif);font-weight:400;font-size:24px;line-height:1.05;color:#fff;overflow-wrap:anywhere}
-.vsub{font-size:13px;color:#A9C2CE}
-.vtile .rb{flex:none;border:0;background:#fff;color:#1D2A33}
+.tile.rmus{display:flex;flex-direction:column;gap:12px;padding:14px 16px 16px;background:#221A33;color:#F5EFF8;border:0;overflow:hidden}
+.rmhead{display:flex;align-items:center;justify-content:space-between;height:20px}.rmus .eb{color:#D9CBEA}
+.rmmeta{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:10px;min-width:0}
+.rmtop{display:flex;align-items:center;gap:12px;min-width:0}
+.rmart{flex:none;width:64px;height:64px;border-radius:12px;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.rmart img{width:100%;height:100%;object-fit:cover;display:block}.rmart svg{width:80%;height:80%}
+.rmside{display:flex;flex-direction:column;gap:6px;min-width:0;flex:1}.rmside .eq{position:static}
+.rmby{font-size:14px;line-height:1.25;color:#E2D8EE;font-weight:600;overflow-wrap:break-word}
+.rmtitle{font-family:var(--serif);font-weight:400;font-size:24px;line-height:1.06;color:#fff;overflow-wrap:break-word}
+.rmbar{height:4px;border-radius:2px;background:#3A3049;margin-top:auto}.rmbar i{display:block;height:100%;border-radius:2px;background:#F5EFF8}
+.rmctl{display:flex;align-items:center;justify-content:center;gap:16px}
+.rmb{all:unset;box-sizing:border-box;cursor:pointer;flex:none;width:40px;height:40px;border-radius:50%;background:#372C49;color:#fff;display:flex;align-items:center;justify-content:center}
+.rmb.big{width:50px;height:50px;background:#F5EFF8;color:#221A33}
+.rmplay{all:unset;box-sizing:border-box;cursor:pointer;margin-top:auto;height:42px;border-radius:999px;background:#F5EFF8;color:#221A33;font-weight:700;font-size:14px;display:flex;align-items:center;justify-content:center;gap:8px}
+.rmb:active{background:#4A3D60}.rmb.big:active,.rmplay:active{background:#DCD2E8}
+.tile.rvid{display:flex;align-items:center;gap:12px;padding:14px 16px;background:#0F2433;color:#EAF3F7;border:0}
+.rvmain{all:unset;box-sizing:border-box;cursor:pointer;flex:1;min-width:0;display:flex;align-items:center;gap:14px}
+.rvic{flex:none;width:52px;height:52px;border-radius:14px;background:#1A98FF;color:#fff;display:flex;align-items:center;justify-content:center}.rvic svg{width:26px;height:26px}
+.rvtx{display:flex;flex-direction:column;gap:2px;min-width:0}.rvtx .eb{color:#8FC6E8}
+.rvtx b{font-family:var(--serif);font-weight:400;font-size:23px;line-height:1.08;color:#fff;overflow-wrap:break-word}
+.rvid:not(.on) .rvtx b{white-space:nowrap;font-size:22px}.rvic{width:46px!important;height:46px!important}.rvmain{gap:12px!important}
+.rvsub{font-size:13px;color:#9FC0D2}
+/* plants: a Watered button on each dry row */
+.edplant.wb .edbar{grid-template-columns:minmax(0,1fr) 36% 40px 112px}
+.edwbtn{all:unset;box-sizing:border-box;cursor:pointer;height:34px;border-radius:999px;background:#F1D5AC;color:#4E3622;font-weight:700;font-size:13px;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 12px}
+.edwbtn svg{width:14px;height:14px}.edwbtn:active{background:#E2C293}
+.edplant.wb .edbars{gap:8px}
+/* hikes: the two trail cards keep a clear bottom edge, and tighten when the column is short */
+.hyed.c-hikes .hrows{box-shadow:0 0 0 1px #5A4757;border-radius:20px}
+.hyf.tight .f-hikes .hh1{font-size:28px}
+.hyf.tight .f-hikes .htile.big{gap:6px;padding-top:14px}
+.hyf.tight .f-hikes .htile.big .hopen{padding-top:8px;padding-bottom:8px}
+.hyf.tight .f-hikes .htile.big .hwhy{font-size:13px;line-height:1.3;margin-top:4px}
+.hyf.tight .f-hikes .htile.big .hrow b{font-size:26px}
+.rmeb{display:flex;align-items:center;gap:8px}.rmeb .eq{height:14px;gap:2px}.rmeb .eq i{width:3px;animation-name:eqs}
+@keyframes eqs{0%,100%{height:4px}50%{height:14px}}
+.tile.rvid{flex-direction:row}
+.hyg .hyr>.r-music,.hyg.playing .hyr>.r-music,.hyr>.r-video{flex:0 0 auto!important;min-height:0!important}
+.hyg .hyr>.r-out{flex:1 1 0;min-height:96px}
+.hyr.tight .edout .edsun{display:none}
+.rvid.on .rvic{display:none}.rvid.on{padding:12px 14px}.rvid.on .rvtx b{font-size:19px}.rvid.on .rmb{background:#F5EFF8;color:#0F2433}
+.rmart{width:56px!important;height:56px!important}.rmtitle{font-size:22px}
+.hyr.tight .rmus{padding-top:10px;padding-bottom:12px;gap:8px}.hyr.tight .rmart{width:44px!important;height:44px!important}.hyr.tight .rmb{width:34px;height:34px}.hyr.tight .rmb.big{width:42px;height:42px}
+/* Pik at rest on the home screen: breathes, glances around, and now and then turns a full circle */
+.halo .pik.p-rest .body{transform-origin:128px 194px;animation:pkBreathe 4.8s ease-in-out infinite}
+.halo .pik.p-rest .f-rest{animation:pkLook 17s ease-in-out infinite}
+.halo .pik.p-rest svg{transform-origin:50% 60%;animation:pkTwirl 46s ease-in-out infinite}
+@keyframes pkBreathe{0%,100%{transform:scale(1,1)}50%{transform:scale(1.018,1.034)}}
+@keyframes pkLook{0%,22%,48%,74%,100%{transform:translate(0,0)}28%,40%{transform:translate(-5px,-1px)}54%,66%{transform:translate(5px,-2px)}80%,86%{transform:translate(0,2px)}}
+@keyframes pkTwirl{0%,90%,100%{transform:none}92%{transform:translateY(-12px) scaleX(1)}94%{transform:translateY(-16px) scaleX(-1)}96%{transform:translateY(-12px) scaleX(1)}98%{transform:translateY(0) scaleX(1)}}
+@media (prefers-reduced-motion: reduce){.halo .pik.p-rest .body,.halo .pik.p-rest .f-rest,.halo .pik.p-rest svg{animation:none!important}}
 `;
