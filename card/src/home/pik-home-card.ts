@@ -3158,7 +3158,8 @@ ${sunLine ? html`<span class="edsun">${sunLine}</span>` : nothing}</button>`;
     const open = (room: string) => { this.log("inside", "open"); this.lightsRoom = room; this.sheet = "lights"; this.requestUpdate(); };
     const line = !n ? "All lights are off." : lit.length === 1 ? "Just the " + lit[0].name.toLowerCase() + "." : "On in " + lit.length + " rooms.";
     const mp = this.C.echo && this.S(this.C.echo.media_player);
-    const shown = lit.slice(0, mp && mp.state === "playing" ? 2 : this.narrow ? 5 : 4);
+    // one room on: the headline already names it, so no list
+    const shown = lit.length < 2 ? [] : lit.slice(0, mp && mp.state === "playing" ? 2 : this.narrow ? 5 : 4);
     const off = gs.length - lit.length;
     // the whole tile opens the room controls; it only lists what's on
     return html`<div class="ed edlights tap" role="button" tabindex="0" aria-label=${"Lights: " + line + " Open the room controls"} @click=${() => open("")}><span class="edlb">Lights · ${n ? n + " on" : "all off"}</span><b class="edserif">${line}</b>
