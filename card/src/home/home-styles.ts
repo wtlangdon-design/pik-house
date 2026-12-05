@@ -1664,4 +1664,15 @@ button[disabled]{cursor:not-allowed}
 .hyg .hym>.m-week .edwlist span{white-space:normal;align-items:flex-start}
 .hyg .hym>.m-week .edwlist em{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.25}
 .hyg .hym>.m-week .edwlist i,.hyg .hym>.m-week .edwlist small{padding-top:3px}
+/* lights: the whole tile is the button */
+.edlights.tap{cursor:pointer}.edlights.tap:active{filter:brightness(.94)}
+/* the calendar tile stands apart from the cream page: a soft blue card */
+.ed.edweek{background:#DCE5EE!important;box-shadow:none!important;color:#1F2D3B}
+.ed.edweek .edeb,.ed.edweek .edlink{color:#3F5F80!important}
+.ed.edweek .edwlist span{border-bottom-color:rgba(31,45,59,.12)!important}
+.ed.edweek .edwlist i{color:#3F5F80!important}.ed.edweek .edwlist span.tdy i{color:#B5532F!important}
+.ed.edweek .edwlist small{color:#56677A}
+.ed.edweek .edday.today{background:#FFFFFF!important}
+.ed.edweek .edday i{color:#56677A}
+.ed.edweek .edday u s{background:#3F5F80!important}
 `;
