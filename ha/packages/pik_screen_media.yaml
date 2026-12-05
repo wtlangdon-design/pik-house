@@ -124,3 +124,37 @@ script:
           data:
             media_command: "{{ command }}"
             media_package_name: "{{ pkg }}"
+
+automation:
+  # While Pik listens after "Hey Luna", the screen's music or show drops to a whisper so it can hear you,
+  # and comes back up the moment you stop talking (before Pik answers, so its voice isn't quiet).
+  # Needs Do Not Disturb access for the Home Assistant app on the screen (Android asks the first time).
+  - id: pik_screen_duck_while_listening
+    alias: "Kitchen screen: quieter while Pik listens"
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: assist_satellite.kitchen_screen
+        to: listening
+    variables:
+      vol: "{{ states('sensor.apolosign_calendar_volume_level_music') | int(0) }}"
+      playing: >-
+        {{ state_attr('sensor.apolosign_calendar_media_session', 'playback_state_com.amazon.mp3') == 'Playing'
+           or state_attr('sensor.apolosign_calendar_media_session', 'playback_state_com.amazon.avod.thirdpartyclient') == 'Playing' }}
+    conditions:
+      - condition: template
+        value_template: "{{ playing and vol > 2 }}"
+    actions:
+      - action: notify.mobile_app_apolosign_calendar
+        data:
+          message: command_volume_level
+          data: { media_stream: music_stream, command: "{{ [ (vol * 0.15) | round(0) | int, 1 ] | max }}" }
+      - wait_for_trigger:
+          - trigger: state
+            entity_id: assist_satellite.kitchen_screen
+            not_to: listening
+        timeout: { seconds: 30 }
+      - action: notify.mobile_app_apolosign_calendar
+        data:
+          message: command_volume_level
+          data: { media_stream: music_stream, command: "{{ vol }}" }
