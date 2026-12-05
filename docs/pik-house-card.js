@@ -3037,17 +3037,6 @@ button[disabled]{cursor:not-allowed}
 .hrows>.hrow:nth-child(2) .hdid{background:#463B47}
 .hrow .hchip.go{background:#F0B25E!important}
 .hrow .hchip.go.late{background:#6A4A4A!important}
-/* the mountain outline behind the hike rows is the last thing overlapping their edges: not drawn on the home tile */
-.hyed.c-hikes .htile>.ridge{display:none}
-.hyed.c-hikes .htile{background:linear-gradient(180deg,#E7A66C 0%,#B8664A 38%,#5B4A5E 72%,#2F3141 100%)}
-/* the two hike rows are one panel with a hairline between them: no strip of tile showing through a gap */
-.hyed.c-hikes .hrows{gap:0!important}
-.hyed.c-hikes .hrow{border-radius:0!important}
-.hyed.c-hikes .hrow:first-child{border-radius:20px 20px 0 0!important}
-.hyed.c-hikes .hrow:last-child{border-radius:0 0 20px 20px!important}
-.hyed.c-hikes .hrow:only-child{border-radius:20px!important}
-.hyed.c-hikes .hrow+.hrow{border-top:1px solid #2A2230!important}
-.hyed.c-hikes .htile.big .hopen{overflow:visible;border-radius:0}
 /* Up next: the tick-off circle keeps clear of the row's edge */
 .nrow>.nck{margin-right:10px}
 .home.hy .nrow.next>.nck{margin-right:12px}
