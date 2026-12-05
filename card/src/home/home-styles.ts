@@ -255,7 +255,7 @@ button:focus-visible,[role=button]:focus-visible,a:focus-visible{outline:2px sol
 .pring img,.pring .noimg{position:absolute;border-radius:50%;object-fit:cover;background:#5E8A5A;display:block}
 .pring svg{position:absolute;inset:0}
 .pring.dry{animation:thirst 2.2s ease-in-out infinite}
-@keyframes thirst{0%,100%{filter:drop-shadow(0 0 0 rgba(227,137,59,0))}50%{filter:drop-shadow(0 0 10px rgba(227,137,59,.85))}}
+@keyframes thirst{0%,100%{opacity:1}50%{opacity:.62}}
 .pring .drop{position:absolute;right:-2px;top:-2px;width:22px;height:22px;border-radius:50%;background:#E3893B;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.25)}
 .prow .pring .drop{width:14px;height:14px;right:-3px;top:-3px}.prow .pring .drop svg{width:9px;height:9px}
 .rlab{position:absolute;left:50%;top:100%;transform:translateX(-50%);margin-top:8px;width:112px;text-align:center;font-size:12px;line-height:1.25;color:var(--mute)}
@@ -1473,4 +1473,18 @@ button[disabled]{cursor:not-allowed}
 :host([lite]) .varch .vimg,:host([lite]) .niche img{mix-blend-mode:normal!important}
 :host([lite]) .hrow,:host([lite]) .hcard{background:rgba(24,20,30,.62)}
 :host([lite]) .pcard{background:rgba(252,248,241,.9)}
+/* No blur or shadow filters anywhere: the kitchen screen's Android WebView leaves white scraps over text drawn on
+   or under them (seen on the hike cards, the blurred album art and the energy glow). Same looks, made without filters. */
+.hrow,.hcard,.hrate,.pcard,.echip{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.hrow{background:rgba(24,20,30,.58)}
+.hcard{background:rgba(28,22,34,.6)}
+.hrate{background:rgba(30,22,30,.95)}
+.pcard{background:rgba(252,248,241,.9)}
+.echip{background:rgba(255,255,255,.26)}
+.mtile.idle.hasart .mfull,.mtile.idle.hasart .mshade{display:none}
+.mrec,.mart2 .mrec,.mvinyl,.niche .nart svg,.wisp,.niche .nlight{filter:none!important}
+.mrec{border-radius:50%;box-shadow:0 8px 16px rgba(0,0,0,.45)}
+.mvinyl{border-radius:50%;box-shadow:0 10px 18px rgba(0,0,0,.4)}
+/* the rail's music tile: cover, title and Play again; the quick picks live in the full music view */
+.hyed.c-music .mpicks{display:none}
 `;
