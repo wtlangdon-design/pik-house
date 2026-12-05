@@ -3197,15 +3197,16 @@ button[disabled]{cursor:not-allowed}
 .hyg .hym>.m-week .edwlist i,.hyg .hym>.m-week .edwlist small{padding-top:3px}
 /* lights: the whole tile is the button */
 .edlights.tap{cursor:pointer}.edlights.tap:active{filter:brightness(.94)}
-/* the calendar tile stands apart from the cream page: a soft blue card */
-.ed.edweek{background:#DCE5EE!important;box-shadow:none!important;color:#1F2D3B}
-.ed.edweek .edeb,.ed.edweek .edlink{color:#3F5F80!important}
-.ed.edweek .edwlist span{border-bottom-color:rgba(31,45,59,.12)!important}
-.ed.edweek .edwlist i{color:#3F5F80!important}.ed.edweek .edwlist span.tdy i{color:#B5532F!important}
-.ed.edweek .edwlist small{color:#56677A}
-.ed.edweek .edday.today{background:#FFFFFF!important}
-.ed.edweek .edday i{color:#56677A}
-.ed.edweek .edday u s{background:#3F5F80!important}
+/* the calendar tile stands apart from the cream page: a paper-white sheet */
+.ed.edweek{background:#FFFFFF!important;box-shadow:none!important;color:#2E241B}
+.ed.edweek .edeb,.ed.edweek .edlink{color:#9A5B33!important}
+.ed.edweek .edwlist span{border-bottom-color:#EFE6D8!important}
+.ed.edweek .edwlist i{color:#9A5B33!important}.ed.edweek .edwlist span.tdy i{color:#B5532F!important}
+.ed.edweek .edwlist small{color:#8A7A6A}
+.ed.edweek .edday.today{background:#2E241B!important;color:#FFFFFF}
+.ed.edweek .edday.today i{color:#E9DCCB}
+.ed.edweek .edday i{color:#8A7A6A}
+.ed.edweek .edday u s{background:#9A5B33!important}
 /* Pik, bigger when the left column has the room */
 .home.hy .halo.xl{width:250px;height:250px}
 .home.hy .halo.xl .pikbtn svg{width:224px;height:224px}
