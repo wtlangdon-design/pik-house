@@ -20,6 +20,8 @@ import { pikStyles } from "../styles";
 import { pikArt } from "../pik-art";
 import { condWord, fetchEvents, liveGroups, num, parseDesc, parseQuiet, poolTimers, whenWord, writeQuiet, type CalEvent, type Hass, type HState, type LiveConfig, type PoolTimer, type TodoItem } from "../live";
 
+/** Stand-in entity id for the kitchen screen's own media apps (see screen_media). */
+const SCREEN_MEDIA = "screen.media";
 const FONTS = "https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Instrument+Serif:ital@0;1&display=swap";
 
 interface Person { key: string; name: string; person: string; color: string }
@@ -41,6 +43,9 @@ export interface PikHomeConfig extends LiveConfig {
   /** "hybrid": the relevance-sized home page (prototype, waiting for approval). Anything else: today's grid. */
   home_layout?: string;
   sky?: string;
+  /** The kitchen screen's own apps (Amazon Music, Prime Video), seen through the Android app's Media session sensor and
+   *  driven with notification commands. Point echo.media_player at "screen.media" to use it as the music player. */
+  screen_media?: { session: string; notify: string; music: string; video: string };
   music_device?: string;  // the Echo's device id, for "play …" quick picks (alexa_devices.send_text_command)
   music_picks?: Array<{ label: string; say: string }>;          // a weather entity with cloud_coverage (the energy scene's clouds)
   energy_today?: { solar?: string; usage?: string; imported?: string; exported?: string };
@@ -219,7 +224,34 @@ export class PikHomeCard extends LitElement {
 
   private get H(): Hass { return this._hass as Hass; }
   private get C(): PikHomeConfig { return this.config; }
-  private S(id?: string): HState | undefined { return id && this.H ? this.H.states[id] : undefined; }
+  private S(id?: string): HState | undefined {
+    if (id === SCREEN_MEDIA) return this.screenMedia();
+    return id && this.H ? this.H.states[id] : undefined;
+  }
+  /** The kitchen screen's media apps as a media player: whichever app is playing (Amazon Music first), else the one
+   *  holding a paused track. Durations come in milliseconds and go out in seconds. */
+  private screenMedia(): HState | undefined {
+    const c = this.C.screen_media; const s = c && this.H && this.H.states[c.session];
+    if (!c || !s) return undefined;
+    const a = s.attributes as Record<string, unknown>;
+    const st = (p: string) => String(a["playback_state_" + p] || "");
+    const has = (p: string) => !!a["title_" + p] && a["title_" + p] !== "null";
+    const pkg = [c.music, c.video].find((p) => st(p) === "Playing" && has(p)) || [c.music, c.video].find((p) => has(p) && st(p) === "Paused") || "";
+    const v = (k: string) => { const x = pkg ? a[k + "_" + pkg] : undefined; return x === "null" || x === undefined ? "" : x; };
+    const ps = st(pkg);
+    const state = !pkg ? "idle" : ps === "Playing" || ps === "Buffering" || ps === "Connecting" ? "playing" : ps === "Paused" ? "paused" : "idle";
+    const dur = Number(v("duration")), pos = Number(v("playback_position"));
+    return { entity_id: SCREEN_MEDIA, state, last_changed: s.last_changed, last_updated: s.last_updated, attributes: {
+      friendly_name: "Kitchen screen", media_title: String(v("title") || ""), media_artist: String(v("artist") || ""), media_album_name: String(v("album") || ""),
+      media_duration: isFinite(dur) && dur > 0 ? dur / 1000 : undefined, media_position: isFinite(pos) && pos >= 0 ? pos / 1000 : undefined,
+      media_position_updated_at: s.last_updated, app_name: pkg === c.video ? "Prime Video" : "Amazon Music", app_id: pkg } } as unknown as HState;
+  }
+  /** Opens one of the screen's apps (the Home Assistant app hands app:// links to Android). */
+  private openApp(pkg: string): void { this.log("music", "tap"); window.location.href = "app://" + pkg; }
+  private appRow(): TemplateResult | typeof nothing {
+    const c = this.C.screen_media; if (!c) return nothing;
+    return html`<div class="mapps"><button type="button" class="mapp" @click=${() => this.openApp(c.music)}>Amazon Music</button><button type="button" class="mapp" @click=${() => this.openApp(c.video)}>Prime Video</button></div>`;
+  }
 
   private _unBox?: () => void;
   private _unTrail?: () => void;
@@ -664,6 +696,18 @@ export class PikHomeCard extends LitElement {
     const before = String(this.S(id)?.attributes.media_title || "");
     const word = svc === "media_play" ? "Playing" : svc === "media_pause" ? "Pausing" : svc === "media_next_track" ? "Skipping ahead" : "Going back";
     this.log("music", "tap");
+    if (id === SCREEN_MEDIA && this.C.screen_media) {
+      const c = this.C.screen_media, pkg = String(this.S(id)?.attributes.app_id || c.music);
+      const mc = svc === "media_play" ? "play" : svc === "media_pause" ? "pause" : svc === "media_next_track" ? "next" : "previous";
+      const [dom, srv] = c.notify.split(".");
+      this.cmds.run("music", {
+        doing: word, fail: "Couldn't reach the kitchen screen", ok: svc === "media_pause" ? "Paused" : "Playing", device: "the kitchen screen", needs: [c.session], timeout: 15000,
+        call: () => this.H.callService(dom, srv, { message: "command_media", data: { media_command: mc, media_package_name: pkg } }),
+        confirm: () => { const e = this.S(id); if (!e) return false; if (svc === "media_play") return e.state === "playing"; if (svc === "media_pause") return e.state !== "playing"; return String(e.attributes.media_title || "") !== before; },
+        now: () => { const e = this.S(id); return e ? "The screen reports " + (e.state === "playing" ? "it's playing " + String(e.attributes.media_title || "") : e.state) : ""; },
+      });
+      return;
+    }
     this.cmds.run("music", {
       doing: word, fail: "Couldn't reach the Echo", ok: svc === "media_pause" ? "Paused" : "Playing" + (svc === "media_play" ? "" : ": " + "new track"), device: "the Echo", needs: [id], timeout: 15000, slowAfter: 3000,
       call: () => this.H.callService("media_player", svc, {}, { entity_id: id }),
@@ -1619,17 +1663,18 @@ ${heat ? svg`<path d="M44 64 c-5 0 -8 -3 -8 -7 c0 -4 4 -6 5 -10 c3 3 2 5 2 6 c1 
       return html`<div class=${"tile mtile idle" + (la ? " hasart" : " noart")} style=${"--mh: " + hue}>
 ${la ? html`<img class="mfull" src=${la} alt="" referrerpolicy="no-referrer"><span class="mshade" aria-hidden="true"></span>` : nothing}
 <div class="mhead"><span class="eb">${ico("music")}${last ? "Recently played" : "Music"}</span></div>
-<button type="button" class="mmeta mrow2" @click=${() => this.open("music", () => this.moreInfo(id))} aria-label="Volume and more">
+<button type="button" class="mmeta mrow2" @click=${() => this.open("music", () => (id === SCREEN_MEDIA && this.C.screen_media ? this.openApp(this.C.screen_media.music) : this.moreInfo(id)))} aria-label=${id === SCREEN_MEDIA ? "Open Amazon Music" : "Volume and more"}>
 ${last ? html`<span class="mart2" aria-hidden="true">${sleeve}${la ? html`<img class="mcov" src=${la} alt="" referrerpolicy="no-referrer">` : html`<span class="mcov mtype"><b>${last.title}</b><i>${last.artist}</i></span>`}</span>` : sleeve}<span class="mtxt"><span class="mtitle">${last ? last.title : "Nothing on"}</span>
 <span class=${"msub" + (last ? "" : " wrap")}>${last ? last.artist : this.C.music_device ? "Pick something to start on the Echo" : "Say “Hey Luna, play…”"}</span></span></button>
 ${this.C.music_device ? html`<div class="midle">${last ? html`<button type="button" class="magain" @click=${() => this.playAgain(last)}><span class="mplay" aria-hidden="true"><svg width="10" height="11" viewBox="0 0 10 11"><path d="M1.5 1.2 L9 5.5 L1.5 9.8 Z" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"></path></svg></span>Play again</button>` : nothing}
 <div class="mpicks">${this.musicPicks().map((p) => html`<button type="button" class="mpick" @click=${() => this.playPick(p)}>${p.label}</button>`)}</div></div>` : nothing}
+${this.appRow()}
 </div>`;
     }
     return html`<div class=${"tile mtile" + (playing ? " playing" : "") + (art ? " hasart" : " noart")}>
 ${art ? html`<img class="mfull" src=${art} alt=""><span class="mshade" aria-hidden="true"></span>` : vinyl}
 <div class="mhead"><span class="eb">${playing ? "Playing" : "Paused"}</span>${playing ? html`<span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>` : nothing}</div>
-<button type="button" class="mmeta" @click=${() => this.open("music", () => this.moreInfo(id))} title=${[a.media_title, a.media_artist, a.media_album_name].filter(Boolean).join(" · ")} aria-label=${[a.media_title, a.media_artist].filter(Boolean).join(" by ") + ". Volume, full details and more"}>
+<button type="button" class="mmeta" @click=${() => this.open("music", () => (id === SCREEN_MEDIA ? this.openApp(String(a.app_id || (this.C.screen_media && this.C.screen_media.music))) : this.moreInfo(id)))} title=${[a.media_title, a.media_artist, a.media_album_name].filter(Boolean).join(" · ")} aria-label=${[a.media_title, a.media_artist].filter(Boolean).join(" by ") + ". Volume, full details and more"}>
 <div class="mtitle">${String(a.media_title || a.media_artist || "Something good")}</div>
 <div class="msub">${String(a.media_artist || a.app_name || "")}</div></button>
 ${on ? html`<div class="mprog"><div class="mbar2"><i style=${"width: " + frac * 100 + "%"}></i></div>${isFinite(at) && isFinite(dur) && dur > 0 ? html`<div class="mtimes"><span>${mmss(at)}</span><span>−${mmss(Math.max(0, dur - at))}</span></div>` : nothing}</div>
@@ -1637,6 +1682,7 @@ ${on ? html`<div class="mprog"><div class="mbar2"><i style=${"width: " + frac * 
 <button type="button" class="rb ink big" aria-label=${playing ? "Pause" : "Play"} aria-busy=${this.cmds.busy("music") ? "true" : "false"} @click=${() => go(playing ? "media_pause" : "media_play")}>${icon(playing ? "pause" : "play")}</button>
 <button type="button" class="rb" aria-label="Next" @click=${() => go("media_next_track")}>${icon("next")}</button></div>` : nothing}
 ${this.cmdNote("music", "dark mus")}
+${this.appRow()}
 </div>`;
   }
 
