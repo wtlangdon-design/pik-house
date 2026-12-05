@@ -1723,4 +1723,24 @@ button[disabled]{cursor:not-allowed}
 .hym>.m-flex .ed{padding:14px 18px;gap:4px}
 .hym>.m-flex .phes{font-size:26px}
 .hym>.m-flex .phen{margin-top:2px}
+/* Pik talks in a bubble under his face (left column); the rest of the screen stays put */
+.halo{position:relative}
+.halo.live .sring{inset:-8px}
+.halo.live.think .pik{animation:tkbob 1.1s ease-in-out infinite}
+@keyframes tkbob{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+.talkcard{position:relative;flex:1 1 auto;min-height:0;margin-top:14px;background:#2B1A12;color:#FBF3E8;border-radius:26px;padding:20px 22px;display:flex;flex-direction:column;gap:12px;cursor:pointer;animation:tkin .28s ease-out}
+.talkcard::before{content:"";position:absolute;top:-12px;left:50%;margin-left:-13px;border:13px solid transparent;border-top:0;border-bottom-color:#2B1A12}
+@keyframes tkin{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:none}}
+.tkhead{display:flex;align-items:center;justify-content:space-between}
+.tkhead .eb{font-size:12px;letter-spacing:1.6px;text-transform:uppercase;font-weight:700;color:#F6C46A}
+.tkq{font-size:15px;line-height:1.35;color:#D9C8B4;font-style:italic}
+.tkline{font-family:var(--serif);font-size:28px;line-height:1.2;color:#FFF8EE}
+.tkline.s2{font-size:24px}.tkline.s3{font-size:21px}
+.tkline.dim{color:#BFAF9C}
+.talkcard .stprog{margin-top:auto}
+.talkcard .wave i{background:#F6C46A}
+.tkdots{display:flex;gap:5px}.tkdots i{width:7px;height:7px;border-radius:50%;background:#F6C46A;animation:tkdot 1.2s infinite ease-in-out}
+.tkdots i:nth-child(2){animation-delay:.15s}.tkdots i:nth-child(3){animation-delay:.3s}
+@keyframes tkdot{0%,80%,100%{opacity:.3;transform:scale(.8)}40%{opacity:1;transform:scale(1)}}
+.home.hy.talking .leftfoot{margin-top:12px}
 `;
