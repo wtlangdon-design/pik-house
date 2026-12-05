@@ -80,7 +80,7 @@ script:
                 intent_uri: "{{ url.split('?')[0] }}?do=play"
                 intent_package_name: com.amazon.mp3
           # the music keeps playing in the background; the dashboard has to be in front for "Hey Luna" to hear
-          - delay: { seconds: 7 }
+          - delay: { seconds: 3 }
           - action: notify.mobile_app_apolosign_calendar
             data: { message: command_launch_app, data: { package_name: io.homeassistant.companion.android } }
         else:
