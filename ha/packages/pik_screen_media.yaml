@@ -14,6 +14,10 @@ script:
     icon: mdi:gavel
     mode: single
     sequence:
+      - if: "{{ state_attr('sensor.apolosign_calendar_media_session', 'playback_state_com.amazon.mp3') == 'Playing' }}"
+        then:
+          - action: notify.mobile_app_apolosign_calendar
+            data: { message: command_media, data: { media_command: pause, media_package_name: com.amazon.mp3 } }
       - action: notify.mobile_app_apolosign_calendar
         data:
           message: command_activity
@@ -50,7 +54,7 @@ script:
       playing, so tell them to tap what they want. You can't hear the screen: say "Starting <what>
       on the screen." with a link, or "I've put <what> up in Amazon Music; tap to play." without one.
     icon: mdi:music
-    mode: single
+    mode: restart
     fields:
       url:
         description: "The music.amazon.com link: tracks/…, albums/…, artists/… or playlists/…"
@@ -61,6 +65,10 @@ script:
         selector:
           text:
     sequence:
+      - if: "{{ state_attr('sensor.apolosign_calendar_media_session', 'playback_state_com.amazon.avod.thirdpartyclient') in ['Playing', 'Paused'] }}"
+        then:
+          - action: notify.mobile_app_apolosign_calendar
+            data: { message: command_media, data: { media_command: stop, media_package_name: com.amazon.avod.thirdpartyclient } }
       - if: "{{ (url | default('')) is search('^https://music\\.amazon\\.[a-z.]+/(tracks|albums|artists|playlists|user-playlists|stations)/') }}"
         then:
           # tested on the screen 2026-12-05: ?do=play starts a track, an album or an artist's top songs
@@ -71,6 +79,10 @@ script:
                 intent_action: android.intent.action.VIEW
                 intent_uri: "{{ url.split('?')[0] }}?do=play"
                 intent_package_name: com.amazon.mp3
+          # the music keeps playing in the background; the dashboard has to be in front for "Hey Luna" to hear
+          - delay: { seconds: 7 }
+          - action: notify.mobile_app_apolosign_calendar
+            data: { message: command_launch_app, data: { package_name: io.homeassistant.companion.android } }
         else:
           - action: notify.mobile_app_apolosign_calendar
             data:
@@ -101,9 +113,14 @@ script:
           select:
             options: [music, video]
     sequence:
+      - variables:
+          pkg: "{{ 'com.amazon.avod.thirdpartyclient' if app | default('music') == 'video' else 'com.amazon.mp3' }}"
+      # nothing loaded in that app: the screen would show the command as a plain notification instead
+      - condition: template
+        value_template: "{{ state_attr('sensor.apolosign_calendar_media_session', 'playback_state_' ~ pkg) not in [None, 'null', '', 'None'] }}"
       - action: notify.mobile_app_apolosign_calendar
         data:
           message: command_media
           data:
             media_command: "{{ command }}"
-            media_package_name: "{{ 'com.amazon.avod.thirdpartyclient' if app | default('music') == 'video' else 'com.amazon.mp3' }}"
+            media_package_name: "{{ pkg }}"
