@@ -2767,12 +2767,12 @@ ${this.cmdNote("light:" + id, "insheet")}
   /** A hike is worth featuring from Thursday through Saturday, and on Sunday while one can still be finished in daylight. */
   private hikeDoable(): boolean {
     const wd = new Date(this.now).getDay();
-    // Thursday to Saturday: the weekend's still ahead (on Saturday, Sunday is), so the hikes stay up all day
-    if (wd === 4 || wd === 5 || wd === 6) return true;
-    if (wd !== 0) return false;
+    if (wd === 4 || wd === 5) return true;
+    if (wd !== 6 && wd !== 0) return false;
     const set = Date.parse(String(this.S(this.C.sun)?.attributes.next_setting || ""));
     if (!isFinite(set) || set - this.now > 14 * 3600e3) return false;
-    return this.hikes().some((h) => { const hr = (h.miles ? h.miles / 2.5 : 0) + (h.gain ? (h.gain / 1000) * 0.5 : 0); return !h.done && hr > 0 && set - 30 * 60e3 - hr * 3600e3 - (h.drive || 0) * 60e3 - 10 * 60e3 > this.now; });
+    // the same rule as the tile's "Leave by": the drive, the hike and 15 minutes to spare before sunset
+    return this.hikes().some((h) => { const hr = (h.miles ? h.miles / 2.5 : 0) + (h.gain ? (h.gain / 1000) * 0.5 : 0); return !h.done && hr > 0 && set - hr * 3600e3 - 15 * 60e3 - (h.drive || 0) * 60e3 > this.now; });
   }
   /** What the hybrid page is showing, so Up next doesn't repeat it (deliveries, a trip, hikes, dinners). */
   private _hyShown: string[] = [];
