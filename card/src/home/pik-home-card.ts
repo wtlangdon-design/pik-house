@@ -2762,11 +2762,12 @@ ${this.cmdNote("light:" + id, "insheet")}
     if (this.now - (cur.candAt || 0) >= 90e3) { this._plan = { sig, p }; return p; }
     return cur.p;
   }
-  /** A hike is worth featuring when one can still be finished in daylight today, or the weekend is coming (Thu/Fri). */
+  /** A hike is worth featuring from Thursday through Saturday, and on Sunday while one can still be finished in daylight. */
   private hikeDoable(): boolean {
     const wd = new Date(this.now).getDay();
-    if (wd === 4 || wd === 5) return true;
-    if (wd !== 6 && wd !== 0) return false;
+    // Thursday to Saturday: the weekend's still ahead (on Saturday, Sunday is), so the hikes stay up all day
+    if (wd === 4 || wd === 5 || wd === 6) return true;
+    if (wd !== 0) return false;
     const set = Date.parse(String(this.S(this.C.sun)?.attributes.next_setting || ""));
     if (!isFinite(set) || set - this.now > 14 * 3600e3) return false;
     return this.hikes().some((h) => { const hr = (h.miles ? h.miles / 2.5 : 0) + (h.gain ? (h.gain / 1000) * 0.5 : 0); return !h.done && hr > 0 && set - 30 * 60e3 - hr * 3600e3 - (h.drive || 0) * 60e3 - 10 * 60e3 > this.now; });
