@@ -3331,15 +3331,12 @@ ${rest.length ? html`<div class="ph-lbl">Plans and picks</div>
   }
 
   /** Simpler effects: no grain overlays, frosted glass or looping animation. Some Android wall screens leave white
-   *  scraps behind when they redraw those. On by default for a large screen in the Home Assistant Android app;
-   *  each screen can switch it in Pik's notes. */
+   *  scraps behind when they redraw those. Off unless a screen turns it on in Pik's notes. */
   private get lite(): boolean {
     let v: string | null = null;
     try { v = localStorage.getItem("pik-lite"); } catch { /* storage blocked */ }
-    if (v === "1") return true;
-    if (v === "0") return false;
-    const ua = navigator.userAgent || "";
-    return /Android/i.test(ua) && (/; wv\)/.test(ua) || /Home ?Assistant/i.test(ua)) && Math.max(window.innerWidth, window.innerHeight) >= 1100;
+    // opt-in only: on the Apolosign it made the white scraps worse, so no screen gets it by default
+    return v === "1";
   }
   private setLite(on: boolean): void {
     try { localStorage.setItem("pik-lite", on ? "1" : "0"); } catch { /* storage blocked */ }

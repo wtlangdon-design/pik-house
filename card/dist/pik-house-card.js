@@ -3558,7 +3558,7 @@ ${this.nowPanel(i,s,v.map(x=>x.id))}
 ${S.length?p`<div class="ph-lbl">Plans and picks</div>
 <div class="ph-row">${S.map(x=>p`<div class="ph-card">${x.body()}</div>`)}</div>`:f}
 <div style="display: flex; justify-content: center; padding: 4px 0 18px"><button type="button" class="chip" @click=${()=>{this.sheet="notes",this.requestUpdate()}}>Pik's notes${k?p` <b style="color: var(--clay)">· ${k} new</b>`:f}</button></div>
-</div>`}get lite(){let t=null;try{t=localStorage.getItem("pik-lite")}catch{}if(t==="1")return!0;if(t==="0")return!1;let e=navigator.userAgent||"";return/Android/i.test(e)&&(/; wv\)/.test(e)||/Home ?Assistant/i.test(e))&&Math.max(window.innerWidth,window.innerHeight)>=1100}setLite(t){try{localStorage.setItem("pik-lite",t?"1":"0")}catch{}this.flash(t?"Simpler effects on for this screen":"Full effects on for this screen"),this.requestUpdate()}render(){if(this.toggleAttribute("lite",this.lite),this.narrow&&this.H)return p`<div class="root phone" @keydown=${this.onKey} @pointerdown=${()=>{this.touched=Date.now()}}>${this.phoneLayer()}
+</div>`}get lite(){let t=null;try{t=localStorage.getItem("pik-lite")}catch{}return t==="1"}setLite(t){try{localStorage.setItem("pik-lite",t?"1":"0")}catch{}this.flash(t?"Simpler effects on for this screen":"Full effects on for this screen"),this.requestUpdate()}render(){if(this.toggleAttribute("lite",this.lite),this.narrow&&this.H)return p`<div class="root phone" @keydown=${this.onKey} @pointerdown=${()=>{this.touched=Date.now()}}>${this.phoneLayer()}
 ${this.pinned?this.phoneStory():f}
 ${this.sheet==="energy"?this.energySheet():f}
 ${this.sheet==="notes"?this.notesSheet():f}
