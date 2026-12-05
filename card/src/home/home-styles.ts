@@ -1441,4 +1441,10 @@ button[disabled]{cursor:not-allowed}
 .edg>span{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;line-height:1.2}
 .edg{align-items:flex-start}
 .edg i{flex:none}
+/* the plants feature is always as tall as what it holds (never clipped); the other feature takes the rest */
+.hyg .hyf>.f-plants{flex:0 0 auto}
+.edridge{flex:1 1 0;min-height:0;width:calc(100% + 42px);margin:4px -21px 0;display:block}
+.hyf.tight .f-plants .eds,.hyf.tight .f-plants .edscale{display:none}
+.hyf.tight .hmapw{min-height:100px}
+.hyf.tight .edhike .eds{display:none}
 `;
