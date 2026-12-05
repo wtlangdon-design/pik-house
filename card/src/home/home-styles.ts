@@ -1538,4 +1538,8 @@ button[disabled]{cursor:not-allowed}
 /* bottle photos sit on white so they don't depend on blending (the kitchen screen showed their white boxes) */
 .niche:has(img){background:#fff}
 .varch:has(img.vimg){background:#fff}
+/* the kitchen screen's own apps, from the music tile */
+.mapps{display:flex;gap:6px;margin-top:auto;padding-top:8px;position:relative;z-index:2;flex-wrap:wrap}
+.mapp{all:unset;box-sizing:border-box;cursor:pointer;font-size:12px;font-weight:600;color:#F5EFF8;background:#3A2F4A;border-radius:999px;padding:6px 12px}
+.mapp:active{background:#4C3F60}
 `;

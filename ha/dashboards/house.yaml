@@ -64,7 +64,8 @@ views:
         watering:
           yard: { name: Rachio, standby: switch.outside_home_controller_standby }
         doorbell: { name: Gate, camera: camera.outside_gate_live_view }
-        echo: { media_player: media_player.tyler_s_echo_show_15 }
+        echo: { media_player: screen.media }   # the kitchen screen's own apps (screen_media below); was media_player.tyler_s_echo_show_15
+        screen_media: { session: sensor.apolosign_calendar_media_session, notify: notify.mobile_app_apolosign_calendar, music: com.amazon.mp3, video: com.amazon.avod.thirdpartyclient }
         voice: { satellite: assist_satellite.kitchen_screen }   # only on the browser bound to it in the Voice Satellite panel
         energy:   # Teslemetry: battery > 0 = discharging, grid > 0 = importing (the card flips them)
           solar_power: sensor.home_solar_power
@@ -88,7 +89,6 @@ views:
         smoke: { active: input_boolean.smoke_on, probes: [sensor.smoke_probe_1, sensor.smoke_probe_2, sensor.smoke_probe_3, sensor.smoke_probe_4], path: /dashboard-smoking/probes }
         cooking: { script: script.holiday_whats_next, done_script: script.holiday_task_done }
         plants_path: /dashboard-plants/plants
-        music_device: 49393f40be67440f89e5fe9f6b4546ee   # Tyler's Echo Show 15 (quick picks on the music tile)
         sky: weather.home   # cloud cover for the energy scene
         energy_today: { solar: sensor.home_solar_generated, usage: sensor.home_home_usage, imported: sensor.home_grid_imported, exported: sensor.home_grid_exported }
         ambient_after: 120   # seconds untouched before the stories start
