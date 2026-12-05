@@ -9,8 +9,8 @@ script:
     alias: "Kitchen screen: put on Judy Justice"
     description: >-
       Opens Judy Justice in the Prime Video app on the kitchen screen. Use it whenever either of them
-      asks to watch or put on Judy Justice (or "Judy"). You can't see the screen, so never say it's
-      playing or up: say "I've asked the screen to open Judy Justice. Tell me if it doesn't come up."
+      asks to watch or put on Judy Justice (or "Judy"). Prime Video starts the next episode. You can't
+      see the screen, so don't say it's playing: say "Starting Judy Justice on the screen."
     icon: mdi:gavel
     mode: single
     sequence:
@@ -19,7 +19,8 @@ script:
           message: command_activity
           data:
             intent_action: android.intent.action.VIEW
-            intent_uri: "https://www.amazon.com/gp/video/detail/B09HGGZD49"
+            # the "watch" link starts the next episode (tested on the screen 2026-12-05; the "detail" link opens the show's page)
+            intent_uri: "https://watch.amazon.com/watch?asin=B09HGGZD49&territory=US"
             intent_package_name: com.amazon.avod.thirdpartyclient
 
   screen_open_prime_video:
