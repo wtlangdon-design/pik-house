@@ -41,26 +41,44 @@ script:
   screen_play_music:
     alias: "Kitchen screen: play music on Amazon Music"
     description: >-
-      Plays music on the kitchen screen through Amazon Music. Use it for "play …" requests: a song,
-      an artist, an album, a playlist or a mood ("play some Motown", "play Ashe"). Put what they
-      asked for in query, in their words. You can't hear or see the screen, so never say it's playing:
-      say "I've asked Amazon Music for that. Tell me if it doesn't start."
+      Plays music on the kitchen screen through Amazon Music. Amazon Music only starts playing from an
+      exact Amazon Music link, so first find the item's page on music.amazon.com with a web search
+      (for example: site:music.amazon.com Funeral Ashe). Use a tracks/ link for a song, albums/ for an
+      album, artists/ for an artist (plays their top songs) and playlists/ for a playlist or a mood
+      (Amazon's own playlists, e.g. "Dinner Jazz"). Pass that link in url. Only if you can't find a
+      link, leave url out and pass query: that just opens Amazon Music's search results without
+      playing, so tell them to tap what they want. You can't hear the screen: say "Starting <what>
+      on the screen." with a link, or "I've put <what> up in Amazon Music; tap to play." without one.
     icon: mdi:music
     mode: single
     fields:
+      url:
+        description: "The music.amazon.com link: tracks/…, albums/…, artists/… or playlists/…"
+        selector:
+          text:
       query:
-        description: "What to play, e.g. Motown, Ashe, Stop The Wedding, dinner jazz"
-        required: true
+        description: "What they asked for, in their words (used only when there's no link)"
         selector:
           text:
     sequence:
-      - action: notify.mobile_app_apolosign_calendar
-        data:
-          message: command_activity
-          data:
-            intent_action: android.media.action.MEDIA_PLAY_FROM_SEARCH
-            intent_package_name: com.amazon.mp3
-            intent_extras: "query:{{ query | replace(',', ' ') | replace(':', ' ') }},android.intent.extra.focus:vnd.android.cursor.item/*"
+      - if: "{{ (url | default('')) is search('^https://music\\.amazon\\.[a-z.]+/(tracks|albums|artists|playlists|user-playlists|stations)/') }}"
+        then:
+          # tested on the screen 2026-12-05: ?do=play starts a track, an album or an artist's top songs
+          - action: notify.mobile_app_apolosign_calendar
+            data:
+              message: command_activity
+              data:
+                intent_action: android.intent.action.VIEW
+                intent_uri: "{{ url.split('?')[0] }}?do=play"
+                intent_package_name: com.amazon.mp3
+        else:
+          - action: notify.mobile_app_apolosign_calendar
+            data:
+              message: command_activity
+              data:
+                intent_action: android.intent.action.VIEW
+                intent_uri: "https://music.amazon.com/search/{{ (query | default('')) | urlencode }}"
+                intent_package_name: com.amazon.mp3
 
   screen_media_control:
     alias: "Kitchen screen: pause, resume or skip"
