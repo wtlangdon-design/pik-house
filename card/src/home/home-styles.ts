@@ -1626,4 +1626,5 @@ button[disabled]{cursor:not-allowed}
 .shome span{font-size:24px;line-height:1;margin-top:-2px}
 .shome.dk{background:#3A3340;color:#F5EFF8}
 .shome:active{background:#DDD0BE}.shome.dk:active{background:#4A4252}
+.sfoot{padding-top:8px!important;padding-bottom:16px!important}
 `;
