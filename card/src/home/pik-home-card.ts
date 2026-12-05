@@ -328,6 +328,8 @@ export class PikHomeCard extends LitElement {
       const hk = (k + "H") as "midH" | "railH" | "featH";
       if (el.clientHeight !== this._tight[hk]) { this._tight[hk] = el.clientHeight; if (this._tight[k]) { this._tight[k] = false; changed = true; return; } }
       const over = [...el.children].some((c) => { const r = (c as HTMLElement).getBoundingClientRect(), b = el.getBoundingClientRect(); return r.bottom > b.bottom + 2; }) || [...el.querySelectorAll(".ed, .tile")].some((e) => this.spills(e as HTMLElement));
+      // the flex slot only stays if it fits: it never squeezes the calendar
+      if (over && k === "mid" && el.querySelector(".m-flex")) { this._noFlex = this.flexKey(); changed = true; return; }
       if (over && !this._tight[k]) { this._tight[k] = true; this._tightAt = Date.now(); changed = true; }
     });
     if (changed) this.requestUpdate();
@@ -2812,7 +2814,7 @@ ${this.cmdNote("light:" + id, "insheet")}
     // the week tile in the middle column stands in for the small week strip on the left
     this._midWeek = mids.includes("week") || pl.feat.includes("week");
     // a light week leaves room under the calendar: something that changes through the day takes it
-    const flex = mids.includes("week") && !mids.includes("cellar") && this.weekCount() <= 2 ? this.flexPick() : "";
+    const flex = mids.includes("week") && !mids.includes("cellar") && this.weekCount() <= 2 && this._noFlex !== this.flexKey() ? this.flexPick() : "";
     if (flex) mids.push("flex");
     const mid = (id: string): TemplateResult => {
       if (id === "plants") return this.edWrap(id, lift, this.edPlants(), "m-plants");
@@ -2836,6 +2838,9 @@ ${mp ? this.edWrap("music", lift, this.C.screen_media && this.C.echo && this.C.e
 ${this.C.screen_media && !bigMusic ? this.edWrap("video", lift, this.videoTile(), "r-video c-video") : nothing}</div>
 </div>`;
   }
+  /** The flex slot was dropped for not fitting: tried again when the calendar, the pick or the column changes. */
+  private _noFlex = "";
+  private flexKey(): string { return [this.weekCount(), this.flexPick(), this._tight.midH, this.groceryItems.length].join("|"); }
   /** Plans still ahead in the next seven days (today's past ones don't count). */
   private weekCount(): number {
     const end = new Date(this.now); end.setHours(0, 0, 0, 0); end.setDate(end.getDate() + 7);
