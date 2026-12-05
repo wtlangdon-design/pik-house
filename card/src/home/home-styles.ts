@@ -1535,4 +1535,7 @@ button[disabled]{cursor:not-allowed}
 .elegend i.ghost{background:rgba(255,200,97,.45)!important}
 .elegend i.dash{background:#B9C6D0!important}
 .ml.on::after{background:var(--mc)!important;animation:none!important;opacity:.6}
+/* bottle photos sit on white so they don't depend on blending (the kitchen screen showed their white boxes) */
+.niche:has(img){background:#fff}
+.varch:has(img.vimg){background:#fff}
 `;

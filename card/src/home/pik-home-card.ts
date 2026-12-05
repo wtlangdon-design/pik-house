@@ -1533,7 +1533,7 @@ ${node("fn-grid", gridI, "Grid", g === null ? "Down" : Math.abs(g) < 0.05 ? "Idl
 ${closeBtn ? html`<button type="button" class="done" style="color: #fff" @click=${() => { this.sheet = ""; }}>Close</button>` : nothing}</div>
 <div class="emid">${this.flowHouse(e)}
 ${t ? html`<div class="edaily col"><div><b>${t.solar.toFixed(1)}<small> kWh</small></b><span>Solar generated today</span></div><div><b>${t.usage.toFixed(1)}<small> kWh</small></b><span>Used today</span></div><div><b>${t.self}%</b><span>Self-powered today</span></div>${t.exported > 0.05 ? html`<div><b>${t.exported.toFixed(1)}<small> kWh</small></b><span>Sold back today</span></div>` : nothing}</div>
-<div class="ebchart">${energyChart(this.hist, this.now, 1100, 300, { big: true })}
+<div class="ebchart" data-mapbox="ebig">${((b) => energyChart(this.hist, this.now, b ? Math.max(300, b[0] - 16) : 1100, b ? Math.max(120, b[1] - 18) : 300, { big: true }))(this._mapBox.ebig)}
 <div class="elegend"><span><i style="background: #FFC861"></i>Sun today</span><span><i class="ghost"></i>Yesterday</span><span><i class="dash"></i>House</span><span><i style="background: #8EDB9A"></i>Powerwall</span></div></div></div>` : nothing}
 </div>`;
   }
