@@ -1679,4 +1679,18 @@ button[disabled]{cursor:not-allowed}
 /* Pik, bigger when the left column has the room */
 .home.hy .halo.xl{width:250px;height:250px}
 .home.hy .halo.xl .pikbtn svg{width:224px;height:224px}
+/* finish pass: one light-card style, no dash labels, calmer left column */
+.home.hy .bubble,.home.hy .panel.now{background:#FFFFFF!important;border:0!important}
+.home.hy .nrow{background:#F6EFE4}
+.edeb::before,.home.hy .bubble .who span::before,.home.hy .panel.now .phead .eb::before{display:none!important;content:none!important}
+.home.hy.roomy .halo{margin:auto 0 18px!important}
+.home.hy .leftfoot{margin-top:12px!important}
+/* calendar: plans wrap to three lines; next week's dates in a softer tone */
+.hyg .hym>.m-week .edwlist em{-webkit-line-clamp:3!important}
+.ed.edweek .edwlist i{width:48px!important}
+.ed.edweek .edwlist span.nxt i{color:#B39A84!important}
+/* Inside: warm charcoal, so it doesn't merge with the navy energy tile below it */
+.edinside{background:linear-gradient(150deg,#4B4642,#2E2B29)!important}
+.edinside.heat{background:linear-gradient(150deg,#6B5249,#3A302C)!important}
+.edinside.cool{background:linear-gradient(150deg,#4A5A62,#2E3336)!important}
 `;

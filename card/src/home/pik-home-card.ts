@@ -514,7 +514,7 @@ export class PikHomeCard extends LitElement {
     const id = this.C.calendar;
     if (!id || !this.S(id) || this.calBusy || Date.now() - this.calAt < 300000) return;
     this.calBusy = true;
-    fetchEvents(this.H, id, 8).then((ev) => { this.calEvents = ev; this.calAt = this.calOkAt = Date.now(); this.calFailed = false; this.requestUpdate(); })
+    fetchEvents(this.H, id, 15).then((ev) => { this.calEvents = ev; this.calAt = this.calOkAt = Date.now(); this.calFailed = false; this.requestUpdate(); })
       .catch(() => { this.calAt = Date.now() - 240000; this.calFailed = true; this.requestUpdate(); }).finally(() => { this.calBusy = false; });
   }
 
@@ -2074,6 +2074,8 @@ ${w.lines.length ? html`<div class="wkpik"><span class="eb">From Pik</span>${w.l
     // "today" on a weekend day while one of them can still be finished before dark
     const wd = new Date(this.now).getDay();
     const today = (wd === 6 || wd === 0) && isFinite(set) && set - this.now < 14 * 3600e3 && hs.some((h) => !h.done && hours(h) && set - hours(h) * 3600e3 - 15 * 60e3 - (h.drive || 0) * 60e3 > this.now);
+    // today: only the hikes that can still be finished before dark (the others aren't worth a "too late" label)
+    const shown = today ? hs.filter((h) => h.done || !hours(h) || set - hours(h) * 3600e3 - 15 * 60e3 - (h.drive || 0) * 60e3 > this.now) : hs;
     const wkend = today ? "Today's hikes" : "Weekend hikes";
     const sunset = isFinite(set) && set - this.now < 20 * 3600e3 ? "Sunset " + hmA(new Date(set)) : "";
     const ico = (k: string) => k === "mi" ? svg`<path d="M1 9 C4 3 8 11 11 5 S15 3 15 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path>`
@@ -2083,14 +2085,14 @@ ${w.lines.length ? html`<div class="wkpik"><span class="eb">From Pik</span>${w.l
     const stat = (k: string, v: string) => html`<span class="hs"><svg viewBox="0 0 16 16" aria-hidden="true">${ico(k)}</svg>${v}</span>`;
     return html`<div class=${"tile htile" + (big ? " big" : "")}>${ridge()}<span class="hsun" aria-hidden="true"></span>
 <div class="hhead"><div style="min-width: 0"><span class="eb">${ico("hikes")}${wkend}</span></div>${hs[0] && hs[0].forecast && !big ? html`<span class="hfc">${hs[0].forecast}</span>` : nothing}</div>
-${big ? html`<div class="hhero"><div class="hh1">${hs.length > 1 ? (today ? "Two hikes for today" : "Two hikes this weekend") : today ? "A hike for today" : "A hike this weekend"}</div>
+${big ? html`<div class="hhero"><div class="hh1">${shown.length > 1 ? (today ? "Two hikes for today" : "Two hikes this weekend") : today ? "A hike for today" : "A hike this weekend"}</div>
 <div class="hh2">${[hs[0] && hs[0].forecast, sunset].filter(Boolean).map((x, i) => html`${i ? html`<i aria-hidden="true">·</i>` : nothing}<span>${x}</span>`)}</div></div>` : nothing}
-${big ? ((mt, bx) => (mt.length ? html`<div class="hmapw" data-mapbox="tile">${bx ? trailMap(mt, bx[0], bx[1], { pad: 30, bleed: 0, homeEdge: this.homeEdge(hs), flat: true }) : nothing}</div>` : nothing))(this.mapTrails(hs), this._mapBox.tile) : nothing}
-<div class="hrows">${hs.map((h) => {
+${big ? ((mt, bx) => (mt.length ? html`<div class="hmapw" data-mapbox="tile">${bx ? trailMap(mt, bx[0], bx[1], { pad: 30, bleed: 0, homeEdge: this.homeEdge(shown), flat: true }) : nothing}</div>` : nothing))(this.mapTrails(shown), this._mapBox.tile) : nothing}
+<div class="hrows">${shown.map((h) => {
       const g = this.hikeGrade(h);
       return html`<div class=${"hrow " + (h.kind === "moderate" ? "mod" : "easy") + (h.done ? " done" : "")}><button type="button" class="hopen" @click=${() => this.openHike(h)} aria-label=${h.name + ", open in AllTrails"}>
 ${big ? nothing : this.hikeHill(h)}
-<span class="hmain"><span class="hkind">${big ? html`<i class=${"hpin " + (h.kind === "moderate" ? "mod" : "easy")}>${hs.indexOf(h) + 1}</i>` : nothing}${h.done ? html`Hiked${h.stars ? html` · <em class="hst5">${"★".repeat(h.stars)}<i>${"★".repeat(5 - h.stars)}</i></em>` : nothing}` : html`${h.kind === "moderate" ? "Moderate" : "Easier"}${g.word ? html` · <em>${g.word}</em>` : nothing}`}</span>
+<span class="hmain"><span class="hkind">${big ? html`<i class=${"hpin " + (h.kind === "moderate" ? "mod" : "easy")}>${shown.indexOf(h) + 1}</i>` : nothing}${h.done ? html`Hiked${h.stars ? html` · <em class="hst5">${"★".repeat(h.stars)}<i>${"★".repeat(5 - h.stars)}</i></em>` : nothing}` : html`${h.kind === "moderate" ? "Moderate" : "Easier"}${g.word ? html` · <em>${g.word}</em>` : nothing}`}</span>
 <b>${((n) => (this.hy ? n.replace(/\s+and\s+/g, " & ").replace(/\s+Loop$/i, "") : n))(h.name.replace(/\s+Trail$/i, ""))}</b>
 <span class="hst">${h.miles ? stat("mi", h.miles + " mi") : nothing}${h.gain && (big || !h.drive) ? stat("up", h.gain.toLocaleString() + " ft") : nothing}${big && hours(h) ? stat("time", "≈ " + dur(hours(h))) : nothing}${h.drive && !big ? stat("car", h.drive + " min") : nothing}</span>
 ${big && !h.done && (h.drive || (today && isFinite(set) && hours(h))) ? ((st: number) => html`<span class="hlog">${h.drive ? html`<span class="hchip">${stat("car", h.drive + " min drive" + (h.driveMi ? " · " + Math.round(h.driveMi) + " mi" : ""))}</span>` : nothing}${today && isFinite(set) && hours(h) && set - this.now < 14 * 3600e3 ? html`<span class=${"hchip go" + (st < this.now ? " late" : "")}>${st < this.now ? "Too late to finish before dark" : st - this.now < 15 * 60e3 ? "Leave now to finish by dark" : "Leave by " + hmA(new Date(Math.floor(st / 900e3) * 900e3))}</span>` : nothing}</span>`)(set - hours(h) * 3600e3 - 15 * 60e3 - (h.drive || 0) * 60e3) : nothing}
@@ -3118,12 +3120,17 @@ ${pn.length ? html`<div class="edpack"><span>Pik's packing note</span>${pn.join(
     const on = (d: Date) => { const k = ymd(d); return this.calEvents.filter((e) => (/T/.test(e.start) ? ymd(new Date(e.start)) === k : e.start <= k && String(e.end || e.start) > k)); };
     const w = this.week();
     // today's still-to-come plans first, then the rest of the week, each with its time
-    const rest = days.flatMap((d, i) => on(d).filter((e) => i > 0 || endMs(e) > this.now).map((e) => ({ d, e, today: i === 0 })));
+    let rest = days.flatMap((d, i) => on(d).filter((e) => i > 0 || endMs(e) > this.now).map((e) => ({ d, e, today: i === 0, next: false })));
+    // a light week: next week's plans fill the list, marked with their date
+    if (rest.length < 4) {
+      const later = [...Array(7)].map((_, i) => { const d = new Date(d0); d.setDate(d0.getDate() + 7 + i); return d; });
+      rest = rest.concat(later.flatMap((d) => on(d).map((e) => ({ d, e, today: false, next: true }))));
+    }
     return html`<button type="button" class="ed edweek" aria-label="The calendar: open the week" @click=${() => this.openWeekStory()}>
 <span class="edeb">The calendar · this week</span>
 ${w ? this.edH(w.head, "", "edh wk") : nothing}
 <div class="eddays" role="list">${days.map((d, i) => { const ev = on(d), fl = ev.some((e) => /\bflight\b/i.test(e.summary)); return html`<span role="listitem" class=${"edday" + (fl ? " fl" : "") + (i === 0 ? " today" : "")} aria-label=${d.toLocaleDateString([], { weekday: "long" }) + ": " + (ev.length ? ev.length + (ev.length === 1 ? " plan" : " plans") : "nothing planned")}><i>${d.toLocaleDateString([], { weekday: "narrow" })}</i><b class="num">${d.getDate()}</b><u>${fl ? ico("trip", 11) : ev.length ? html`${[...Array(Math.min(3, ev.length))].map(() => html`<s></s>`)}` : nothing}</u></span>`; })}</div>
-${rest.length ? html`<div class="edwlist">${rest.slice(0, 7).map((x) => html`<span class=${x.today ? "tdy" : ""}><i>${x.today ? "Today" : x.d.toLocaleDateString([], { weekday: "short" })}</i><em>${this.edWhat(x.e)}</em><small>${/T/.test(x.e.start) ? hmA(new Date(startMs(x.e))) : "All day"}</small></span>`)}${rest.length > 7 ? html`<span class="more">and ${rest.length - 7} more</span>` : nothing}</div>` : this.calFailed && !this.calEvents.length ? html`<p class="eds">The calendar couldn't be reached, so plans may be missing here.</p>` : html`<p class="eds">Nothing else on the calendar this week.</p>`}
+${rest.length ? html`<div class="edwlist">${rest.slice(0, 7).map((x) => html`<span class=${x.today ? "tdy" : x.next ? "nxt" : ""}><i>${x.today ? "Today" : x.next ? x.d.toLocaleDateString([], { month: "short", day: "numeric" }) : x.d.toLocaleDateString([], { weekday: "short" })}</i><em>${this.edWhat(x.e)}</em><small>${/T/.test(x.e.start) ? hmA(new Date(startMs(x.e))) : "All day"}</small></span>`)}${rest.length > 7 ? html`<span class="more">and ${rest.length - 7} more</span>` : nothing}</div>` : this.calFailed && !this.calEvents.length ? html`<p class="eds">The calendar couldn't be reached, so plans may be missing here.</p>` : html`<p class="eds">Nothing else on the calendar this week.</p>`}
 <span class="edlink edwk">Open the week ›</span></button>`;
   }
   private edInside(): TemplateResult {
