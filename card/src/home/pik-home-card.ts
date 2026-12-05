@@ -614,7 +614,8 @@ export class PikHomeCard extends LitElement {
     const v = this.C.voice;
     if (!v || !this.H) return undefined;
     const u = (this.H as unknown as { user?: { name?: string } }).user;
-    if (v.user && u && u.name === v.user) return v;
+    // Kiosk Satellite serves the dashboard through its own local proxy (127.0.0.1:2325), whoever it signs in as
+    if (v.user && ((u && u.name === v.user) || (location.hostname === "127.0.0.1" && location.port === "2325"))) return v;
     try { return localStorage.getItem("vs-satellite-entity") === v.satellite ? v : undefined; } catch (_) { return undefined; }
   }
   private get muted(): boolean { const v = this.V; const e = v ? this.S(v.satellite) : undefined; return !!(e && (e.attributes as Record<string, unknown>).muted); }
