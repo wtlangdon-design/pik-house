@@ -1607,4 +1607,12 @@ button[disabled]{cursor:not-allowed}
 .rvid.on .rvic{display:none}.rvid.on{padding:12px 14px}.rvid.on .rvtx b{font-size:19px}.rvid.on .rmb{background:#F5EFF8;color:#0F2433}
 .rmart{width:56px!important;height:56px!important}.rmtitle{font-size:22px}
 .hyr.tight .rmus{padding-top:10px;padding-bottom:12px;gap:8px}.hyr.tight .rmart{width:44px!important;height:44px!important}.hyr.tight .rmb{width:34px;height:34px}.hyr.tight .rmb.big{width:42px;height:42px}
+/* Pik at rest on the home screen: breathes, glances around, and now and then turns a full circle */
+.halo .pik.p-rest .body{transform-origin:128px 194px;animation:pkBreathe 4.8s ease-in-out infinite}
+.halo .pik.p-rest .f-rest{animation:pkLook 17s ease-in-out infinite}
+.halo .pik.p-rest svg{transform-origin:50% 60%;animation:pkTwirl 46s ease-in-out infinite}
+@keyframes pkBreathe{0%,100%{transform:scale(1,1)}50%{transform:scale(1.018,1.034)}}
+@keyframes pkLook{0%,22%,48%,74%,100%{transform:translate(0,0)}28%,40%{transform:translate(-5px,-1px)}54%,66%{transform:translate(5px,-2px)}80%,86%{transform:translate(0,2px)}}
+@keyframes pkTwirl{0%,90%,100%{transform:none}92%{transform:translateY(-12px) scaleX(1)}94%{transform:translateY(-16px) scaleX(-1)}96%{transform:translateY(-12px) scaleX(1)}98%{transform:translateY(0) scaleX(1)}}
+@media (prefers-reduced-motion: reduce){.halo .pik.p-rest .body,.halo .pik.p-rest .f-rest,.halo .pik.p-rest svg{animation:none!important}}
 `;

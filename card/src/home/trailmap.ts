@@ -6,7 +6,7 @@ import { html, nothing, svg, type TemplateResult } from "lit";
 export type LL = [number, number]; // [lat, lng]
 export interface TrailGeo { lines: LL[][]; head: LL; ends?: LL[]; fixed?: boolean }
 
-const KEY = "pik_trail_geo_v2";
+const KEY = "pik_trail_geo_v3";
 type Cache = Record<string, { at: number; geo: TrailGeo | null; fail?: boolean }>;
 let cache: Cache = {};
 try { cache = JSON.parse(localStorage.getItem(KEY) || "{}") as Cache; } catch { /* no storage */ }
@@ -38,6 +38,52 @@ export function trailGeo(name: string, home: LL | null, known?: unknown): TrailG
   return c ? c.geo : undefined;
 }
 
+type OElem = { type?: string; lat?: number; lon?: number; center?: { lat: number; lon: number }; tags?: { name?: string }; geometry?: Array<{ lat: number; lon: number }> };
+/** One Overpass query, trying the servers in turn; a server that answers with an error page counts as down. */
+async function overpass(q: string): Promise<{ elements?: OElem[] } | null> {
+  let extra = ""; try { extra = localStorage.getItem("pik_overpass") || ""; } catch { /* none */ }
+  for (const u of [extra, "https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter", "https://overpass.private.coffee/api/interpreter"].filter(Boolean)) {
+    try {
+      const ac = new AbortController(); const tm = setTimeout(() => ac.abort(), 30000);
+      const r = await fetch(u, { method: "POST", body: "data=" + encodeURIComponent(q), signal: ac.signal });
+      clearTimeout(tm);
+      if (!r.ok) continue;
+      const t = await r.text();
+      try { return JSON.parse(t) as { elements?: OElem[] }; } catch { continue; }
+    } catch { /* next server */ }
+  }
+  return null;
+}
+const GENERIC = /^(peak|mountain|mtn|hill|hills|canyon|lake|loop|ridge|falls|highland|highlands|summit|point|creek|valley|park)$/i;
+/** No path carries the trail's name: find the peak or park it's named for and take the trails around it.
+ *  null = nothing found; undefined = the map servers didn't answer. */
+async function around(part: string, home: LL, bb: string): Promise<TrailGeo | null | undefined> {
+  const w = part.split(/\s+/);
+  const key = w.length > 1 && !GENERIC.test(w[1]) ? w[0] + " " + w[1] : w[0];
+  if (key.length < 4) return null;
+  const k = esc(key);
+  const j = await overpass(`[out:json][timeout:40];(node["natural"~"peak|hill|saddle"]["name"~"^${k}",i](${bb});nwr["leisure"~"park|nature_reserve"]["name"~"^${k}",i](${bb});nwr["boundary"="protected_area"]["name"~"^${k}",i](${bb}););out center 20;`);
+  if (!j) return undefined;
+  const spots = (j.elements || []).map((e) => (isFinite(Number(e.lat)) ? [Number(e.lat), Number(e.lon)] : e.center ? [e.center.lat, e.center.lon] : null) as LL | null).filter((x): x is LL => !!x);
+  if (!spots.length) return null;
+  const c = spots.sort((a, b) => dist(a, home) - dist(b, home))[0];
+  const R0 = 1800;
+  const j2 = await overpass(`[out:json][timeout:40];way["highway"~"path|footway|track|bridleway"](around:${R0},${c[0]},${c[1]});out geom;`);
+  if (!j2) return undefined;
+  const lines: LL[][] = [];
+  (j2.elements || []).filter((e) => e.geometry && e.geometry.length > 1).forEach((e) => {
+    let run: LL[] = [];
+    e.geometry!.forEach((g) => { const p: LL = [g.lat, g.lon]; if (dist(p, c) < R0) run.push(p); else { if (run.length > 1) lines.push(run); run = []; } });
+    if (run.length > 1) lines.push(run);
+  });
+  if (!lines.length) return null;
+  const r5 = (p: LL): LL => [Math.round(p[0] * 1e5) / 1e5, Math.round(p[1] * 1e5) / 1e5];
+  const thin = lines.map((l) => { const out: LL[] = []; l.forEach((p, i) => { if (!out.length || i === l.length - 1 || dist(p, out[out.length - 1]) > 25) out.push(r5(p)); }); return out; }).filter((l) => l.length > 1).slice(0, 60);
+  const ends = thin.flatMap((l) => [l[0], l[l.length - 1]]);
+  const head = ends.slice().sort((a, b) => dist(a, home) - dist(b, home))[0];
+  return { lines: thin, head, ends: [c].concat(ends.slice(0, 5)), fixed: false };
+}
+
 async function look(name: string, home: LL): Promise<void> {
   if (pending.has(name)) return;
   pending.add(name);
@@ -49,23 +95,13 @@ async function look(name: string, home: LL): Promise<void> {
     const hl = [Math.round(home[0] * 10) / 10, Math.round(home[1] * 10) / 10];
     const d = 0.7, bb = [hl[0] - d, hl[1] - d, hl[0] + d, hl[1] + d].map((x) => x.toFixed(2)).join(",");
     const q = `[out:json][timeout:40];(way["highway"~"path|footway|track|bridleway|cycleway"]["name"~"^(${ps.map(esc).join("|")})",i](${bb});node["highway"="trailhead"](${bb}););out geom;`;
-    let r: Response | null = null;
-    let extra = ""; try { extra = localStorage.getItem("pik_overpass") || ""; } catch { /* none */ }
-    for (const u of [extra, "https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter", "https://overpass.private.coffee/api/interpreter"].filter(Boolean)) {
-      try {
-        const ac = new AbortController(); const tm = setTimeout(() => ac.abort(), 30000);
-        r = await fetch(u, { method: "POST", body: "data=" + encodeURIComponent(q), signal: ac.signal });
-        clearTimeout(tm);
-        if (r.ok) break;
-      } catch { r = null; }
-    }
-    if (!r || !r.ok) { cache[name] = { at: Date.now(), geo: cache[name] ? cache[name].geo : null, fail: true }; pending.delete(name); return; }
-    const j = await r.json() as { elements?: Array<{ type?: string; lat?: number; lon?: number; tags?: { name?: string }; geometry?: Array<{ lat: number; lon: number }> }> };
+    const j = await overpass(q);
+    if (!j) { cache[name] = { at: Date.now(), geo: cache[name] ? cache[name].geo : null, fail: true }; pending.delete(name); return; }
     const heads = (j.elements || []).filter((e) => e.type === "node" && isFinite(Number(e.lat))).map((e) => ({ n: (e.tags && e.tags.name) || "", p: [Number(e.lat), Number(e.lon)] as LL }));
     const ways = (j.elements || []).filter((e) => e.geometry && e.geometry.length > 1).map((e) => ({ n: (e.tags && e.tags.name) || "", pts: e.geometry!.map((g) => [g.lat, g.lon] as LL) }));
     const isPart = (w: { n: string }, p: string) => w.n.toLowerCase().startsWith(p.toLowerCase());
     let anchors = ways.filter((w) => isPart(w, ps[0]));
-    if (!anchors.length) { save(null); return; }
+    if (!anchors.length) { const g = await around(ps[0], home, bb); if (g === undefined) { cache[name] = { at: Date.now(), geo: null, fail: true }; pending.delete(name); return; } save(g); return; }
     // the stretch of that name nearest the house, and its pieces within 3 km of it
     const near = anchors.slice().sort((a, b) => dist(a.pts[0], home) - dist(b.pts[0], home))[0];
     anchors = anchors.filter((w) => w.pts.some((p) => dist(p, near.pts[0]) < 3000));
