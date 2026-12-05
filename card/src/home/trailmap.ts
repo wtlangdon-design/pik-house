@@ -42,9 +42,9 @@ type OElem = { type?: string; lat?: number; lon?: number; center?: { lat: number
 /** One Overpass query, trying the servers in turn; a server that answers with an error page counts as down. */
 async function overpass(q: string): Promise<{ elements?: OElem[] } | null> {
   let extra = ""; try { extra = localStorage.getItem("pik_overpass") || ""; } catch { /* none */ }
-  for (const u of [extra, "https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter", "https://overpass.private.coffee/api/interpreter"].filter(Boolean)) {
+  for (const u of [extra, "https://overpass-api.de/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter", "https://overpass.kumi.systems/api/interpreter", "https://overpass.private.coffee/api/interpreter"].filter(Boolean)) {
     try {
-      const ac = new AbortController(); const tm = setTimeout(() => ac.abort(), 30000);
+      const ac = new AbortController(); const tm = setTimeout(() => ac.abort(), 20000);
       const r = await fetch(u, { method: "POST", body: "data=" + encodeURIComponent(q), signal: ac.signal });
       clearTimeout(tm);
       if (!r.ok) continue;
@@ -64,9 +64,11 @@ async function around(part: string, home: LL, bb: string): Promise<TrailGeo | nu
   const k = esc(key);
   const j = await overpass(`[out:json][timeout:40];(node["natural"~"peak|hill|saddle"]["name"~"^${k}",i](${bb});nwr["leisure"~"park|nature_reserve"]["name"~"^${k}",i](${bb});nwr["boundary"="protected_area"]["name"~"^${k}",i](${bb}););out center 20;`);
   if (!j) return undefined;
-  const spots = (j.elements || []).map((e) => (isFinite(Number(e.lat)) ? [Number(e.lat), Number(e.lon)] : e.center ? [e.center.lat, e.center.lon] : null) as LL | null).filter((x): x is LL => !!x);
+  // the one named exactly like the trail first, then the nearest
+  const full = part.toLowerCase();
+  const spots = (j.elements || []).map((e) => ({ n: ((e.tags && e.tags.name) || "").toLowerCase(), p: (isFinite(Number(e.lat)) ? [Number(e.lat), Number(e.lon)] : e.center ? [e.center.lat, e.center.lon] : null) as LL | null })).filter((x): x is { n: string; p: LL } => !!x.p);
   if (!spots.length) return null;
-  const c = spots.sort((a, b) => dist(a, home) - dist(b, home))[0];
+  const c = spots.sort((a, b) => Number(b.n === full) - Number(a.n === full) || Number(b.n.startsWith(full)) - Number(a.n.startsWith(full)) || dist(a.p, home) - dist(b.p, home))[0].p;
   const R0 = 1800;
   const j2 = await overpass(`[out:json][timeout:40];way["highway"~"path|footway|track|bridleway"](around:${R0},${c[0]},${c[1]});out geom;`);
   if (!j2) return undefined;
