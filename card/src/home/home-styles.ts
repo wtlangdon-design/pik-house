@@ -1514,7 +1514,7 @@ button[disabled]{cursor:not-allowed}
 .flow{stroke-dasharray:none!important;animation:none!important;stroke-opacity:.45}
 .flow.off{stroke-opacity:.15}
 /* plant page: the plant-name chips stay inside the key card */
-.pkey .namechips{max-height:64px;overflow:hidden}
+.pkey .namechips{max-height:none;overflow:visible}
 /* Home hike tile on the kitchen screen's WebView: separate rounded cards over the gradient, and the mountain outline
    behind them, bring the white scraps back along the card edges (tested Dec 5). One panel, no outline, stays clean.
    The full hike page keeps its mountains and separate cards; it renders cleanly. */
@@ -1615,4 +1615,21 @@ button[disabled]{cursor:not-allowed}
 @keyframes pkLook{0%,22%,48%,74%,100%{transform:translate(0,0)}28%,40%{transform:translate(-5px,-1px)}54%,66%{transform:translate(5px,-2px)}80%,86%{transform:translate(0,2px)}}
 @keyframes pkTwirl{0%,90%,100%{transform:none}92%{transform:translateY(-12px) scaleX(1)}94%{transform:translateY(-16px) scaleX(-1)}96%{transform:translateY(-12px) scaleX(1)}98%{transform:translateY(0) scaleX(1)}}
 @media (prefers-reduced-motion: reduce){.halo .pik.p-rest .body,.halo .pik.p-rest .f-rest,.halo .pik.p-rest svg{animation:none!important}}
+/* hikes without a map: the two trail cards share the tile's spare height, content centred in each */
+.hyed.c-hikes .htile.big:not(:has(.hmapw)) .hrows{flex:1 0 auto!important;display:flex;flex-direction:column;min-height:0}
+.hyed.c-hikes .htile.big:not(:has(.hmapw)) .hrow{flex:1 0 auto;align-items:stretch}
+.hyed.c-hikes .htile.big:not(:has(.hmapw)) .hopen{display:flex!important;flex-direction:column;justify-content:center}
+.hyed.c-hikes .htile.big:not(:has(.hmapw)) .hdid{align-self:center}
+.hyed.c-hikes .htile.big>*:not(.ridge):not(.hsun){flex-shrink:0}
+/* stories: a real Home button (tapping anywhere else still goes home too) */
+.shome{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;gap:8px;height:48px;padding:0 22px 0 16px;border-radius:999px;background:#EDE3D4;color:#2A221B;font-size:16px;font-weight:700}
+.shome span{font-size:24px;line-height:1;margin-top:-2px}
+.shome.dk{background:#3A3340;color:#F5EFF8}
+.shome:active{background:#DDD0BE}.shome.dk:active{background:#4A4252}
+.sfoot{padding-top:8px!important;padding-bottom:16px!important}
+/* a short feature column: the plants tile gives back height first */
+.hyf.tight .f-plants .edh{font-size:clamp(26px,2.6vw,34px)!important;line-height:1.05}
+.hyf.tight .f-plants .edplant.wb .edbars{gap:4px}
+.hyf.tight .f-plants .edwbtn{height:28px;font-size:12px;padding:0 10px}
+.hyf.tight .f-plants .edplant{gap:6px}
 `;

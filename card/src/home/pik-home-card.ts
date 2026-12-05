@@ -309,10 +309,21 @@ export class PikHomeCard extends LitElement {
       if (!el) return;
       const hk = (k + "H") as "midH" | "railH" | "featH";
       if (el.clientHeight !== this._tight[hk]) { this._tight[hk] = el.clientHeight; if (this._tight[k]) { this._tight[k] = false; changed = true; return; } }
-      const over = [...el.children].some((c) => { const r = (c as HTMLElement).getBoundingClientRect(), b = el.getBoundingClientRect(); return r.bottom > b.bottom + 2; }) || [...el.querySelectorAll(".ed, .tile")].some((e) => (e as HTMLElement).scrollHeight > (e as HTMLElement).clientHeight + 3);
+      const over = [...el.children].some((c) => { const r = (c as HTMLElement).getBoundingClientRect(), b = el.getBoundingClientRect(); return r.bottom > b.bottom + 2; }) || [...el.querySelectorAll(".ed, .tile")].some((e) => this.spills(e as HTMLElement));
       if (over && !this._tight[k]) { this._tight[k] = true; this._tightAt = Date.now(); changed = true; }
     });
     if (changed) this.requestUpdate();
+  }
+  /** Content runs past a tile's bottom edge. Only what's in the flow counts: decorations (leaves, glows) are
+   *  positioned absolutely and are allowed to spill. */
+  private spills(t: HTMLElement): boolean {
+    const r = t.getBoundingClientRect();
+    return [...t.children].some((c) => {
+      const cs = getComputedStyle(c);
+      if (cs.position === "absolute" || cs.position === "fixed" || cs.display === "none") return false;
+      const b = c.getBoundingClientRect();
+      return b.height > 0 && (b.bottom > r.bottom - 2 || b.top < r.top - 2);
+    });
   }
   protected updated(): void {
     this.fitColumns();
@@ -1380,7 +1391,7 @@ ${temps.length ? html`<div class="tile smoke" style="border-radius: 26px"><span 
 
   private sfoot(list: Story[], i: number, dark: boolean): TemplateResult {
     return html`<div class="sfoot" style=${"color: " + (dark ? "#C9D3D6" : "#7A6C5E")}>
-<span>Tap to return</span>
+<button type="button" class=${"shome" + (dark ? " dk" : "")} @click=${(ev: Event) => { ev.stopPropagation(); this.wake(); }}><span aria-hidden="true">‹</span>Home</button>
 <span style="display: flex; align-items: center; gap: 14px"><span class="sdots">${list.map((_s, k) => html`<i class=${k === i ? "on" : ""}></i>`)}</span>
 ${list.length > 1 ? html`<button type="button" class="skip" @click=${(ev: Event) => { ev.stopPropagation(); this.log(list[i].topic, "skip"); this.advanceStory(); this.requestUpdate(); }}>Next ›</button>` : nothing}</span></div>`;
   }
