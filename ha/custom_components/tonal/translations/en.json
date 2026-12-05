@@ -1,0 +1,13 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Tonal",
+        "description": "Sign in with your Tonal account. The kitchen screen only reads your workouts, streak and strength score.",
+        "data": { "email": "Email", "password": "Password" }
+      }
+    },
+    "error": { "invalid_auth": "That email and password didn't work with Tonal.", "cannot_connect": "Couldn't reach Tonal. Try again in a minute." },
+    "abort": { "already_configured": "This Tonal account is already connected." }
+  }
+}

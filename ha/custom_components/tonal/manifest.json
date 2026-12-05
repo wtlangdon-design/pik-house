@@ -1,0 +1,10 @@
+{
+  "domain": "tonal",
+  "name": "Tonal",
+  "codeowners": [],
+  "config_flow": true,
+  "documentation": "https://github.com/wtlangdon-design/pik-house",
+  "iot_class": "cloud_polling",
+  "requirements": [],
+  "version": "0.1.0"
+}
