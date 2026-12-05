@@ -1449,7 +1449,7 @@ button[disabled]{cursor:not-allowed}
 .hyf.tight .edhike .eds{display:none}
 /* classic tiles inside the new home: fill their slot */
 .hyed.c-hikes>.tile,.hyed.c-cellar>.tile,.hyed.c-music>.tile{flex:1 1 auto;min-height:0;width:100%}
-.hyed.c-hikes .htile.big .hwhy{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.hyed.c-hikes .htile.big .hwhy{display:block;overflow:hidden;line-height:1.4;max-height:2.8em}
 .hym>.m-energy{flex:0 1 auto}
 .hym>.m-energy .edsvgw{max-height:170px}
 .hym>.m-cellar{flex:1 1 0;min-height:150px}
@@ -1500,4 +1500,12 @@ button[disabled]{cursor:not-allowed}
 .home.hy::after,.ed::before{display:none!important}
 .varch{box-shadow:inset 0 0 0 1px rgba(255,236,214,.35)!important}
 .varch .vimg,.niche img{mix-blend-mode:normal!important}
+/* Hike rows: nothing see-through inside them either (pills, Did it circles, the row edge) */
+.hrow{box-shadow:none!important;border:1px solid #574250}
+.hrow .hchip{background:#58434A}
+.hrows>.hrow:nth-child(2) .hchip{background:#4C404B}
+.hrow .hdid{background:#523E48;border-color:#A28A7F}
+.hrows>.hrow:nth-child(2) .hdid{background:#463B47}
+.hrow .hchip.go{background:#F0B25E!important}
+.hrow .hchip.go.late{background:#6A4A4A!important}
 `;
