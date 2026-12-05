@@ -31,7 +31,7 @@ export interface LiveConfig {
   holiday?: Array<{ name: string; path: string; from: string; to: string }>;
   cellar?: { list: string; path?: string }; // the wine cellar to-do list and its dashboard
   airport?: { name?: string; lots: Array<{ name: string; short?: string; entity: string }> }; // live parking sensors, best lot first
-  voice?: { satellite: string; mute?: string }; // Voice Satellite on this screen: Pik's face shows listening/thinking/speaking and the overlay is hidden
+  voice?: { satellite: string; mute?: string; user?: string }; // Voice Satellite on this screen (user: the HA user a kiosk signs in as): Pik's face shows listening/thinking/speaking and the overlay is hidden
   calendar?: string; // the shared calendar (e.g. calendar.tyler_charlie); until it exists the header shows a placeholder
 }
 

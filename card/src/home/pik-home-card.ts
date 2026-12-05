@@ -608,9 +608,13 @@ export class PikHomeCard extends LitElement {
     this.storyAt = Date.now(); this.requestUpdate();
   }
 
-  private get V(): { satellite: string; mute?: string } | undefined {
+  /** The voice satellite this screen is: the browser bound to it in the Voice Satellite panel, or (Kiosk Satellite)
+   *  the Home Assistant user the kiosk signs in as. */
+  private get V(): { satellite: string; mute?: string; user?: string } | undefined {
     const v = this.C.voice;
     if (!v || !this.H) return undefined;
+    const u = (this.H as unknown as { user?: { name?: string } }).user;
+    if (v.user && u && u.name === v.user) return v;
     try { return localStorage.getItem("vs-satellite-entity") === v.satellite ? v : undefined; } catch (_) { return undefined; }
   }
   private get muted(): boolean { const v = this.V; const e = v ? this.S(v.satellite) : undefined; return !!(e && (e.attributes as Record<string, unknown>).muted); }
@@ -659,7 +663,10 @@ export class PikHomeCard extends LitElement {
     const v = this.V;
     if (!v || !this.S(v.satellite)) { this.flash("Say “Hey Luna” to talk to Pik on the kitchen screen."); return; }
     if (this.muted) { this.flash("My mic is off. Tap the mic to turn it back on."); return; }
-    if (!this.talk) this.svc("voice_satellite", "wake", {}, { entity_id: v.satellite });
+    if (this.talk) return;
+    // Kiosk Satellite (ESPHome): Pik asks and listens; the old browser satellite has its own wake action
+    if (v.user) this.svc("assist_satellite", "start_conversation", { start_message: "Yes?" }, { entity_id: v.satellite });
+    else this.svc("voice_satellite", "wake", {}, { entity_id: v.satellite });
   }
   private toggleMic(): void {
     const v = this.V;
