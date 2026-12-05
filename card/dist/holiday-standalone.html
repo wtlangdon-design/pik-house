@@ -3104,14 +3104,15 @@ button[disabled]{cursor:not-allowed}
 .npopen:active{background:#4C3F60}
 /* side column: music and Prime Video (solid colours only) */
 .hyr>.r-video{flex:none}
-.tile.rmus{display:flex;flex-direction:column;gap:10px;padding:14px 16px 16px;background:#221A33;color:#F5EFF8;border:0;overflow:hidden}
+.tile.rmus{display:flex;flex-direction:column;gap:12px;padding:14px 16px 16px;background:#221A33;color:#F5EFF8;border:0;overflow:hidden}
 .rmhead{display:flex;align-items:center;justify-content:space-between;height:20px}.rmus .eb{color:#D9CBEA}
-.rmmeta{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:12px;min-width:0}
-.rmart{flex:none;width:72px;height:72px;border-radius:12px;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.rmmeta{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:10px;min-width:0}
+.rmtop{display:flex;align-items:center;gap:12px;min-width:0}
+.rmart{flex:none;width:64px;height:64px;border-radius:12px;overflow:hidden;display:flex;align-items:center;justify-content:center}
 .rmart img{width:100%;height:100%;object-fit:cover;display:block}.rmart svg{width:80%;height:80%}
-.rmtx{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
-.rmtx b{font-family:var(--serif);font-weight:400;font-size:21px;line-height:1.08;color:#fff;overflow-wrap:anywhere}
-.rmtx span{font-size:13.5px;line-height:1.25;color:#CBBEDB;overflow-wrap:anywhere}
+.rmside{display:flex;flex-direction:column;gap:6px;min-width:0;flex:1}.rmside .eq{position:static}
+.rmby{font-size:14px;line-height:1.25;color:#E2D8EE;font-weight:600;overflow-wrap:break-word}
+.rmtitle{font-family:var(--serif);font-weight:400;font-size:24px;line-height:1.06;color:#fff;overflow-wrap:break-word}
 .rmbar{height:4px;border-radius:2px;background:#3A3049;margin-top:auto}.rmbar i{display:block;height:100%;border-radius:2px;background:#F5EFF8}
 .rmctl{display:flex;align-items:center;justify-content:center;gap:16px}
 .rmb{all:unset;box-sizing:border-box;cursor:pointer;flex:none;width:40px;height:40px;border-radius:50%;background:#372C49;color:#fff;display:flex;align-items:center;justify-content:center}
@@ -3122,7 +3123,8 @@ button[disabled]{cursor:not-allowed}
 .rvmain{all:unset;box-sizing:border-box;cursor:pointer;flex:1;min-width:0;display:flex;align-items:center;gap:14px}
 .rvic{flex:none;width:52px;height:52px;border-radius:14px;background:#1A98FF;color:#fff;display:flex;align-items:center;justify-content:center}.rvic svg{width:26px;height:26px}
 .rvtx{display:flex;flex-direction:column;gap:2px;min-width:0}.rvtx .eb{color:#8FC6E8}
-.rvtx b{font-family:var(--serif);font-weight:400;font-size:23px;line-height:1.08;color:#fff;overflow-wrap:anywhere}
+.rvtx b{font-family:var(--serif);font-weight:400;font-size:23px;line-height:1.08;color:#fff;overflow-wrap:break-word}
+.rvid:not(.on) .rvtx b{white-space:nowrap;font-size:22px}.rvic{width:46px!important;height:46px!important}.rvmain{gap:12px!important}
 .rvsub{font-size:13px;color:#9FC0D2}
 /* plants: a Watered button on each dry row */
 .edplant.wb .edbar{grid-template-columns:minmax(0,1fr) 36% 40px 112px}
@@ -3440,10 +3442,10 @@ ${this.cmdNote("music","dark mus")}
 ${s?p`<button type="button" class="rmb big" aria-label=${i?"Pause":"Play"} @click=${()=>this.mediaCmd(i?"media_pause":"media_play",Ot)}>${r(i?"M2 1 h3.5 v12 h-3.5 Z M8.5 1 h3.5 v12 h-3.5 Z":"M3 1 L12 7 L3 13 Z")}</button>`:f}
 ${this.cmdNote("video","dark")}
 </div>`}railMusic(){let t=this.S(Z),e=this.C.screen_media,i=t.attributes,s=t.state==="playing",n=s||t.state==="paused",r=x=>String(x||"").replace(/\s*\[explicit\]/i,"");if(n&&i.media_title){let x=r(i.media_title);(!this.lastPlayed||this.lastPlayed.title!==x)&&(this.lastPlayed={title:x,artist:String(i.media_artist||""),album:r(i.media_album_name)})}!n&&Date.now()-this._lastAt>6e5&&(this._lastAt=Date.now(),this.loadLast(Z));let a=n?{title:r(i.media_title),artist:String(i.media_artist||""),album:r(i.media_album_name)}:this.lastPlayed,d=a&&a.title?this.artFor(a.title,a.artist,a.album||""):"",l=280;for(let x of a?a.title+a.artist:"")l=(l*31+x.charCodeAt(0))%360;let h=Number(i.media_duration),g=Number(i.media_position),u=Date.parse(String(i.media_position_updated_at||"")),m=isFinite(g)?g+(s&&isFinite(u)?(this.now-u)/1e3:0):NaN,b=n&&isFinite(h)&&h>0&&isFinite(m)?Math.min(1,m/h):0,y=(x,$=16)=>p`<svg width=${$} height=${$} viewBox="0 0 14 14" aria-hidden="true">${F`<path d=${x} fill="currentColor"></path>`}</svg>`,S=x=>this.mediaCmd(x,Z);return p`<div class=${"tile rmus"+(s?" playing":n?" paused":" idle")}>
-<div class="rmhead"><span class="eb">${H("music")}${s?"Playing":n?"Paused":a?"Recently played":"Music"}</span>${s?p`<span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>`:f}</div>
 <button type="button" class="rmmeta" @click=${()=>this.open("music",()=>a?this.openStory("nowplaying"):this.openApp(e.music))} aria-label=${a?a.title+(a.artist?" by "+a.artist:""):"Amazon Music"}>
-<span class="rmart" style=${"background: hsl("+l+" 30% 26%)"}>${d?p`<img src=${d} alt="" referrerpolicy="no-referrer">`:p`<svg viewBox="0 0 100 100" aria-hidden="true">${F`<circle cx="50" cy="50" r="38" fill="#120F18"></circle><circle cx="50" cy="50" r="13" fill=${"hsl("+l+" 55% 55%)"}></circle><circle cx="50" cy="50" r="2.5" fill="#120F18"></circle>`}</svg>`}</span>
-<span class="rmtx"><b>${a?a.title:"Nothing on"}</b><span>${a?a.artist:"Amazon Music"}</span></span></button>
+<span class="rmtop"><span class="rmart" style=${"background: hsl("+l+" 30% 26%)"}>${d?p`<img src=${d} alt="" referrerpolicy="no-referrer">`:p`<svg viewBox="0 0 100 100" aria-hidden="true">${F`<circle cx="50" cy="50" r="38" fill="#120F18"></circle><circle cx="50" cy="50" r="13" fill=${"hsl("+l+" 55% 55%)"}></circle><circle cx="50" cy="50" r="2.5" fill="#120F18"></circle>`}</svg>`}</span>
+<span class="rmside"><span class="eb">${H("music")}${s?"Playing":n?"Paused":a?"Last played":"Music"}</span>${s?p`<span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>`:f}<span class="rmby">${a?a.artist:"Amazon Music"}</span></span></span>
+<b class="rmtitle">${a?a.title:"Nothing on"}</b></button>
 ${n?p`<div class="rmbar"><i style=${"width: "+b*100+"%"}></i></div>
 <div class="rmctl"><button type="button" class="rmb" aria-label="Previous" @click=${()=>S("media_previous_track")}>${y("M12 1 L4 7 L12 13 Z M1.5 1 h2 v12 h-2 Z",14)}</button>
 <button type="button" class="rmb big" aria-label=${s?"Pause":"Play"} aria-busy=${this.cmds.busy("music")?"true":"false"} @click=${()=>S(s?"media_pause":"media_play")}>${y(s?"M2 1 h3.5 v12 h-3.5 Z M8.5 1 h3.5 v12 h-3.5 Z":"M3 1 L12 7 L3 13 Z")}</button>

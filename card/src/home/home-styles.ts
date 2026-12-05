@@ -1564,14 +1564,15 @@ button[disabled]{cursor:not-allowed}
 .npopen:active{background:#4C3F60}
 /* side column: music and Prime Video (solid colours only) */
 .hyr>.r-video{flex:none}
-.tile.rmus{display:flex;flex-direction:column;gap:10px;padding:14px 16px 16px;background:#221A33;color:#F5EFF8;border:0;overflow:hidden}
+.tile.rmus{display:flex;flex-direction:column;gap:12px;padding:14px 16px 16px;background:#221A33;color:#F5EFF8;border:0;overflow:hidden}
 .rmhead{display:flex;align-items:center;justify-content:space-between;height:20px}.rmus .eb{color:#D9CBEA}
-.rmmeta{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:12px;min-width:0}
-.rmart{flex:none;width:72px;height:72px;border-radius:12px;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.rmmeta{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:10px;min-width:0}
+.rmtop{display:flex;align-items:center;gap:12px;min-width:0}
+.rmart{flex:none;width:64px;height:64px;border-radius:12px;overflow:hidden;display:flex;align-items:center;justify-content:center}
 .rmart img{width:100%;height:100%;object-fit:cover;display:block}.rmart svg{width:80%;height:80%}
-.rmtx{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
-.rmtx b{font-family:var(--serif);font-weight:400;font-size:21px;line-height:1.08;color:#fff;overflow-wrap:anywhere}
-.rmtx span{font-size:13.5px;line-height:1.25;color:#CBBEDB;overflow-wrap:anywhere}
+.rmside{display:flex;flex-direction:column;gap:6px;min-width:0;flex:1}.rmside .eq{position:static}
+.rmby{font-size:14px;line-height:1.25;color:#E2D8EE;font-weight:600;overflow-wrap:break-word}
+.rmtitle{font-family:var(--serif);font-weight:400;font-size:24px;line-height:1.06;color:#fff;overflow-wrap:break-word}
 .rmbar{height:4px;border-radius:2px;background:#3A3049;margin-top:auto}.rmbar i{display:block;height:100%;border-radius:2px;background:#F5EFF8}
 .rmctl{display:flex;align-items:center;justify-content:center;gap:16px}
 .rmb{all:unset;box-sizing:border-box;cursor:pointer;flex:none;width:40px;height:40px;border-radius:50%;background:#372C49;color:#fff;display:flex;align-items:center;justify-content:center}
@@ -1582,7 +1583,8 @@ button[disabled]{cursor:not-allowed}
 .rvmain{all:unset;box-sizing:border-box;cursor:pointer;flex:1;min-width:0;display:flex;align-items:center;gap:14px}
 .rvic{flex:none;width:52px;height:52px;border-radius:14px;background:#1A98FF;color:#fff;display:flex;align-items:center;justify-content:center}.rvic svg{width:26px;height:26px}
 .rvtx{display:flex;flex-direction:column;gap:2px;min-width:0}.rvtx .eb{color:#8FC6E8}
-.rvtx b{font-family:var(--serif);font-weight:400;font-size:23px;line-height:1.08;color:#fff;overflow-wrap:anywhere}
+.rvtx b{font-family:var(--serif);font-weight:400;font-size:23px;line-height:1.08;color:#fff;overflow-wrap:break-word}
+.rvid:not(.on) .rvtx b{white-space:nowrap;font-size:22px}.rvic{width:46px!important;height:46px!important}.rvmain{gap:12px!important}
 .rvsub{font-size:13px;color:#9FC0D2}
 /* plants: a Watered button on each dry row */
 .edplant.wb .edbar{grid-template-columns:minmax(0,1fr) 36% 40px 112px}

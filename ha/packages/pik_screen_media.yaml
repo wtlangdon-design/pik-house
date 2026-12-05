@@ -1,0 +1,60 @@
+# Pik screen media: voice control of the kitchen screen's own apps (Amazon Music, Prime Video).
+#
+# The Apolosign kitchen screen runs the Home Assistant app, which takes "command_activity" and
+# "command_media" notifications. These scripts are exposed to Assist so "Hey Luna, put on Judy
+# Justice" or "Hey Luna, play some Motown" work from the screen.
+
+script:
+  screen_watch_judy_justice:
+    alias: "Kitchen screen: put on Judy Justice"
+    description: >-
+      Opens Judy Justice in the Prime Video app on the kitchen screen. Use it whenever either of them
+      asks to watch or put on Judy Justice (or "Judy"). Prime Video opens on the show's page, where
+      they tap play or resume. Say "Judy Justice is up on the screen."
+    icon: mdi:gavel
+    mode: single
+    sequence:
+      - action: notify.mobile_app_apolosign_calendar
+        data:
+          message: command_activity
+          data:
+            intent_action: android.intent.action.VIEW
+            intent_uri: "https://www.amazon.com/gp/video/detail/B09HGGZD49"
+            intent_package_name: com.amazon.avod.thirdpartyclient
+
+  screen_open_prime_video:
+    alias: "Kitchen screen: open Prime Video"
+    description: >-
+      Opens the Prime Video app on the kitchen screen. Use it when they ask to watch something on
+      Prime Video other than Judy Justice; then tell them it's open so they can pick the show.
+    icon: mdi:television-play
+    mode: single
+    sequence:
+      - action: notify.mobile_app_apolosign_calendar
+        data:
+          message: command_launch_app
+          data:
+            package_name: com.amazon.avod.thirdpartyclient
+
+  screen_play_music:
+    alias: "Kitchen screen: play music on Amazon Music"
+    description: >-
+      Plays music on the kitchen screen through Amazon Music. Use it for "play …" requests: a song,
+      an artist, an album, a playlist or a mood ("play some Motown", "play Ashe"). Put what they
+      asked for in query, in their words. Answer in a few words ("Playing Ashe.").
+    icon: mdi:music
+    mode: single
+    fields:
+      query:
+        description: "What to play, e.g. Motown, Ashe, Stop The Wedding, dinner jazz"
+        required: true
+        selector:
+          text:
+    sequence:
+      - action: notify.mobile_app_apolosign_calendar
+        data:
+          message: command_activity
+          data:
+            intent_action: android.media.action.MEDIA_PLAY_FROM_SEARCH
+            intent_package_name: com.amazon.mp3
+            intent_extras: "query:{{ query | replace(',', ' ') | replace(':', ' ') }},android.intent.extra.focus:vnd.android.cursor.item/*"

@@ -2178,10 +2178,10 @@ ${this.cmdNote("video", "dark")}
     const P = (d: string, z = 16) => html`<svg width=${z} height=${z} viewBox="0 0 14 14" aria-hidden="true">${svg`<path d=${d} fill="currentColor"></path>`}</svg>`;
     const go = (svc: "media_play" | "media_pause" | "media_next_track" | "media_previous_track") => this.mediaCmd(svc, SCREEN_MEDIA);
     return html`<div class=${"tile rmus" + (playing ? " playing" : on ? " paused" : " idle")}>
-<div class="rmhead"><span class="eb">${ico("music")}${playing ? "Playing" : on ? "Paused" : s ? "Recently played" : "Music"}</span>${playing ? html`<span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>` : nothing}</div>
 <button type="button" class="rmmeta" @click=${() => this.open("music", () => (s ? this.openStory("nowplaying") : this.openApp(c.music)))} aria-label=${s ? s.title + (s.artist ? " by " + s.artist : "") : "Amazon Music"}>
-<span class="rmart" style=${"background: hsl(" + hue + " 30% 26%)"}>${art ? html`<img src=${art} alt="" referrerpolicy="no-referrer">` : html`<svg viewBox="0 0 100 100" aria-hidden="true">${svg`<circle cx="50" cy="50" r="38" fill="#120F18"></circle><circle cx="50" cy="50" r="13" fill=${"hsl(" + hue + " 55% 55%)"}></circle><circle cx="50" cy="50" r="2.5" fill="#120F18"></circle>`}</svg>`}</span>
-<span class="rmtx"><b>${s ? s.title : "Nothing on"}</b><span>${s ? s.artist : "Amazon Music"}</span></span></button>
+<span class="rmtop"><span class="rmart" style=${"background: hsl(" + hue + " 30% 26%)"}>${art ? html`<img src=${art} alt="" referrerpolicy="no-referrer">` : html`<svg viewBox="0 0 100 100" aria-hidden="true">${svg`<circle cx="50" cy="50" r="38" fill="#120F18"></circle><circle cx="50" cy="50" r="13" fill=${"hsl(" + hue + " 55% 55%)"}></circle><circle cx="50" cy="50" r="2.5" fill="#120F18"></circle>`}</svg>`}</span>
+<span class="rmside"><span class="eb">${ico("music")}${playing ? "Playing" : on ? "Paused" : s ? "Last played" : "Music"}</span>${playing ? html`<span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>` : nothing}<span class="rmby">${s ? s.artist : "Amazon Music"}</span></span></span>
+<b class="rmtitle">${s ? s.title : "Nothing on"}</b></button>
 ${on ? html`<div class="rmbar"><i style=${"width: " + frac * 100 + "%"}></i></div>
 <div class="rmctl"><button type="button" class="rmb" aria-label="Previous" @click=${() => go("media_previous_track")}>${P("M12 1 L4 7 L12 13 Z M1.5 1 h2 v12 h-2 Z", 14)}</button>
 <button type="button" class="rmb big" aria-label=${playing ? "Pause" : "Play"} aria-busy=${this.cmds.busy("music") ? "true" : "false"} @click=${() => go(playing ? "media_pause" : "media_play")}>${playing ? P("M2 1 h3.5 v12 h-3.5 Z M8.5 1 h3.5 v12 h-3.5 Z") : P("M3 1 L12 7 L3 13 Z")}</button>
