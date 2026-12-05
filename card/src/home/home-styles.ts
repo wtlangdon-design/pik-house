@@ -1639,4 +1639,29 @@ button[disabled]{cursor:not-allowed}
 .halo .pik.p-rest.p-groove .pkshadow{animation:none}
 @keyframes pkGroove{0%,100%{transform:rotate(-5deg) translateY(0)}25%{transform:rotate(0) translateY(-4px)}50%{transform:rotate(5deg) translateY(0)}75%{transform:rotate(0) translateY(-4px)}}
 @media (prefers-reduced-motion: reduce){.halo .pik.p-rest.p-groove .pkme{animation:none!important}}
+/* middle column: energy gets a compact chart so the week (or, after 4 pm, the cellar) has the room */
+.hyg .hym>.m-energy{flex:0 0 auto!important;min-height:0!important}
+.hyg .hym>.m-energy .edsvgw{max-height:84px!important;min-height:48px!important}
+.hyg .hym>.m-energy .edsparkw{min-height:0!important;margin-top:8px}
+.hyg .hym>.m-energy .edenergy{gap:6px}
+.hyg .hym>.m-week,.hyg .hym>.m-cellar{flex:1 1 0!important;min-height:0!important}
+.hyg .hym>.m-week .edweek{height:100%}
+/* music playing on the screen: the music tile grows into the outside and Prime Video spots */
+.hyg.playing .hyr.bigmus>.r-music{flex:1 1 0!important;min-height:0!important}
+.hyr.bigmus>.r-music>.tile.rmus{height:100%;gap:14px;padding:16px 18px 18px}
+.hyr.bigmus .rmtop{flex-direction:column;align-items:flex-start;gap:12px}
+.hyr.bigmus .rmart{width:100%!important;height:auto!important;aspect-ratio:1/1;max-height:200px;max-width:200px;border-radius:16px}
+.hyr.bigmus .rmby{font-size:16px}
+.hyr.bigmus .rmtitle{font-size:28px;line-height:1.08}
+.hyr.bigmus .rmb{width:46px;height:46px}.hyr.bigmus .rmb.big{width:60px;height:60px}
+/* the calendar tile: each plan with its day and time; bigger type when it has the middle column's room */
+.edwlist small{margin-left:auto;flex:none;font-size:12px;color:#8A7A6A;font-variant-numeric:tabular-nums;padding-left:10px}
+.edwlist span.tdy i{color:#B5532F}
+.edwlist i{width:44px!important}
+.hyg .hym>.m-week .edwlist span{font-size:17px;padding:10px 0}
+.hyg .hym>.m-week .edwlist small{font-size:14px}
+.hyg .hym>.m-week .edwlist i{font-size:12px}
+.hyg .hym>.m-week .edwlist span{white-space:normal;align-items:flex-start}
+.hyg .hym>.m-week .edwlist em{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.25}
+.hyg .hym>.m-week .edwlist i,.hyg .hym>.m-week .edwlist small{padding-top:3px}
 `;

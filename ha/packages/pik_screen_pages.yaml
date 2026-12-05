@@ -1,0 +1,33 @@
+# Pik opens a page on the kitchen screen ("Hey Luna, open the wine cellar").
+# The home card on the kitchen screen watches input_text.pik_screen_page ("page@ms") and opens that page;
+# it goes back to the home screen on its own after two minutes untouched.
+
+input_text:
+  pik_screen_page:
+    name: Kitchen screen page
+    max: 60
+    icon: mdi:monitor-dashboard
+
+script:
+  screen_show_page:
+    alias: "Kitchen screen: show a page"
+    icon: mdi:monitor-eye
+    mode: restart
+    description: >-
+      Shows a page on the kitchen screen: the wine cellar, the plants, the hikes, solar and energy, today's
+      calendar, the week ahead, an upcoming trip, or what's playing; or "home" to go back to the home screen.
+      Use it whenever someone asks to open, show, pull up or go to one of these on the screen. After calling it,
+      say briefly what you put up ("Here's the cellar."). The page goes back home by itself after two minutes.
+    fields:
+      page:
+        description: Which page to show.
+        required: true
+        example: cellar
+        selector:
+          select:
+            options: [home, cellar, plants, hikes, energy, today, week, trip, music]
+    sequence:
+      - action: input_text.set_value
+        target: { entity_id: input_text.pik_screen_page }
+        data:
+          value: "{{ page | lower }}@{{ (now().timestamp() * 1000) | int }}"
