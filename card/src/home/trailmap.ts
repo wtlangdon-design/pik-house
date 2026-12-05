@@ -152,7 +152,7 @@ export function trailMap(trails: MapTrail[], w: number, h: number, opts: { home?
   const pill = (cx: number, cy: number, label: string, ang: number | null): TemplateResult => {
     const pw = 36 + 7.6 * label.length + (ang === null ? 0 : 20), ph = 26;
     const x = Math.max(6, Math.min(w - pw - 6, cx - pw / 2)), y = Math.max(6, Math.min(h - ph - 6, cy - ph / 2));
-    return svg`<g transform=${`translate(${x} ${y})`}><rect width=${pw} height=${ph} rx="13" fill="#FCF8F1" stroke="#E6DACB" filter="url(#hchip)"></rect>
+    return svg`<g transform=${`translate(${x} ${y})`}><rect width=${pw} height=${ph} rx="13" fill="#FCF8F1" stroke="#E6DACB"></rect>
 <circle cx="13" cy="13" r="9" fill="#9A5530"></circle><g transform="translate(13 13.4) scale(.85)">${HOUSE}</g>
 <text x="27" y="17" font-family="Instrument Sans, sans-serif" font-size="12" font-weight="600" fill="#2A221B">${label}</text>
 ${ang === null ? nothing : svg`<g transform=${`translate(${pw - 13} 13) rotate(${ang})`}><path d="M-2 -4 L2.5 0 L-2 4" fill="none" stroke="#9A5530" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"></path></g>`}</g>`;

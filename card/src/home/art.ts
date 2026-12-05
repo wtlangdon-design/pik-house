@@ -129,13 +129,12 @@ export function energyChart(h: DayHist | null, now: number, w: number, ht: numbe
 <defs>
 <linearGradient id=${id + "a"} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFC861" stop-opacity=".85"></stop><stop offset=".55" stop-color="#F59A3C" stop-opacity=".35"></stop><stop offset="1" stop-color="#F59A3C" stop-opacity="0"></stop></linearGradient>
 <linearGradient id=${id + "s"} x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFB25A"></stop><stop offset=".5" stop-color="#FFE08A"></stop><stop offset="1" stop-color="#FFB25A"></stop></linearGradient>
-<filter id=${id + "g"} x="-20%" y="-40%" width="140%" height="180%"><feGaussianBlur stdDeviation=${opts.big ? 6 : 3.5}></feGaussianBlur></filter>
 </defs>
 ${opts.big ? svg`${ticks.map((hh) => { const x = X(d0.getTime() + hh * 3600e3); return svg`<line x1=${x} x2=${x} y1=${padT} y2=${ht - padB} stroke="#fff" stroke-opacity=".07"></line><text x=${x} y=${ht - 6} text-anchor="middle" font-family="Instrument Sans, sans-serif" font-size="12" fill="#9FB0C4">${hh === 12 ? "noon" : (hh > 12 ? hh - 12 : hh) + (hh >= 12 ? "p" : "a")}</text>`; })}` : nothing}
 <line x1=${padL} x2=${w - padR} y1=${ht - padB} y2=${ht - padB} stroke="#fff" stroke-opacity=".14"></line>
 ${ysp.length ? svg`<path d=${smooth(ysp) + ` L${ysp[ysp.length - 1][0].toFixed(1)} ${ht - padB} L${ysp[0][0].toFixed(1)} ${ht - padB} Z`} fill="#FFC861" fill-opacity=".035"></path><path d=${smooth(ysp)} fill="none" stroke="#FFC861" stroke-opacity=".5" stroke-width=${opts.big ? 1.6 : 1.2} stroke-dasharray="2 4"></path>` : nothing}
 ${area ? svg`<path d=${area} fill=${`url(#${id}a)`}></path>
-<path d=${smooth(sp)} fill="none" stroke="#FFC861" stroke-width=${opts.big ? 7 : 5} stroke-opacity=".55" filter=${`url(#${id}g)`}></path>
+<path d=${smooth(sp)} fill="none" stroke="#FFC861" stroke-width=${opts.big ? 12 : 8} stroke-opacity=".16" stroke-linecap="round" stroke-linejoin="round"></path>
 <path d=${smooth(sp)} fill="none" stroke=${`url(#${id}s)`} stroke-width=${opts.big ? 2.6 : 2} stroke-linecap="round"></path>` : nothing}
 ${lp.length ? svg`<path d=${smooth(lp)} fill="none" stroke="#DDE7F3" stroke-opacity=".75" stroke-width=${opts.big ? 1.8 : 1.4} stroke-dasharray=${opts.big ? "5 5" : "3 4"}></path>` : nothing}
 ${(opts.big || opts.pctLine) && pp.length ? svg`<path d=${smooth(pp)} fill="none" stroke="#8EDB9A" stroke-width=${opts.big ? 2 : 1.4} stroke-opacity=${opts.big ? 0.9 : 0.6}></path>`: nothing}
