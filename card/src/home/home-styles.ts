@@ -1616,7 +1616,7 @@ button[disabled]{cursor:not-allowed}
 @keyframes pkTwirl{0%,90%,100%{transform:none}92%{transform:translateY(-12px) scaleX(1)}94%{transform:translateY(-16px) scaleX(-1)}96%{transform:translateY(-12px) scaleX(1)}98%{transform:translateY(0) scaleX(1)}}
 @media (prefers-reduced-motion: reduce){.halo .pik.p-rest .body,.halo .pik.p-rest .f-rest,.halo .pik.p-rest svg{animation:none!important}}
 /* hikes without a map: the two trail cards share the tile's spare height, content centred in each */
-.hyed.c-hikes .htile.big:not(:has(.hmapw)) .hrows{flex:1 1 auto!important;display:flex;flex-direction:column;min-height:0}
+.hyed.c-hikes .htile.big:not(:has(.hmapw)) .hrows{flex:1 0 auto!important;display:flex;flex-direction:column;min-height:0}
 .hyed.c-hikes .htile.big:not(:has(.hmapw)) .hrow{flex:1 0 auto;align-items:stretch}
 .hyed.c-hikes .htile.big:not(:has(.hmapw)) .hopen{display:flex!important;flex-direction:column;justify-content:center}
 .hyed.c-hikes .htile.big:not(:has(.hmapw)) .hdid{align-self:center}
