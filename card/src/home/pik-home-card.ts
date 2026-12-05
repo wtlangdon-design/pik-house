@@ -257,7 +257,7 @@ export class PikHomeCard extends LitElement {
   private _nowCeilAt = 0;
   /** Columns whose content doesn't fit go compact (fewer list rows, no week headline) instead of clipping. Once
    *  compact at a given column height they stay compact until that height changes, so it can't flip back and forth. */
-  private _tight = { mid: false, rail: false, midH: 0, railH: 0 };
+  private _tight = { mid: false, rail: false, feat: false, midH: 0, railH: 0, featH: 0 };
   private _tightAt = 0;
   private fitColumns(): void {
     const root = this.shadowRoot;
@@ -265,11 +265,11 @@ export class PikHomeCard extends LitElement {
     let changed = false;
     // look again now and then (more often while data is still arriving): what overflowed a moment ago may fit now
     const again = Date.now() - this._born < 60e3 ? 3e3 : 60e3;
-    if ((this._tight.mid || this._tight.rail) && Date.now() - this._tightAt > again) { this._tight.mid = this._tight.rail = false; this._tightAt = Date.now(); this.requestUpdate(); return; }
-    ([["mid", ".hym"], ["rail", ".hyr"]] as const).forEach(([k, sel]) => {
+    if ((this._tight.mid || this._tight.rail || this._tight.feat) && Date.now() - this._tightAt > again) { this._tight.mid = this._tight.rail = this._tight.feat = false; this._tightAt = Date.now(); this.requestUpdate(); return; }
+    ([["mid", ".hym"], ["rail", ".hyr"], ["feat", ".hyf"]] as const).forEach(([k, sel]) => {
       const el = root.querySelector(sel) as HTMLElement | null;
       if (!el) return;
-      const hk = (k + "H") as "midH" | "railH";
+      const hk = (k + "H") as "midH" | "railH" | "featH";
       if (el.clientHeight !== this._tight[hk]) { this._tight[hk] = el.clientHeight; if (this._tight[k]) { this._tight[k] = false; changed = true; return; } }
       const over = [...el.children].some((c) => { const r = (c as HTMLElement).getBoundingClientRect(), b = el.getBoundingClientRect(); return r.bottom > b.bottom + 2; }) || [...el.querySelectorAll(".ed, .tile")].some((e) => (e as HTMLElement).scrollHeight > (e as HTMLElement).clientHeight + 12);
       if (over && !this._tight[k]) { this._tight[k] = true; this._tightAt = Date.now(); changed = true; }
@@ -2569,7 +2569,7 @@ ${this.cmdNote("light:" + id, "insheet")}
     };
     const strips = pl.mode === "busy" ? pl.strips.filter((x) => x !== "ahead").slice(0, 1) : [];
     return html`<div class=${"hyg ed-on mode-" + pl.mode + (playing ? " playing" : "")}>
-<div class="hyf">${pl.feat.map(feat)}${pl.under.length ? html`<div class="hystrips">${pl.under.map((id) => this.edStrip(id))}</div>` : nothing}</div>
+<div class=${"hyf" + (this._tight.feat ? " tight" : "")}>${pl.feat.map(feat)}${pl.under.length ? html`<div class="hystrips">${pl.under.map((id) => this.edStrip(id))}</div>` : nothing}</div>
 <div class=${"hym" + (mids.length < 3 && !strips.length ? " two" : "") + (this._tight.mid ? " tight" : "")}>${mids.map(mid)}${strips.map((id) => this.edStrip(id))}</div>
 <div class=${"hyr" + (this._tight.rail ? " tight" : "")}>${this.S(this.C.thermostat) ? this.edWrap("inside", lift, this.edInside(), "r-inside") : nothing}
 ${this.S(this.C.weather) ? this.edWrap("weather", lift, this.edOutside(), "r-out") : nothing}
@@ -2780,7 +2780,9 @@ ${dfi ? this.edH("A " + kind + " worth", "opening.", "edh", true) : this.edH("Fr
 <span class="edeb">The outdoors · ${today ? day + " " + part : "This weekend"}</span>
 ${this.edH(a, b, "edh big", true)}
 <p class="eds">${[this.outTemp() + " and " + this.wxWord().toLowerCase(), sunset].filter(Boolean).join(" · ")}</p>
-${mt.length ? html`<div class="hmapw edmap" data-mapbox="tile">${bx ? trailMap(mt, bx[0], bx[1], { pad: 30, bleed: 0, homeEdge: this.homeEdge(hs), flat: true }) : nothing}</div>` : nothing}
+${mt.length ? html`<div class="hmapw edmap" data-mapbox="tile">${bx ? trailMap(mt, bx[0], bx[1], { pad: 30, bleed: 0, homeEdge: this.homeEdge(hs), flat: true }) : nothing}</div>`
+      // no mapped path for these trails (OpenStreetMap has none by these names): a quiet ridge instead of an empty gap
+      : html`<svg class="edridge" viewBox="0 0 400 120" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${svg`<path d="M0 120 L0 78 L46 52 L84 70 L132 30 L176 62 L214 44 L262 74 L300 40 L346 66 L400 48 L400 120Z" fill="#FBE6D2" fill-opacity=".28"></path><path d="M0 120 L0 92 L60 74 L110 90 L168 64 L220 86 L280 70 L330 88 L400 72 L400 120Z" fill="#7A5A58" fill-opacity=".22"></path>`}</svg>`}
 <div class="edtrails">${ord.map((h, i) => { const fine = ok(h), lb = leaveBy(h), soon = lb - this.now < 20 * 60e3; const n = i + 1; const p = i === 0 && fine;
       const mark = h.done ? nothing : html`<button type="button" class="edbtn2" aria-label=${"Mark " + h.name + " done"} @click=${() => { this.rateHike = h.uid; this.requestUpdate(); }}>Mark done</button>`;
       return html`<div class=${"edtrail" + (p ? " p" : "") + (h.done ? " done" : "")}>
