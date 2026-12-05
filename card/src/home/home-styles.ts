@@ -1449,7 +1449,7 @@ button[disabled]{cursor:not-allowed}
 .hyf.tight .edhike .eds{display:none}
 /* classic tiles inside the new home: fill their slot */
 .hyed.c-hikes>.tile,.hyed.c-cellar>.tile,.hyed.c-music>.tile{flex:1 1 auto;min-height:0;width:100%}
-.hyed.c-hikes .htile.big .hwhy{display:block;overflow:hidden;line-height:1.4;max-height:2.8em}
+.hyed.c-hikes .htile.big .hwhy{display:block;overflow:visible;line-height:1.38;max-height:none}
 .hym>.m-energy{flex:0 1 auto}
 .hym>.m-energy .edsvgw{max-height:170px}
 .hym>.m-cellar{flex:1 1 0;min-height:150px}
