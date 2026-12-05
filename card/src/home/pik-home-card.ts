@@ -98,12 +98,6 @@ const startMs = (e: CalEvent) => (/T/.test(e.start) ? Date.parse(e.start) : new 
 const endMs = (e: CalEvent) => (/T/.test(e.end) ? Date.parse(e.end) : new Date(e.end + "T00:00:00").getTime());
 
 /** Layered ridgelines behind the hikes tile and story. */
-/** Shortens text at a word boundary with an ellipsis, so a two-line note never stops mid-sentence without one. */
-function clipWords(t: string, n: number): string {
-  if (t.length <= n) return t;
-  const cut = t.lastIndexOf(" ", n);
-  return t.slice(0, cut > n * 0.6 ? cut : n).replace(/[\s,;:.]+$/, "") + "…";
-}
 function ridge(big = false): TemplateResult {
   return html`<svg class=${"ridge" + (big ? " big" : "")} viewBox="0 0 400 120" preserveAspectRatio="none" aria-hidden="true">
 <path d="M0 70 L40 52 L70 62 L110 34 L150 58 L190 40 L230 60 L270 30 L310 55 L350 44 L400 60 L400 120 L0 120Z" fill="rgba(255,255,255,.10)"></path>
@@ -1955,7 +1949,7 @@ ${big ? nothing : this.hikeHill(h)}
 <b>${((n) => (this.hy ? n.replace(/\s+and\s+/g, " & ").replace(/\s+Loop$/i, "") : n))(h.name.replace(/\s+Trail$/i, ""))}</b>
 <span class="hst">${h.miles ? stat("mi", h.miles + " mi") : nothing}${h.gain && (big || !h.drive) ? stat("up", h.gain.toLocaleString() + " ft") : nothing}${big && hours(h) ? stat("time", "≈ " + dur(hours(h))) : nothing}${h.drive && !big ? stat("car", h.drive + " min") : nothing}</span>
 ${big && !h.done && (h.drive || (today && isFinite(set) && hours(h))) ? ((st: number) => html`<span class="hlog">${h.drive ? html`<span class="hchip">${stat("car", h.drive + " min drive" + (h.driveMi ? " · " + Math.round(h.driveMi) + " mi" : ""))}</span>` : nothing}${today && isFinite(set) && hours(h) && set - this.now < 14 * 3600e3 ? html`<span class=${"hchip go" + (st < this.now ? " late" : "")}>${st < this.now ? "Too late to finish before dark" : st - this.now < 15 * 60e3 ? "Leave now to finish by dark" : "Leave by " + hmA(new Date(Math.floor(st / 900e3) * 900e3))}</span>` : nothing}</span>`)(set - hours(h) * 3600e3 - 15 * 60e3 - (h.drive || 0) * 60e3) : nothing}
-${big && h.why && !h.done ? html`<span class="hwhy">${clipWords(h.why, 118)}</span>` : nothing}</span></button>
+${big && h.why && !h.done ? html`<span class="hwhy">${h.why}</span>` : nothing}</span></button>
 <button type="button" class="hdid" aria-label=${h.done ? "Change stars for " + h.name : "We did " + h.name} @click=${() => { this.rateHike = h.uid; this.requestUpdate(); }}>${h.done ? html`<span class="hbig">${h.stars || "✓"}</span><span>${h.stars ? "stars" : "done"}</span>` : html`<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5 L6.5 12 L13 4.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg><span>Did it</span>`}</button></div>`;
     })}</div>${this.hikeRater(hs)}</div>`;
   }

@@ -1449,7 +1449,7 @@ button[disabled]{cursor:not-allowed}
 .hyf.tight .edhike .eds{display:none}
 /* classic tiles inside the new home: fill their slot */
 .hyed.c-hikes>.tile,.hyed.c-cellar>.tile,.hyed.c-music>.tile{flex:1 1 auto;min-height:0;width:100%}
-.hyed.c-hikes .htile.big .hwhy{display:block;overflow:hidden;line-height:1.4;max-height:2.8em}
+.hyed.c-hikes .htile.big .hwhy{display:block;overflow:visible;line-height:1.38;max-height:none}
 .hym>.m-energy{flex:0 1 auto}
 .hym>.m-energy .edsvgw{max-height:170px}
 .hym>.m-cellar{flex:1 1 0;min-height:150px}
@@ -1508,18 +1508,12 @@ button[disabled]{cursor:not-allowed}
 .hrows>.hrow:nth-child(2) .hdid{background:#463B47}
 .hrow .hchip.go{background:#F0B25E!important}
 .hrow .hchip.go.late{background:#6A4A4A!important}
-/* the mountain outline behind the hike rows is the last thing overlapping their edges: not drawn on the home tile */
-.hyed.c-hikes .htile>.ridge{display:none}
-.hyed.c-hikes .htile{background:linear-gradient(180deg,#E7A66C 0%,#B8664A 38%,#5B4A5E 72%,#2F3141 100%)}
-/* the two hike rows are one panel with a hairline between them: no strip of tile showing through a gap */
-.hyed.c-hikes .hrows{gap:0!important}
-.hyed.c-hikes .hrow{border-radius:0!important}
-.hyed.c-hikes .hrow:first-child{border-radius:20px 20px 0 0!important}
-.hyed.c-hikes .hrow:last-child{border-radius:0 0 20px 20px!important}
-.hyed.c-hikes .hrow:only-child{border-radius:20px!important}
-.hyed.c-hikes .hrow+.hrow{border-top:1px solid #2A2230!important}
-.hyed.c-hikes .htile.big .hopen{overflow:visible;border-radius:0}
 /* Up next: the tick-off circle keeps clear of the row's edge */
 .nrow>.nck{margin-right:10px}
 .home.hy .nrow.next>.nck{margin-right:12px}
+/* energy page: the flow lines between the nodes are solid and still (the moving dashes left scraps on the kitchen screen) */
+.flow{stroke-dasharray:none!important;animation:none!important;stroke-opacity:.45}
+.flow.off{stroke-opacity:.15}
+/* plant page: the plant-name chips stay inside the key card */
+.pkey .namechips{max-height:64px;overflow:hidden}
 `;
