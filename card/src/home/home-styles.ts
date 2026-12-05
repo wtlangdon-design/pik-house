@@ -1693,4 +1693,8 @@ button[disabled]{cursor:not-allowed}
 .edinside{background:linear-gradient(150deg,#4B4642,#2E2B29)!important}
 .edinside.heat{background:linear-gradient(150deg,#6B5249,#3A302C)!important}
 .edinside.cool{background:linear-gradient(150deg,#4A5A62,#2E3336)!important}
+/* plants alone in the feature column: the tile fills it, every group with its bar, spread down the tile */
+.hyf>.f-plants.solo{flex:1 1 auto!important;min-height:0}
+.hyf>.f-plants.solo>.ed{height:100%}
+.hyf>.f-plants.solo .edbars{flex:1 1 auto;justify-content:space-evenly}
 `;
