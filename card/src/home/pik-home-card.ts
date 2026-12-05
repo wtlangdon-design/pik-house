@@ -98,6 +98,12 @@ const startMs = (e: CalEvent) => (/T/.test(e.start) ? Date.parse(e.start) : new 
 const endMs = (e: CalEvent) => (/T/.test(e.end) ? Date.parse(e.end) : new Date(e.end + "T00:00:00").getTime());
 
 /** Layered ridgelines behind the hikes tile and story. */
+/** Shortens text at a word boundary with an ellipsis, so a two-line note never stops mid-sentence without one. */
+function clipWords(t: string, n: number): string {
+  if (t.length <= n) return t;
+  const cut = t.lastIndexOf(" ", n);
+  return t.slice(0, cut > n * 0.6 ? cut : n).replace(/[\s,;:.]+$/, "") + "…";
+}
 function ridge(big = false): TemplateResult {
   return html`<svg class=${"ridge" + (big ? " big" : "")} viewBox="0 0 400 120" preserveAspectRatio="none" aria-hidden="true">
 <path d="M0 70 L40 52 L70 62 L110 34 L150 58 L190 40 L230 60 L270 30 L310 55 L350 44 L400 60 L400 120 L0 120Z" fill="rgba(255,255,255,.10)"></path>
@@ -1311,7 +1317,7 @@ ${temps.length ? html`<div class="tile smoke" style="border-radius: 26px"><span 
       { id: "plants", topic: "plants", theme: "garden", score: this.groups().length ? this.rank("plants", 0.8 + (dry.length ? 3 : 0)) : -99, render: () => this.plantStory() },
       { id: "cellar", topic: "cellar", theme: "cellar", score: this.bottles().length ? this.rank("cellar", 0.6 + (part === "evening" ? 1.2 : 0)) : -99, render: () => this.cellarStory() },
       { id: "piks", topic: "piks", theme: "morning", score: pikMsg ? this.rank("piks", 3) : -99, render: () => this.pikStory(pikMsg!) },
-      { id: "week", topic: "week", theme: "morning", score: this.week() ? this.rank("week", this.weekBoost()) : -99, render: () => this.weekStory() },
+      { id: "week", topic: "week", theme: "morning", score: this.week() ? this.rank("week", this.weekBoost()) : this.calEvents.length ? -10 : -99, render: () => this.weekStory() },
       { id: "hikes", topic: "hikes", theme: "trail", score: this.hikes().length ? this.rank("hikes", 0.5 + this.hikeBoost()) : -99, render: () => this.hikeStory() },
       { id: "trip", topic: "trip", theme: "morning", score: this.trip() ? this.rank("trip", 4) : -99, render: () => this.tripStory() },
     ];
@@ -1866,8 +1872,10 @@ ${prep ? html`<div class="dprep">For tomorrow: ${prep}</div>` : nothing}
   /** The week at the house, as a small household newspaper: Pik's headline, the next seven days as a strip,
    *  and a few highlights built from real data (calendar, the Reno forecast, the house right now). */
   private weekStory(): TemplateResult {
-    const w = this.week()!;
     const d0 = new Date(this.now); d0.setHours(0, 0, 0, 0);
+    // before Sunday's note from Pik exists, the week still opens: a plain headline from the calendar
+    const n7 = this.calEvents.filter((e) => (/T/.test(e.start) ? startMs(e) : Date.parse(e.start + "T12:00:00")) < d0.getTime() + 7 * 864e5).length;
+    const w = this.week() || { head: n7 ? (n7 === 1 ? "One plan this week." : n7 + " plans this week.") : "A quiet week ahead.", lines: [] as string[] };
     const ymd = (d: Date) => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
     const days = [...Array(7)].map((_, i) => { const d = new Date(d0); d.setDate(d0.getDate() + i); return d; });
     const evOn = (d: Date) => { const k = ymd(d); return this.calEvents.filter((e) => (/T/.test(e.start) ? ymd(new Date(e.start)) === k : e.start <= k && String(e.end || e.start) > k)); };
@@ -1947,7 +1955,7 @@ ${big ? nothing : this.hikeHill(h)}
 <b>${((n) => (this.hy ? n.replace(/\s+and\s+/g, " & ").replace(/\s+Loop$/i, "") : n))(h.name.replace(/\s+Trail$/i, ""))}</b>
 <span class="hst">${h.miles ? stat("mi", h.miles + " mi") : nothing}${h.gain && (big || !h.drive) ? stat("up", h.gain.toLocaleString() + " ft") : nothing}${big && hours(h) ? stat("time", "≈ " + dur(hours(h))) : nothing}${h.drive && !big ? stat("car", h.drive + " min") : nothing}</span>
 ${big && !h.done && (h.drive || (today && isFinite(set) && hours(h))) ? ((st: number) => html`<span class="hlog">${h.drive ? html`<span class="hchip">${stat("car", h.drive + " min drive" + (h.driveMi ? " · " + Math.round(h.driveMi) + " mi" : ""))}</span>` : nothing}${today && isFinite(set) && hours(h) && set - this.now < 14 * 3600e3 ? html`<span class=${"hchip go" + (st < this.now ? " late" : "")}>${st < this.now ? "Too late to finish before dark" : st - this.now < 15 * 60e3 ? "Leave now to finish by dark" : "Leave by " + hmA(new Date(Math.floor(st / 900e3) * 900e3))}</span>` : nothing}</span>`)(set - hours(h) * 3600e3 - 15 * 60e3 - (h.drive || 0) * 60e3) : nothing}
-${big && h.why && !h.done ? html`<span class="hwhy">${h.why}</span>` : nothing}</span></button>
+${big && h.why && !h.done ? html`<span class="hwhy">${clipWords(h.why, 118)}</span>` : nothing}</span></button>
 <button type="button" class="hdid" aria-label=${h.done ? "Change stars for " + h.name : "We did " + h.name} @click=${() => { this.rateHike = h.uid; this.requestUpdate(); }}>${h.done ? html`<span class="hbig">${h.stars || "✓"}</span><span>${h.stars ? "stars" : "done"}</span>` : html`<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5 L6.5 12 L13 4.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg><span>Did it</span>`}</button></div>`;
     })}</div>${this.hikeRater(hs)}</div>`;
   }
