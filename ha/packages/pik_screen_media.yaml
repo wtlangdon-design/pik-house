@@ -79,10 +79,10 @@ script:
                 intent_action: android.intent.action.VIEW
                 intent_uri: "{{ url.split('?')[0] }}?do=play"
                 intent_package_name: com.amazon.mp3
-          # the music keeps playing in the background; the dashboard has to be in front for "Hey Luna" to hear
+          # the music keeps playing in the background; bring the kiosk (Kiosk Satellite) back to the front
           - delay: { seconds: 3 }
-          - action: notify.mobile_app_apolosign_calendar
-            data: { message: command_launch_app, data: { package_name: io.homeassistant.companion.android } }
+          - action: button.press
+            target: { entity_id: button.electron_apolosign_calendar_bring_to_front }
         else:
           - action: notify.mobile_app_apolosign_calendar
             data:
@@ -126,35 +126,34 @@ script:
             media_package_name: "{{ pkg }}"
 
 automation:
-  # While Pik listens after "Hey Luna", the screen's music or show drops to a whisper so it can hear you,
+  # While Pik listens after the wake word, the screen's music or show drops to a whisper so it can hear you,
   # and comes back up the moment you stop talking (before Pik answers, so its voice isn't quiet).
-  # Needs Do Not Disturb access for the Home Assistant app on the screen (Android asks the first time).
+  # The kitchen screen runs Kiosk Satellite (assist_satellite.electron_apolosign_calendar_assist_satellite),
+  # whose Media volume (0-100) is a number entity.
   - id: pik_screen_duck_while_listening
     alias: "Kitchen screen: quieter while Pik listens"
     mode: single
     triggers:
       - trigger: state
-        entity_id: assist_satellite.kitchen_screen
+        entity_id: assist_satellite.electron_apolosign_calendar_assist_satellite
         to: listening
     variables:
-      vol: "{{ states('sensor.apolosign_calendar_volume_level_music') | int(0) }}"
+      vol: "{{ states('number.electron_apolosign_calendar_media_volume') | float(0) }}"
       playing: >-
         {{ state_attr('sensor.apolosign_calendar_media_session', 'playback_state_com.amazon.mp3') == 'Playing'
            or state_attr('sensor.apolosign_calendar_media_session', 'playback_state_com.amazon.avod.thirdpartyclient') == 'Playing' }}
     conditions:
       - condition: template
-        value_template: "{{ playing and vol > 2 }}"
+        value_template: "{{ playing and vol > 5 }}"
     actions:
-      - action: notify.mobile_app_apolosign_calendar
-        data:
-          message: command_volume_level
-          data: { media_stream: music_stream, command: "{{ [ (vol * 0.15) | round(0) | int, 1 ] | max }}" }
+      - action: number.set_value
+        target: { entity_id: number.electron_apolosign_calendar_media_volume }
+        data: { value: "{{ [ (vol * 0.15) | round(0), 3 ] | max }}" }
       - wait_for_trigger:
           - trigger: state
-            entity_id: assist_satellite.kitchen_screen
+            entity_id: assist_satellite.electron_apolosign_calendar_assist_satellite
             not_to: listening
         timeout: { seconds: 30 }
-      - action: notify.mobile_app_apolosign_calendar
-        data:
-          message: command_volume_level
-          data: { media_stream: music_stream, command: "{{ vol }}" }
+      - action: number.set_value
+        target: { entity_id: number.electron_apolosign_calendar_media_volume }
+        data: { value: "{{ vol }}" }

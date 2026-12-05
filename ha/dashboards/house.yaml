@@ -66,7 +66,7 @@ views:
         doorbell: { name: Gate, camera: camera.outside_gate_live_view }
         echo: { media_player: screen.media }   # the kitchen screen's own apps (screen_media below); was media_player.tyler_s_echo_show_15
         screen_media: { session: sensor.apolosign_calendar_media_session, notify: notify.mobile_app_apolosign_calendar, music: com.amazon.mp3, video: com.amazon.avod.thirdpartyclient }
-        voice: { satellite: assist_satellite.kitchen_screen }   # only on the browser bound to it in the Voice Satellite panel
+        voice: { satellite: assist_satellite.electron_apolosign_calendar_assist_satellite, mute: switch.electron_apolosign_calendar_vs_mute, user: Kitchen screen }   # Kiosk Satellite on the kitchen screen (signs in as the Kitchen screen user)
         energy:   # Teslemetry: battery > 0 = discharging, grid > 0 = importing (the card flips them)
           solar_power: sensor.home_solar_power
           load_power: sensor.home_load_power
