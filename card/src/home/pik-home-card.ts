@@ -2433,12 +2433,14 @@ ${first ? html`<div style="color: #F0B25E">• Tomorrow ${/T/.test(first.start) 
     const idle = this.hy && !talking && !today.filter((r) => !r.past).length && !this.nowFeed(feed, ["outside", "weather", "hikes", "dinners", "trip", "deliveries"]).length;
     // hybrid, not busy: Up next takes only what it needs and Pik keeps the room
     const roomy = this.hy && !talking && !busy;
-    const halo = html`<div class=${"halo" + (busy ? " sm" : idle ? " big" : "")}><button type="button" class=${"pikbtn pik " + pikCls} aria-label="Talk to Pik" @click=${() => this.tapPik()}>${pikArt("Pik")}</button></div>`;
+    const hyg = this.hy ? this.hybridGrid(lift, busy) : null;
+    // the week moved to the middle column: Pik gets that room in the top left
+    const xl = this.hy && roomy && !idle && !this.narrow && this._midWeek;
+    const halo = html`<div class=${"halo" + (busy ? " sm" : idle ? " big" : xl ? " xl" : "")}><button type="button" class=${"pikbtn pik " + pikCls} aria-label="Talk to Pik" @click=${() => this.tapPik()}>${pikArt("Pik")}</button></div>`;
     // who's home is never shown on the screen
     const chips = nothing;
     const top = html`<div class="clock"><b>${hm(d)}</b><span>${d.toLocaleTimeString([], { hour: "numeric" }).replace(/^\d+\s?/, "")} · ${d.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })}</span></div>
 <div class="wxl">${this.outTemp()} ${this.wxWord().toLowerCase()}${this.hi !== null ? ", high of " + this.hi : ""}${this.S(this.C.thermostat) ? " · " + Math.round(Number(this.S(this.C.thermostat)!.attributes.current_temperature || 0)) + "° inside" : ""}</div>`;
-    const hyg = this.hy ? this.hybridGrid(lift, busy) : null;
     return html`<div class=${"home" + (talking ? " talking" : "") + (busy ? " busy" : "") + (idle ? " idle" : "") + (roomy ? " roomy" : "") + (this.hy ? " hy" : "")}>
 <div class="left">
 ${busy ? html`<div class="lhead">${halo}<div class="lhtx">${top}</div></div>${chips}` : html`${top}${chips}${halo}`}

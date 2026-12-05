@@ -1675,4 +1675,7 @@ button[disabled]{cursor:not-allowed}
 .ed.edweek .edday.today{background:#FFFFFF!important}
 .ed.edweek .edday i{color:#56677A}
 .ed.edweek .edday u s{background:#3F5F80!important}
+/* Pik, bigger when the left column has the room */
+.home.hy .halo.xl{width:250px;height:250px}
+.home.hy .halo.xl .pikbtn svg{width:224px;height:224px}
 `;
