@@ -249,8 +249,21 @@ export class PikHomeCard extends LitElement {
       media_duration: isFinite(dur) && dur > 0 ? dur / 1000 : undefined, media_position: isFinite(pos) && pos >= 0 ? pos / 1000 : undefined,
       media_position_updated_at: s.last_updated, app_name: kind === "video" ? "Prime Video" : "Amazon Music", app_id: want } } as unknown as HState;
   }
-  /** Opens one of the screen's apps (the Home Assistant app hands app:// links to Android). */
-  private openApp(pkg: string): void { this.log("music", "tap"); window.location.href = "app://" + pkg; }
+  /** Kiosk Satellite's own actions for this screen (esphome.ks_<device>_<action>), when the dashboard runs inside it. */
+  private ks(action: string): string {
+    const v = this.V;
+    if (!v || !v.user) return "";
+    const n = "ks_" + v.satellite.replace("assist_satellite.", "").replace(/_assist_satellite$/, "") + "_" + action;
+    const sv = (this.H as unknown as { services?: Record<string, Record<string, unknown>> }).services;
+    return sv && sv.esphome && sv.esphome[n] ? n : "";
+  }
+  /** Opens one of the screen's apps: Kiosk Satellite launches it; the Home Assistant app hands app:// links to Android. */
+  private openApp(pkg: string): void {
+    this.log("music", "tap");
+    const k = this.ks("launch_app");
+    if (k) this.svc("esphome", k, { package_name: pkg });
+    else window.location.href = "app://" + pkg;
+  }
   /** Play on the screen: resume Amazon Music if it still holds a song, otherwise bring the app up. */
   private screenPlay(): void {
     const c = this.C.screen_media; if (!c) return;
@@ -666,7 +679,9 @@ export class PikHomeCard extends LitElement {
     if (this.muted) { this.flash("My mic is off. Tap the mic to turn it back on."); return; }
     if (this.talk) return;
     // Kiosk Satellite (ESPHome): Pik asks and listens; the old browser satellite has its own wake action
-    if (v.user) this.svc("assist_satellite", "start_conversation", { start_message: "Yes?" }, { entity_id: v.satellite });
+    const k = this.ks("vs_wake");
+    if (k) this.svc("esphome", k, { slot: 1 });
+    else if (v.user) this.svc("assist_satellite", "start_conversation", { start_message: "Yes?" }, { entity_id: v.satellite });
     else this.svc("voice_satellite", "wake", {}, { entity_id: v.satellite });
   }
   private toggleMic(): void {
