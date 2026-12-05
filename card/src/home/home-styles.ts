@@ -1743,4 +1743,18 @@ button[disabled]{cursor:not-allowed}
 .tkdots i:nth-child(2){animation-delay:.15s}.tkdots i:nth-child(3){animation-delay:.3s}
 @keyframes tkdot{0%,80%,100%{opacity:.3;transform:scale(.8)}40%{opacity:1;transform:scale(1)}}
 .home.hy.talking .leftfoot{margin-top:12px}
+/* Tonal: near-black with a warm gold, the week as seven pills */
+.ed.edtonal{background:#1B1A1E;color:#F2EEE8;gap:8px;cursor:pointer}
+.ed.edtonal .edeb{color:#C9B48A!important;display:flex;align-items:center;gap:10px}
+.tnstreak{margin-left:auto;font-size:11px;letter-spacing:.8px;background:#3A3226;color:#F1D28A;border-radius:999px;padding:3px 10px;font-weight:700}
+.tnhead{font-family:var(--serif);font-weight:400;font-size:26px;line-height:1.1;color:#FFFFFF}
+.tndays{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:2px 0}
+.tndays span{height:26px;border-radius:8px;background:#2C2A30;display:flex;align-items:center;justify-content:center}
+.tndays span i{font-style:normal;font-size:11px;font-weight:700;color:#8E8794}
+.tndays span.on{background:#E2B85C}.tndays span.on i{color:#2A2008}
+.tndays span.now{box-shadow:inset 0 0 0 2px #C9B48A}
+.tndays span.later{background:#232127}
+.tnlast{font-size:14px;color:#D9D2C8}.tnlast b{font-weight:600;color:#FFFFFF}
+.tnready{font-size:12.5px;color:#A79F95;display:flex;justify-content:space-between;gap:8px}
+.tnready em{font-style:normal;color:#E2B85C;font-weight:700}
 `;
