@@ -1522,4 +1522,9 @@ button[disabled]{cursor:not-allowed}
 /* Up next: the tick-off circle keeps clear of the row's edge */
 .nrow>.nck{margin-right:10px}
 .home.hy .nrow.next>.nck{margin-right:12px}
+/* energy page: the flow lines between the nodes are solid and still (the moving dashes left scraps on the kitchen screen) */
+.flow{stroke-dasharray:none!important;animation:none!important;stroke-opacity:.45}
+.flow.off{stroke-opacity:.15}
+/* plant page: the plant-name chips stay inside the key card */
+.pkey .namechips{max-height:64px;overflow:hidden}
 `;
