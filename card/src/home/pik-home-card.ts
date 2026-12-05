@@ -2880,7 +2880,7 @@ ${this.C.screen_media && !bigMusic ? this.edWrap("video", lift, this.videoTile()
   /** Each Tonal account connected in Home Assistant (custom_components/tonal), found by its sensors. */
   private tonalPeople(): Array<{ name: string; week: number; days: number[]; mins: number; last: Record<string, unknown> | null; lastAt: number; streak: number | null; best: number | null; score: number | null; fresh: string[]; tired: string[]; today: boolean }> {
     if (!this.H) return [];
-    const ids = Object.keys(this.H.states).filter((e) => /^sensor\.tonal_.*_workouts_this_week$/.test(e));
+    const ids = Object.keys(this.H.states).filter((e) => /^sensor\.(?:.*_)?tonal(?:_.*)?_workouts_this_week$/.test(e));
     return ids.map((id) => {
       const pre = id.replace(/_workouts_this_week$/, "");
       const w = this.S(id)!, l = this.S(pre + "_last_workout"), st = this.S(pre + "_weekly_streak"), sc = this.S(pre + "_strength_score"), rd = this.S(pre + "_muscle_readiness");
@@ -2902,7 +2902,7 @@ ${this.C.screen_media && !bigMusic ? this.edWrap("video", lift, this.videoTile()
     const ago = (t: number) => { const d0 = new Date(this.now); d0.setHours(0, 0, 0, 0); const n = Math.round((d0.getTime() - new Date(t).setHours(0, 0, 0, 0)) / 864e5); return n <= 0 ? "today" : n === 1 ? "yesterday" : n < 7 ? new Date(t).toLocaleDateString([], { weekday: "long" }) : n + " days ago"; };
     const l = p.last as { name?: string; minutes?: number; target?: string } | null;
     const head = p.today ? "Done today." : p.week ? p.week + (p.week === 1 ? " workout" : " workouts") + " this week" : "A fresh week";
-    return html`<div class="ed edtonal" role="button" tabindex="0" aria-label="Tonal: this week's workouts" @click=${() => { const id = Object.keys(this.H.states).find((e) => /^sensor\.tonal_.*_workouts_this_week$/.test(e)); if (id) this.moreInfo(id); }}>
+    return html`<div class="ed edtonal" role="button" tabindex="0" aria-label="Tonal: this week's workouts" @click=${() => { const id = Object.keys(this.H.states).find((e) => /^sensor\.(?:.*_)?tonal(?:_.*)?_workouts_this_week$/.test(e)); if (id) this.moreInfo(id); }}>
 <span class="edeb">Tonal${ps.length > 1 ? " · " + p.name : ""}${p.streak ? html` <b class="tnstreak">${p.streak}-week streak</b>` : nothing}</span>
 <b class="tnhead">${head}</b>
 <div class="tndays">${["M", "T", "W", "T", "F", "S", "S"].map((d, i) => html`<span class=${(p.days.includes(i) ? "on" : "") + (i === wd ? " now" : "") + (i > wd ? " later" : "")}><i>${d}</i></span>`)}</div>
