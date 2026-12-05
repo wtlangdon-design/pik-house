@@ -1487,4 +1487,12 @@ button[disabled]{cursor:not-allowed}
 .mvinyl{border-radius:50%;box-shadow:0 10px 18px rgba(0,0,0,.4)}
 /* the rail's music tile: cover, title and Play again; the quick picks live in the full music view */
 .hyed.c-music .mpicks{display:none}
+/* Text on see-through panels also leaves white scraps on the kitchen screen's WebView (the music tile cleared once its
+   backdrop went solid). Hike rows, hike story cards and plant cards are now solid, mixed to the same colours. */
+.hrow{background:#45303A!important;box-shadow:inset 0 0 0 1px rgba(255,236,214,.08)}
+.hrow+.hrow,.hrows>.hrow:nth-child(2){background:#382D3B!important}
+.hcard{background:#3B2D37!important}
+.pcard{background:#FCF8F1!important}
+.echip{background:#5A5560!important}
+.htile .hsun{display:none}
 `;
