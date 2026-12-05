@@ -125,7 +125,7 @@ export class PikHomeCard extends LitElement {
   private ckLocal: Record<string, boolean> = {};
   private _ckSeen = "";
   private rateHike: string | null = null;
-  private lastPlayed: { title: string; artist: string } | null = null;
+  private lastPlayed: { title: string; artist: string; album?: string } | null = null;
   private _lastAt = 0;
   private _artFor = "";
   private _lookFor = "";
@@ -251,6 +251,13 @@ export class PikHomeCard extends LitElement {
   }
   /** Opens one of the screen's apps (the Home Assistant app hands app:// links to Android). */
   private openApp(pkg: string): void { this.log("music", "tap"); window.location.href = "app://" + pkg; }
+  /** Play on the screen: resume Amazon Music if it still holds a song, otherwise bring the app up. */
+  private screenPlay(): void {
+    const c = this.C.screen_media; if (!c) return;
+    const s = this.H.states[c.session];
+    const st = s ? String((s.attributes as Record<string, unknown>)["playback_state_" + c.music] || "") : "";
+    if (st && st !== "null") this.mediaCmd("media_play", SCREEN_MEDIA); else this.openApp(c.music);
+  }
 
   private _unBox?: () => void;
   private _unTrail?: () => void;
@@ -1365,7 +1372,7 @@ ${temps.length ? html`<div class="tile smoke" style="border-radius: 26px"><span 
       { id: "hikes", topic: "hikes", theme: "trail", score: this.hikes().length ? this.rank("hikes", 0.5 + this.hikeBoost()) : -99, render: () => this.hikeStory() },
       { id: "trip", topic: "trip", theme: "morning", score: this.trip() ? this.rank("trip", 4) : -99, render: () => this.tripStory() },
       // opened from the music tile only (never in the slideshow)
-      { id: "nowplaying", topic: "music", theme: "music", score: ((m) => (m && (m.state === "playing" || m.state === "paused") ? -10 : -99))(this.S(SCREEN_MEDIA)), render: () => this.nowPlayingStory() },
+      { id: "nowplaying", topic: "music", theme: "music", score: ((m) => (m && (m.state === "playing" || m.state === "paused" || this.lastPlayed) ? -10 : -99))(this.S(SCREEN_MEDIA)), render: () => this.nowPlayingStory() },
     ];
     if (all) return list.filter((s) => s.score > -50);
     return list.filter((s) => s.score > 0).sort((a, b) => b.score - a.score).slice(0, 5);
@@ -1649,7 +1656,10 @@ ${heat ? svg`<path d="M44 64 c-5 0 -8 -3 -8 -7 c0 -4 4 -6 5 -10 c3 3 2 5 2 6 c1 
     const playing = mp.state === "playing", on = playing || mp.state === "paused";
     const art = on && a.entity_picture ? String(a.entity_picture) : "";
     if (!on && Date.now() - this._lastAt > 600000) { this._lastAt = Date.now(); void this.loadLast(id); }
-    const last = !on && this.C.music_device ? this.lastPlayed : null;
+    const scr = id === SCREEN_MEDIA && !!this.C.screen_media;
+    // what's playing on the screen becomes "last played" the moment it stops
+    if (scr && on && a.media_title) { const t = String(a.media_title).replace(/\s*\[explicit\]/i, ""); if (!this.lastPlayed || this.lastPlayed.title !== t) this.lastPlayed = { title: t, artist: String(a.media_artist || ""), album: String(a.media_album_name || "").replace(/\s*\[explicit\]/i, "") }; }
+    const last = !on && (this.C.music_device || scr) ? this.lastPlayed : null;
     if (playing && art && a.media_title) this.keepArt(String(a.media_title).replace(/\s*\[explicit\]/i, ""), art);
     const dur = Number(a.media_duration), pos = Number(a.media_position), upd = Date.parse(String(a.media_position_updated_at || ""));
     const at = isFinite(pos) ? pos + (playing && isFinite(upd) ? (this.now - upd) / 1000 : 0) : NaN;
@@ -1671,9 +1681,10 @@ ${heat ? svg`<path d="M44 64 c-5 0 -8 -3 -8 -7 c0 -4 4 -6 5 -10 c3 3 2 5 2 6 c1 
       return html`<div class=${"tile mtile idle" + (la ? " hasart" : " noart")} style=${"--mh: " + hue}>
 ${la ? html`<img class="mfull" src=${la} alt="" referrerpolicy="no-referrer"><span class="mshade" aria-hidden="true"></span>` : nothing}
 <div class="mhead"><span class="eb">${ico("music")}${last ? "Recently played" : "Music"}</span></div>
-<button type="button" class="mmeta mrow2" @click=${() => this.open("music", () => (id === SCREEN_MEDIA && this.C.screen_media ? this.openApp(this.C.screen_media.music) : this.moreInfo(id)))} aria-label=${id === SCREEN_MEDIA ? "Open Amazon Music" : "Volume and more"}>
+<button type="button" class="mmeta mrow2" @click=${() => this.open("music", () => (scr ? (last ? this.openStory("nowplaying") : this.openApp(this.C.screen_media!.music)) : this.moreInfo(id)))} aria-label=${scr ? (last ? "Last played: " + last.title : "Amazon Music") : "Volume and more"}>
 ${last ? html`<span class="mart2" aria-hidden="true">${sleeve}${la ? html`<img class="mcov" src=${la} alt="" referrerpolicy="no-referrer">` : html`<span class="mcov mtype"><b>${last.title}</b><i>${last.artist}</i></span>`}</span>` : sleeve}<span class="mtxt"><span class="mtitle">${last ? last.title : "Nothing on"}</span>
-<span class=${"msub" + (last ? "" : " wrap")}>${last ? last.artist : this.C.music_device ? "Pick something to start on the Echo" : id === SCREEN_MEDIA ? "Tap to open Amazon Music" : "Say “Hey Luna, play…”"}</span></span></button>
+<span class=${"msub" + (last ? "" : " wrap")}>${last ? last.artist : this.C.music_device ? "Pick something to start on the Echo" : scr ? "Amazon Music" : "Say “Hey Luna, play…”"}</span></span></button>
+${scr && last ? html`<div class="midle"><button type="button" class="magain" @click=${() => this.screenPlay()}><span class="mplay" aria-hidden="true"><svg width="10" height="11" viewBox="0 0 10 11"><path d="M1.5 1.2 L9 5.5 L1.5 9.8 Z" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"></path></svg></span>Play</button></div>` : nothing}
 ${this.C.music_device ? html`<div class="midle">${last ? html`<button type="button" class="magain" @click=${() => this.playAgain(last)}><span class="mplay" aria-hidden="true"><svg width="10" height="11" viewBox="0 0 10 11"><path d="M1.5 1.2 L9 5.5 L1.5 9.8 Z" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"></path></svg></span>Play again</button>` : nothing}
 <div class="mpicks">${this.musicPicks().map((p) => html`<button type="button" class="mpick" @click=${() => this.playPick(p)}>${p.label}</button>`)}</div></div>` : nothing}
 </div>`;
@@ -1710,10 +1721,16 @@ ${this.cmdNote("music", "dark mus")}
   private async loadLast(id: string): Promise<void> {
     if (!this.H.callWS) return;
     try {
-      const r = await this.H.callWS<Record<string, Array<{ s: string; a?: Record<string, unknown> }>>>({ type: "history/history_during_period", start_time: new Date(Date.now() - 4 * 864e5).toISOString(), entity_ids: [id], minimal_response: false, no_attributes: false, significant_changes_only: false });
-      let at: Record<string, unknown> = {}, found: { title: string; artist: string } | null = null;
-      for (const x of r[id] || []) { if (x.a) at = x.a; if (at.media_title) found = { title: String(at.media_title).replace(/\s*\[explicit\]/i, ""), artist: String(at.media_artist || "") }; }
-      this.lastPlayed = found; this.requestUpdate();
+      // the kitchen screen's apps keep their songs in the Media session sensor, one attribute per app
+      const scr = id === SCREEN_MEDIA ? this.C.screen_media : undefined;
+      const hid = scr ? scr.session : id;
+      const tk = scr ? "title_" + scr.music : "media_title", ak = scr ? "artist_" + scr.music : "media_artist", bk = scr ? "album_" + scr.music : "media_album_name";
+      const r = await this.H.callWS<Record<string, Array<{ s: string; a?: Record<string, unknown> }>>>({ type: "history/history_during_period", start_time: new Date(Date.now() - (scr ? 14 : 4) * 864e5).toISOString(), entity_ids: [hid], minimal_response: false, no_attributes: false, significant_changes_only: false });
+      let at: Record<string, unknown> = {}, found: { title: string; artist: string; album?: string } | null = null;
+      const ok = (v: unknown) => !!v && v !== "null";
+      for (const x of r[hid] || []) { if (x.a) at = x.a; if (ok(at[tk])) found = { title: String(at[tk]).replace(/\s*\[explicit\]/i, ""), artist: ok(at[ak]) ? String(at[ak]) : "", album: ok(at[bk]) ? String(at[bk]).replace(/\s*\[explicit\]/i, "") : "" }; }
+      if (found || !this.lastPlayed) this.lastPlayed = found;
+      this.requestUpdate();
     } catch { /* history not available */ }
   }
   /** Album art for the last thing played: kept on this screen while it plays (the Echo drops it once idle). */
@@ -2096,8 +2113,10 @@ ${focus && focus.dry && names.length ? html`<div class="namechips" style="margin
   private nowPlayingStory(): TemplateResult {
     const m = this.S(SCREEN_MEDIA), c = this.C.screen_media;
     if (!m || !c) return html`<div class="story"></div>`;
-    const a = m.attributes, playing = m.state === "playing";
-    const title = String(a.media_title || "").replace(/\s*\[explicit\]/i, ""), artist = String(a.media_artist || ""), album = String(a.media_album_name || "").replace(/\s*\[explicit\]/i, "");
+    const a = m.attributes, playing = m.state === "playing", on = playing || m.state === "paused";
+    const last = on ? null : this.lastPlayed;
+    const title = on ? String(a.media_title || "").replace(/\s*\[explicit\]/i, "") : last ? last.title : "", artist = on ? String(a.media_artist || "") : last ? last.artist : "";
+    const album = on ? String(a.media_album_name || "").replace(/\s*\[explicit\]/i, "") : (last && last.album) || "";
     const art = title ? this.artFor(title, artist) : "";
     const dur = Number(a.media_duration), pos = Number(a.media_position), upd = Date.parse(String(a.media_position_updated_at || ""));
     const at = isFinite(pos) ? Math.min(isFinite(dur) && dur > 0 ? dur : Infinity, pos + (playing && isFinite(upd) ? (this.now - upd) / 1000 : 0)) : NaN;
@@ -2109,15 +2128,14 @@ ${focus && focus.dry && names.length ? html`<div class="namechips" style="margin
     return html`<div class="story npstory">
 <div class="npart">${art ? html`<img src=${art} alt="" referrerpolicy="no-referrer">` : html`<span class="npblank" style=${"background: hsl(" + hue + " 32% 24%)"}><svg viewBox="0 0 100 100" aria-hidden="true">${svg`<circle cx="50" cy="50" r="40" fill="#120F18"></circle><circle cx="50" cy="50" r="14" fill=${"hsl(" + hue + " 55% 52%)"}></circle><circle cx="50" cy="50" r="2.5" fill="#120F18"></circle>`}</svg></span>`}</div>
 <div class="npinfo">
-<div class="kicker" style="color: #C9B8E6">${playing ? "Now playing" : "Paused"} · Amazon Music</div>
+<div class="kicker" style="color: #C9B8E6">${playing ? "Now playing" : on ? "Paused" : "Last played"} · Amazon Music</div>
 <div class="h1 nptitle">${title || "Something good"}</div>
 ${artist ? html`<div class="npartist">${artist}</div>` : nothing}${album && album !== title ? html`<div class="npalbum">${album}</div>` : nothing}
-<div class="npprog"><div class="npbar"><i style=${"width: " + frac * 100 + "%"}></i></div>${isFinite(at) && isFinite(dur) && dur > 0 ? html`<div class="nptimes"><span>${mmss(at)}</span><span>−${mmss(Math.max(0, dur - at))}</span></div>` : nothing}</div>
-<div class="npctl"><button type="button" class="npb" aria-label="Previous" @click=${(ev: Event) => go(ev, "media_previous_track")}>${I("M12 1 L4 7 L12 13 Z M1.5 1 h2 v12 h-2 Z", 26)}</button>
+${on ? html`<div class="npprog"><div class="npbar"><i style=${"width: " + frac * 100 + "%"}></i></div>${isFinite(at) && isFinite(dur) && dur > 0 ? html`<div class="nptimes"><span>${mmss(at)}</span><span>−${mmss(Math.max(0, dur - at))}</span></div>` : nothing}</div>` : nothing}
+${on ? html`<div class="npctl"><button type="button" class="npb" aria-label="Previous" @click=${(ev: Event) => go(ev, "media_previous_track")}>${I("M12 1 L4 7 L12 13 Z M1.5 1 h2 v12 h-2 Z", 26)}</button>
 <button type="button" class="npb big" aria-label=${playing ? "Pause" : "Play"} aria-busy=${this.cmds.busy("music") ? "true" : "false"} @click=${(ev: Event) => go(ev, playing ? "media_pause" : "media_play")}>${playing ? I("M2 1 h3.5 v12 h-3.5 Z M8.5 1 h3.5 v12 h-3.5 Z", 34) : I("M3 1 L12 7 L3 13 Z", 34)}</button>
-<button type="button" class="npb" aria-label="Next" @click=${(ev: Event) => go(ev, "media_next_track")}>${I("M2 1 L10 7 L2 13 Z M10.5 1 h2 v12 h-2 Z", 26)}</button></div>
+<button type="button" class="npb" aria-label="Next" @click=${(ev: Event) => go(ev, "media_next_track")}>${I("M2 1 L10 7 L2 13 Z M10.5 1 h2 v12 h-2 Z", 26)}</button></div>` : html`<div class="npctl"><button type="button" class="npb big" aria-label="Play" @click=${(ev: Event) => { ev.stopPropagation(); this.touched = Date.now(); this.screenPlay(); }}>${I("M3 1 L12 7 L3 13 Z", 34)}</button></div>`}
 ${this.cmdNote("music", "dark mus")}
-<button type="button" class="npopen" @click=${(ev: Event) => { ev.stopPropagation(); this.openApp(c.music); }}>Open in Amazon Music</button>
 </div></div>`;
   }
 
@@ -2130,7 +2148,7 @@ ${this.cmdNote("music", "dark mus")}
     return html`<div class=${"tile vtile" + (on ? " on" : "")}>
 <button type="button" class="vmain" @click=${() => this.open("music", () => this.openApp(c.video))} aria-label=${on ? "Back to " + (t || "Prime Video") : "Open Prime Video"}>
 <span class="vic" aria-hidden="true">${ico("tv", 22)}</span>
-<span class="vtx"><span class="eb">${playing ? "Watching" : on ? "Paused" : "Watch"}</span><b>${t || "Prime Video"}</b><span class="vsub">${on ? "Tap to go back to it" : "Tap to open Prime Video"}</span></span></button>
+<span class="vtx"><span class="eb">${playing ? "Watching" : on ? "Paused" : "Watch"}</span><b>${t || "Prime Video"}</b>${t ? html`<span class="vsub">Prime Video</span>` : nothing}</span></button>
 ${on ? html`<button type="button" class="rb ink" aria-label=${playing ? "Pause" : "Play"} @click=${() => this.mediaCmd(playing ? "media_pause" : "media_play", SCREEN_VIDEO)}>${playing ? html`<svg width="16" height="16" viewBox="0 0 14 14" aria-hidden="true"><rect x="2" y="1" width="3.5" height="12" fill="currentColor"></rect><rect x="8.5" y="1" width="3.5" height="12" fill="currentColor"></rect></svg>` : html`<svg width="16" height="16" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1 L12 7 L3 13 Z" fill="currentColor"></path></svg>`}</button>` : nothing}
 ${this.cmdNote("video", "dark")}
 </div>`;
