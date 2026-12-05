@@ -3115,12 +3115,13 @@ ${pn.length ? html`<div class="edpack"><span>Pik's packing note</span>${pn.join(
     const days = [...Array(7)].map((_, i) => { const d = new Date(d0); d.setDate(d0.getDate() + i); return d; });
     const on = (d: Date) => { const k = ymd(d); return this.calEvents.filter((e) => (/T/.test(e.start) ? ymd(new Date(e.start)) === k : e.start <= k && String(e.end || e.start) > k)); };
     const w = this.week();
-    const rest = days.slice(1).flatMap((d) => on(d).map((e) => ({ d, e })));
-    return html`<button type="button" class="ed edweek" aria-label="The week ahead: open the week" @click=${() => this.openWeekStory()}>
-<span class="edeb">The week ahead</span>
+    // today's still-to-come plans first, then the rest of the week, each with its time
+    const rest = days.flatMap((d, i) => on(d).filter((e) => i > 0 || endMs(e) > this.now).map((e) => ({ d, e, today: i === 0 })));
+    return html`<button type="button" class="ed edweek" aria-label="The calendar: open the week" @click=${() => this.openWeekStory()}>
+<span class="edeb">The calendar · this week</span>
 ${w ? this.edH(w.head, "", "edh wk") : nothing}
 <div class="eddays" role="list">${days.map((d, i) => { const ev = on(d), fl = ev.some((e) => /\bflight\b/i.test(e.summary)); return html`<span role="listitem" class=${"edday" + (fl ? " fl" : "") + (i === 0 ? " today" : "")} aria-label=${d.toLocaleDateString([], { weekday: "long" }) + ": " + (ev.length ? ev.length + (ev.length === 1 ? " plan" : " plans") : "nothing planned")}><i>${d.toLocaleDateString([], { weekday: "narrow" })}</i><b class="num">${d.getDate()}</b><u>${fl ? ico("trip", 11) : ev.length ? html`${[...Array(Math.min(3, ev.length))].map(() => html`<s></s>`)}` : nothing}</u></span>`; })}</div>
-${rest.length ? html`<div class="edwlist">${rest.slice(0, 5).map((x) => html`<span><i>${x.d.toLocaleDateString([], { weekday: "short" })}</i><em>${this.edWhat(x.e)}</em></span>`)}${rest.length > 5 ? html`<span class="more">and ${rest.length - 5} more</span>` : nothing}</div>` : this.calFailed && !this.calEvents.length ? html`<p class="eds">The calendar couldn't be reached, so plans may be missing here.</p>` : html`<p class="eds">Nothing else on the calendar this week.</p>`}
+${rest.length ? html`<div class="edwlist">${rest.slice(0, 7).map((x) => html`<span class=${x.today ? "tdy" : ""}><i>${x.today ? "Today" : x.d.toLocaleDateString([], { weekday: "short" })}</i><em>${this.edWhat(x.e)}</em><small>${/T/.test(x.e.start) ? hmA(new Date(startMs(x.e))) : "All day"}</small></span>`)}${rest.length > 7 ? html`<span class="more">and ${rest.length - 7} more</span>` : nothing}</div>` : this.calFailed && !this.calEvents.length ? html`<p class="eds">The calendar couldn't be reached, so plans may be missing here.</p>` : html`<p class="eds">Nothing else on the calendar this week.</p>`}
 <span class="edlink edwk">Open the week ›</span></button>`;
   }
   private edInside(): TemplateResult {

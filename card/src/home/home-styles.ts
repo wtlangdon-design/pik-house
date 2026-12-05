@@ -1647,11 +1647,18 @@ button[disabled]{cursor:not-allowed}
 .hyg .hym>.m-week,.hyg .hym>.m-cellar{flex:1 1 0!important;min-height:0!important}
 .hyg .hym>.m-week .edweek{height:100%}
 /* music playing on the screen: the music tile grows into the outside and Prime Video spots */
-.hyr.bigmus>.r-music{flex:1 1 0!important;min-height:0!important}
+.hyg.playing .hyr.bigmus>.r-music{flex:1 1 0!important;min-height:0!important}
 .hyr.bigmus>.r-music>.tile.rmus{height:100%;gap:14px;padding:16px 18px 18px}
 .hyr.bigmus .rmtop{flex-direction:column;align-items:flex-start;gap:12px}
 .hyr.bigmus .rmart{width:100%!important;height:auto!important;aspect-ratio:1/1;max-height:200px;max-width:200px;border-radius:16px}
 .hyr.bigmus .rmby{font-size:16px}
 .hyr.bigmus .rmtitle{font-size:28px;line-height:1.08}
 .hyr.bigmus .rmb{width:46px;height:46px}.hyr.bigmus .rmb.big{width:60px;height:60px}
+/* the calendar tile: each plan with its day and time; bigger type when it has the middle column's room */
+.edwlist small{margin-left:auto;flex:none;font-size:12px;color:#8A7A6A;font-variant-numeric:tabular-nums;padding-left:10px}
+.edwlist span.tdy i{color:#B5532F}
+.edwlist i{width:44px!important}
+.hyg .hym>.m-week .edwlist span{font-size:17px;padding:10px 0}
+.hyg .hym>.m-week .edwlist small{font-size:14px}
+.hyg .hym>.m-week .edwlist i{font-size:12px}
 `;
