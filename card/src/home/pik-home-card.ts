@@ -3164,7 +3164,7 @@ ${sunLine ? html`<span class="edsun">${sunLine}</span>` : nothing}</button>`;
     // the whole tile opens the room controls; it only lists what's on
     return html`<div class="ed edlights tap" role="button" tabindex="0" aria-label=${"Lights: " + line + " Open the room controls"} @click=${() => open("")}><span class="edlb">Lights · ${n ? n + " on" : "all off"}</span><b class="edserif">${line}</b>
 ${shown.length ? html`<div class="edrooms" role="list">${shown.map((g) => html`<span role="listitem" class="edroom on"><span>${g.name}</span><span class="num"><i aria-hidden="true"></i>${g.on}${g.on < g.n ? " of " + g.n : ""} on</span></span>`)}</div>` : nothing}
-${lit.length > shown.length ? html`<span class="edsub">${lit.length - shown.length} more on</span>` : nothing}</div>`;
+${shown.length && lit.length > shown.length ? html`<span class="edsub">${lit.length - shown.length} more on</span>` : nothing}</div>`;
   }
   /** Music: compact while idle with the cover and a real play button; the full tile only while something plays. */
   private edMusic(): TemplateResult {
