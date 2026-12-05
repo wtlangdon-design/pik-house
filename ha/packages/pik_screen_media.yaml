@@ -58,3 +58,31 @@ script:
             intent_action: android.media.action.MEDIA_PLAY_FROM_SEARCH
             intent_package_name: com.amazon.mp3
             intent_extras: "query:{{ query | replace(',', ' ') | replace(':', ' ') }},android.intent.extra.focus:vnd.android.cursor.item/*"
+
+  screen_media_control:
+    alias: "Kitchen screen: pause, resume or skip"
+    description: >-
+      Pauses, resumes or skips what's playing on the kitchen screen (Amazon Music, or Prime Video
+      when app is video). Use it for "pause", "stop the music", "resume", "next song", "go back".
+      Answer in a word or two ("Paused.").
+    icon: mdi:play-pause
+    mode: single
+    fields:
+      command:
+        description: "play, pause, next or previous"
+        required: true
+        selector:
+          select:
+            options: [play, pause, next, previous]
+      app:
+        description: "music (default) or video"
+        selector:
+          select:
+            options: [music, video]
+    sequence:
+      - action: notify.mobile_app_apolosign_calendar
+        data:
+          message: command_media
+          data:
+            media_command: "{{ command }}"
+            media_package_name: "{{ 'com.amazon.avod.thirdpartyclient' if app | default('music') == 'video' else 'com.amazon.mp3' }}"
