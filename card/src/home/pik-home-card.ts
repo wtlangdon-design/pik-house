@@ -2913,9 +2913,12 @@ ${this.C.screen_media && !bigMusic ? this.edWrap("video", lift, this.videoTile()
     const prog = p.last ? tonalName(String((p.last as { name?: string }).name || "")).split(" · ")[0] : "";
     const today = plan(wd), next = [1, 2, 3, 4, 5, 6].map((k) => { const d = new Date(d0); d.setDate(d0.getDate() + k); return { d, x: p.plan.find((y) => y.date === ymd(d)) }; }).find((y) => y.x && y.x.prog);
     const done = p.today || !!(today && today.prog && today.prog.completed);
-    const head = done ? "Done today." : today && today.prog ? today.prog.title : today ? "Rest day" : p.week ? p.week + (p.week === 1 ? " workout" : " workouts") + " this week" : "A fresh week";
+    // where in the program a workout falls: "Workout 14" with 4 workouts a week is week 4, day 2
+    const per = tonalPerWeek(String((p.last as { name?: string } | null)?.name || ""));
+    const pos = (t: string) => tonalPos(t, per);
+    const head = done ? "Done today." : today && today.prog ? (pos(today.prog.title) || today.prog.title) : today ? "Rest day" : p.week ? p.week + (p.week === 1 ? " workout" : " workouts") + " this week" : "A fresh week";
     const sub = done ? (p.last ? tonalName(String((p.last as { name?: string }).name || "")) : "") : today && today.prog ? [prog, today.prog.target, today.prog.minutes ? today.prog.minutes + " min" : ""].filter(Boolean).join(" · ") : today && today.recover ? "Or a light one: " + today.recover.title + (today.recover.minutes ? " · " + today.recover.minutes + " min" : "") : "";
-    const nextLine = next ? (next.d.getTime() - d0.getTime() === 864e5 ? "Tomorrow" : next.d.toLocaleDateString([], { weekday: "long" })) + ": " + next.x!.prog!.title + (next.x!.prog!.target ? " · " + next.x!.prog!.target : "") : "";
+    const nextLine = next ? (next.d.getTime() - d0.getTime() === 864e5 ? "Tomorrow" : next.d.toLocaleDateString([], { weekday: "long" })) + ": " + (pos(next.x!.prog!.title) || next.x!.prog!.title) + (next.x!.prog!.target ? " · " + next.x!.prog!.target : "") : "";
     return html`<div class=${"ed edtonal" + (done ? " done" : "")} role="button" tabindex="0" aria-label=${"Tonal: " + head} @click=${() => { const id = Object.keys(this.H.states).find((e) => /^sensor\.(?:.*_)?tonal(?:_.*)?_today_s_workout$/.test(e)); if (id) this.moreInfo(id); }}>
 <span class="edeb">${today && !done ? "Today on Tonal" : "Tonal"}${ps.length > 1 ? " · " + p.name : ""}${p.streak ? html` <b class="tnstreak">${p.streak}-week streak</b>` : nothing}</span>
 <b class="tnhead">${head}</b>${sub ? html`<span class="tnsub">${sub}</span>` : nothing}
@@ -3854,6 +3857,22 @@ function moon(now: number): { p: number; path: string; name: string } {
 
 /** A Tonal program workout's name, readable: "SL: Twelve Weeks to Jacked (Joe) - Part 1/Weeks1-4 - WO13 (W4D1)"
  *  becomes "Twelve Weeks to Jacked · week 4, day 1". */
+/** Program workouts per week, from a session name like "... - WO13 (W4D1)": (13 - 1) / (4 - 1) = 4. */
+function tonalPerWeek(n: string): number {
+  const m = n.match(/WO(\d+)\s*\(W(\d+)D(\d+)\)/i);
+  if (!m) return 0;
+  const wo = +m[1], w = +m[2], d = +m[3];
+  return w > 1 ? Math.round((wo - d) / (w - 1)) : Math.max(d, 1);
+}
+/** "Workout 14" (or "... (W4D2)") as "Week 4 · Day 2" when the program's pace is known; "" otherwise. */
+function tonalPos(title: string, per: number): string {
+  const wd = title.match(/\(W(\d+)D(\d+)\)/i);
+  if (wd) return "Week " + wd[1] + " · Day " + wd[2];
+  const n = title.match(/(?:workout|WO)\s*(\d+)/i);
+  if (!n || !per) return "";
+  const k = +n[1];
+  return "Week " + Math.ceil(k / per) + " · Day " + (((k - 1) % per) + 1);
+}
 function tonalName(n: string): string {
   const wd = n.match(/\(W(\d+)D(\d+)\)/i);
   const base = n.replace(/^[A-Z]{1,3}:\s*/, "").split(" - ")[0].replace(/\s*\([^)]*\)\s*$/, "").trim();
