@@ -317,11 +317,12 @@ export class PikHomeCard extends LitElement {
   /** Content runs past a tile's bottom edge. Only what's in the flow counts: decorations (leaves, glows) are
    *  positioned absolutely and are allowed to spill. */
   private spills(t: HTMLElement): boolean {
-    const bottom = t.getBoundingClientRect().bottom - 2;
+    const r = t.getBoundingClientRect();
     return [...t.children].some((c) => {
       const cs = getComputedStyle(c);
       if (cs.position === "absolute" || cs.position === "fixed" || cs.display === "none") return false;
-      return c.getBoundingClientRect().bottom > bottom;
+      const b = c.getBoundingClientRect();
+      return b.height > 0 && (b.bottom > r.bottom - 2 || b.top < r.top - 2);
     });
   }
   protected updated(): void {
