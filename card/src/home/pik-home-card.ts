@@ -309,7 +309,7 @@ export class PikHomeCard extends LitElement {
       if (!el) return;
       const hk = (k + "H") as "midH" | "railH" | "featH";
       if (el.clientHeight !== this._tight[hk]) { this._tight[hk] = el.clientHeight; if (this._tight[k]) { this._tight[k] = false; changed = true; return; } }
-      const over = [...el.children].some((c) => { const r = (c as HTMLElement).getBoundingClientRect(), b = el.getBoundingClientRect(); return r.bottom > b.bottom + 2; }) || [...el.querySelectorAll(".ed, .tile")].some((e) => (e as HTMLElement).scrollHeight > (e as HTMLElement).clientHeight + 12);
+      const over = [...el.children].some((c) => { const r = (c as HTMLElement).getBoundingClientRect(), b = el.getBoundingClientRect(); return r.bottom > b.bottom + 2; }) || [...el.querySelectorAll(".ed, .tile")].some((e) => (e as HTMLElement).scrollHeight > (e as HTMLElement).clientHeight + 3);
       if (over && !this._tight[k]) { this._tight[k] = true; this._tightAt = Date.now(); changed = true; }
     });
     if (changed) this.requestUpdate();
@@ -1741,19 +1741,19 @@ ${this.cmdNote("music", "dark mus")}
       .then((d) => { if (d.length < 400000) { try { localStorage.setItem("pik_last_art", JSON.stringify({ title, d })); } catch { /* storage full or off */ } } })
       .catch(() => { this._artFor = ""; });
   }
-  private artFor(title: string, artist = ""): string {
+  private artFor(title: string, artist = "", album = ""): string {
     try { const j = JSON.parse(localStorage.getItem("pik_last_art") || "null") as { title: string; d: string } | null; if (j && j.title === title) return j.d; } catch { /* no storage */ }
-    try { const m = JSON.parse(localStorage.getItem("pik_cover_urls") || "{}") as Record<string, string>; if (m[title + "|" + artist]) return m[title + "|" + artist]; } catch { /* no storage */ }
-    if (this._lookFor !== title || Date.now() - this._lookAt > 600000) { this._lookFor = title; this._lookAt = Date.now(); void this.lookUpArt(title, artist); }
+    try { const m = JSON.parse(localStorage.getItem("pik_cover_urls2") || "{}") as Record<string, string>; if (m[title + "|" + artist]) return m[title + "|" + artist]; } catch { /* no storage */ }
+    if (this._lookFor !== title || Date.now() - this._lookAt > 600000) { this._lookFor = title; this._lookAt = Date.now(); void this.lookUpArt(title, artist, album); }
     return this._lookArt && this._lookArt.title === title ? this._lookArt.url : "";
   }
   private foundArt(title: string, artist: string, url: string): void {
     this._lookArt = { title, url };
-    try { const m = JSON.parse(localStorage.getItem("pik_cover_urls") || "{}") as Record<string, string>; m[title + "|" + artist] = url; localStorage.setItem("pik_cover_urls", JSON.stringify(m)); } catch { /* no storage */ }
+    try { const m = JSON.parse(localStorage.getItem("pik_cover_urls2") || "{}") as Record<string, string>; m[title + "|" + artist] = url; localStorage.setItem("pik_cover_urls2", JSON.stringify(m)); } catch { /* no storage */ }
     this.requestUpdate();
   }
   /** No saved art: ask Apple's public music search for that exact song and artist (nothing shown unless both match). */
-  private async lookUpArt(title: string, artist: string): Promise<void> {
+  private async lookUpArt(title: string, artist: string, album = ""): Promise<void> {
     if (!artist) return;
     const norm = (x: string) => x.toLowerCase().replace(/\s*[([].*?[)\]]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
     const want = norm(title), who = norm(artist);
@@ -1761,21 +1761,28 @@ ${this.cmdNote("music", "dark mus")}
       const q = 'recording:"' + title.replace(/["\\]/g, " ") + '" AND artist:"' + artist.replace(/["\\]/g, " ") + '"';
       let resp: Response | null = null;
       for (let i = 0; i < 4; i++) { resp = await fetch("https://musicbrainz.org/ws/2/recording?fmt=json&limit=8&query=" + encodeURIComponent(q)); if (resp.status !== 503) break; await new Promise((r) => setTimeout(r, 1500 + i * 1500)); }
-      const mb = await resp!.json() as { recordings?: Array<{ title?: string; "artist-credit"?: Array<{ name?: string }>; releases?: Array<{ "release-group"?: { id?: string } }> }> };
-      for (const rec of mb.recordings || []) {
-        if (norm(rec.title || "") !== want || !norm((rec["artist-credit"] || []).map((c) => c.name || "").join(" ")).includes(who)) continue;
-        for (const rel of rec.releases || []) {
-          const rg = rel["release-group"] && rel["release-group"].id;
-          if (!rg) continue;
-          const ok = await fetch("https://coverartarchive.org/release-group/" + rg + "/front-250").then((x) => x.ok).catch(() => false);
-          if (ok) { this.foundArt(title, artist, "https://coverartarchive.org/release-group/" + rg + "/front-500"); return; }
-        }
+      const mb = await resp!.json() as { recordings?: Array<{ title?: string; "artist-credit"?: Array<{ name?: string }>; releases?: Array<{ title?: string; "release-group"?: { id?: string; "primary-type"?: string; "secondary-types"?: string[] } }> }> };
+      // the song's own album first (the one the app reports), then studio albums and singles; compilations last
+      const alb = norm(album);
+      const rank = (rel: { title?: string; "release-group"?: { "primary-type"?: string; "secondary-types"?: string[] } }) => { const g = rel["release-group"] || {}; return (alb && norm(rel.title || "") === alb ? 0 : 10) + ((g["secondary-types"] || []).length ? 5 : 0) + (g["primary-type"] === "Album" ? 0 : g["primary-type"] === "Single" ? 1 : 2); };
+      const cands = (mb.recordings || []).filter((rec) => norm(rec.title || "") === want && norm((rec["artist-credit"] || []).map((c) => c.name || "").join(" ")).includes(who))
+        .flatMap((rec) => rec.releases || []).sort((x, y) => rank(x) - rank(y));
+      const seen = new Set<string>();
+      for (const rel of cands) {
+        const rg = rel["release-group"] && rel["release-group"].id;
+        if (!rg || seen.has(rg)) continue;
+        seen.add(rg); if (seen.size > 6) break;
+        const ok = await fetch("https://coverartarchive.org/release-group/" + rg + "/front-250").then((x) => x.ok).catch(() => false);
+        if (ok) { this.foundArt(title, artist, "https://coverartarchive.org/release-group/" + rg + "/front-500"); return; }
       }
     } catch { /* try Apple next */ }
     for (const q of [artist + " " + title, title]) {
       try {
-        const r = await fetch("https://itunes.apple.com/search?entity=song&limit=25&term=" + encodeURIComponent(q)).then((x) => x.json()) as { results?: Array<{ trackName?: string; artistName?: string; artworkUrl100?: string }> };
-        const hit = (r.results || []).find((x) => norm(x.trackName || "") === want && norm(x.artistName || "").includes(who) && x.artworkUrl100);
+        const r = await fetch("https://itunes.apple.com/search?entity=song&limit=25&term=" + encodeURIComponent(q)).then((x) => x.json()) as { results?: Array<{ trackName?: string; artistName?: string; artworkUrl100?: string; collectionName?: string; collectionArtistName?: string }> };
+        const alb = norm(album);
+        const hits = (r.results || []).filter((x) => norm(x.trackName || "") === want && norm(x.artistName || "").includes(who) && x.artworkUrl100)
+          .sort((x, y) => ((alb && norm(x.collectionName || "") === alb ? 0 : 10) + (x.collectionArtistName ? 5 : 0)) - ((alb && norm(y.collectionName || "") === alb ? 0 : 10) + (y.collectionArtistName ? 5 : 0)));
+        const hit = hits[0];
         if (hit) { this.foundArt(title, artist, hit.artworkUrl100!.replace("100x100bb", "600x600bb")); return; }
       } catch { return; }
     }
@@ -2117,7 +2124,7 @@ ${focus && focus.dry && names.length ? html`<div class="namechips" style="margin
     const last = on ? null : this.lastPlayed;
     const title = on ? String(a.media_title || "").replace(/\s*\[explicit\]/i, "") : last ? last.title : "", artist = on ? String(a.media_artist || "") : last ? last.artist : "";
     const album = on ? String(a.media_album_name || "").replace(/\s*\[explicit\]/i, "") : (last && last.album) || "";
-    const art = title ? this.artFor(title, artist) : "";
+    const art = title ? this.artFor(title, artist, album) : "";
     const dur = Number(a.media_duration), pos = Number(a.media_position), upd = Date.parse(String(a.media_position_updated_at || ""));
     const at = isFinite(pos) ? Math.min(isFinite(dur) && dur > 0 ? dur : Infinity, pos + (playing && isFinite(upd) ? (this.now - upd) / 1000 : 0)) : NaN;
     const frac = isFinite(dur) && dur > 0 && isFinite(at) ? Math.min(1, at / dur) : 0;
@@ -2145,12 +2152,42 @@ ${this.cmdNote("music", "dark mus")}
     const v = this.S(SCREEN_VIDEO);
     const playing = !!v && v.state === "playing", on = playing || (!!v && v.state === "paused");
     const t = on ? String(v!.attributes.media_title || "") : "";
-    return html`<div class=${"tile vtile" + (on ? " on" : "")}>
-<button type="button" class="vmain" @click=${() => this.open("music", () => this.openApp(c.video))} aria-label=${on ? "Back to " + (t || "Prime Video") : "Open Prime Video"}>
-<span class="vic" aria-hidden="true">${ico("tv", 22)}</span>
-<span class="vtx"><span class="eb">${playing ? "Watching" : on ? "Paused" : "Watch"}</span><b>${t || "Prime Video"}</b>${t ? html`<span class="vsub">Prime Video</span>` : nothing}</span></button>
-${on ? html`<button type="button" class="rb ink" aria-label=${playing ? "Pause" : "Play"} @click=${() => this.mediaCmd(playing ? "media_pause" : "media_play", SCREEN_VIDEO)}>${playing ? html`<svg width="16" height="16" viewBox="0 0 14 14" aria-hidden="true"><rect x="2" y="1" width="3.5" height="12" fill="currentColor"></rect><rect x="8.5" y="1" width="3.5" height="12" fill="currentColor"></rect></svg>` : html`<svg width="16" height="16" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1 L12 7 L3 13 Z" fill="currentColor"></path></svg>`}</button>` : nothing}
+    const P = (d: string) => html`<svg width="16" height="16" viewBox="0 0 14 14" aria-hidden="true">${svg`<path d=${d} fill="currentColor"></path>`}</svg>`;
+    return html`<div class=${"tile rvid" + (on ? " on" : "")}>
+<button type="button" class="rvmain" @click=${() => this.open("music", () => this.openApp(c.video))} aria-label=${on ? (t || "Prime Video") : "Prime Video"}>
+<span class="rvic" aria-hidden="true"><svg viewBox="0 0 24 24">${svg`<path d="M8 5.5 L19 12 L8 18.5 Z" fill="currentColor"></path>`}</svg></span>
+<span class="rvtx"><span class="eb">${playing ? "Watching" : on ? "Paused" : "Watch"}</span><b>${t || "Prime Video"}</b>${t ? html`<span class="rvsub">Prime Video</span>` : nothing}</span></button>
+${on ? html`<button type="button" class="rmb big" aria-label=${playing ? "Pause" : "Play"} @click=${() => this.mediaCmd(playing ? "media_pause" : "media_play", SCREEN_VIDEO)}>${playing ? P("M2 1 h3.5 v12 h-3.5 Z M8.5 1 h3.5 v12 h-3.5 Z") : P("M3 1 L12 7 L3 13 Z")}</button>` : nothing}
 ${this.cmdNote("video", "dark")}
+</div>`;
+  }
+
+  /** The kitchen screen's music in the side column: cover, song, and the controls (or Play for the last song). */
+  private railMusic(): TemplateResult {
+    const m = this.S(SCREEN_MEDIA)!, c = this.C.screen_media!;
+    const a = m.attributes, playing = m.state === "playing", on = playing || m.state === "paused";
+    const clean = (x: unknown) => String(x || "").replace(/\s*\[explicit\]/i, "");
+    if (on && a.media_title) { const t = clean(a.media_title); if (!this.lastPlayed || this.lastPlayed.title !== t) this.lastPlayed = { title: t, artist: String(a.media_artist || ""), album: clean(a.media_album_name) }; }
+    if (!on && Date.now() - this._lastAt > 600000) { this._lastAt = Date.now(); void this.loadLast(SCREEN_MEDIA); }
+    const s = on ? { title: clean(a.media_title), artist: String(a.media_artist || ""), album: clean(a.media_album_name) } : this.lastPlayed;
+    const art = s && s.title ? this.artFor(s.title, s.artist, s.album || "") : "";
+    let hue = 280; for (const ch of s ? s.title + s.artist : "") hue = (hue * 31 + ch.charCodeAt(0)) % 360;
+    const dur = Number(a.media_duration), pos = Number(a.media_position), upd = Date.parse(String(a.media_position_updated_at || ""));
+    const at = isFinite(pos) ? pos + (playing && isFinite(upd) ? (this.now - upd) / 1000 : 0) : NaN;
+    const frac = on && isFinite(dur) && dur > 0 && isFinite(at) ? Math.min(1, at / dur) : 0;
+    const P = (d: string, z = 16) => html`<svg width=${z} height=${z} viewBox="0 0 14 14" aria-hidden="true">${svg`<path d=${d} fill="currentColor"></path>`}</svg>`;
+    const go = (svc: "media_play" | "media_pause" | "media_next_track" | "media_previous_track") => this.mediaCmd(svc, SCREEN_MEDIA);
+    return html`<div class=${"tile rmus" + (playing ? " playing" : on ? " paused" : " idle")}>
+<div class="rmhead"><span class="eb">${ico("music")}${playing ? "Playing" : on ? "Paused" : s ? "Recently played" : "Music"}</span>${playing ? html`<span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>` : nothing}</div>
+<button type="button" class="rmmeta" @click=${() => this.open("music", () => (s ? this.openStory("nowplaying") : this.openApp(c.music)))} aria-label=${s ? s.title + (s.artist ? " by " + s.artist : "") : "Amazon Music"}>
+<span class="rmart" style=${"background: hsl(" + hue + " 30% 26%)"}>${art ? html`<img src=${art} alt="" referrerpolicy="no-referrer">` : html`<svg viewBox="0 0 100 100" aria-hidden="true">${svg`<circle cx="50" cy="50" r="38" fill="#120F18"></circle><circle cx="50" cy="50" r="13" fill=${"hsl(" + hue + " 55% 55%)"}></circle><circle cx="50" cy="50" r="2.5" fill="#120F18"></circle>`}</svg>`}</span>
+<span class="rmtx"><b>${s ? s.title : "Nothing on"}</b><span>${s ? s.artist : "Amazon Music"}</span></span></button>
+${on ? html`<div class="rmbar"><i style=${"width: " + frac * 100 + "%"}></i></div>
+<div class="rmctl"><button type="button" class="rmb" aria-label="Previous" @click=${() => go("media_previous_track")}>${P("M12 1 L4 7 L12 13 Z M1.5 1 h2 v12 h-2 Z", 14)}</button>
+<button type="button" class="rmb big" aria-label=${playing ? "Pause" : "Play"} aria-busy=${this.cmds.busy("music") ? "true" : "false"} @click=${() => go(playing ? "media_pause" : "media_play")}>${playing ? P("M2 1 h3.5 v12 h-3.5 Z M8.5 1 h3.5 v12 h-3.5 Z") : P("M3 1 L12 7 L3 13 Z")}</button>
+<button type="button" class="rmb" aria-label="Next" @click=${() => go("media_next_track")}>${P("M2 1 L10 7 L2 13 Z M10.5 1 h2 v12 h-2 Z", 14)}</button></div>`
+      : s ? html`<button type="button" class="rmplay" @click=${() => this.screenPlay()}>${P("M3 1 L12 7 L3 13 Z", 13)}Play</button>` : nothing}
+${this.cmdNote("music", "dark mus")}
 </div>`;
   }
 
@@ -2706,7 +2743,7 @@ ${this.cmdNote("light:" + id, "insheet")}
 <div class=${"hyr" + (this._tight.rail ? " tight" : "")}>${this.S(this.C.thermostat) ? this.edWrap("inside", lift, this.edInside(), "r-inside") : nothing}
 ${this.S(this.C.weather) ? this.edWrap("weather", lift, this.edOutside(), "r-out") : nothing}
 ${(this.C.lights || []).length ? this.edWrap("lights", lift, this.edLights(), "r-lights") : nothing}
-${mp ? this.edWrap("music", lift, this.musicTile(), "r-music c-music") : nothing}
+${mp ? this.edWrap("music", lift, this.C.screen_media && this.C.echo && this.C.echo.media_player === SCREEN_MEDIA ? this.railMusic() : this.musicTile(), "r-music c-music") : nothing}
 ${this.C.screen_media ? this.edWrap("video", lift, this.videoTile(), "r-video c-video") : nothing}</div>
 </div>`;
   }
@@ -2797,13 +2834,14 @@ ${this.C.screen_media ? this.edWrap("video", lift, this.videoTile(), "r-video c-
     if (dry.length) {
       const bars = feature && !tight && dry.length < 2 ? gs : dry.concat(off.filter((g) => !dry.includes(g)));
       const fine = gs.length - bars.length;
-      return html`<div class=${"ed edplant act" + (feature ? " feat" : "")} role="button" tabindex="0" aria-label="Plants: open the garden" @click=${go}>${this.edLeaf()}
+      const wbtn = !!this.C.plants_quiet && !ackOn;
+      return html`<div class=${"ed edplant act" + (wbtn ? " wb" : "") + (feature ? " feat" : "")} role="button" tabindex="0" aria-label="Plants: open the garden" @click=${go}>${this.edLeaf()}
 <span class="edeb">The indoor garden · Needs a look</span>
 ${feature ? this.edH("Check the", list + ".", "edh", true) : this.edH("Check the " + list + ".", "", "edh sm")}
 <p class="eds">${dry.length > 1 ? "Their indicator sensors read" : "Its indicator sensor reads"} below the watering line. Check the soil; water if it's dry.</p>
-<div class="edbars" role="list">${bars.map((g) => html`<div role="listitem" class=${"edbar" + (g.dry ? " dry" : "") + (g.state === "offline" ? " off" : "")} aria-label=${g.room + ": " + (g.live ? g.m + "% moisture, line at " + g.thr + "%" : "sensor not reporting")}><span>${g.room}</span>${g.live ? html`<span class="edtrack" aria-hidden="true"><i style=${"width: " + Math.min(100, (g.m / 60) * 100) + "%"}></i><b style=${"left: " + Math.min(100, (g.thr / 60) * 100) + "%"}></b></span>` : nothing}${g.live ? html`<span class="num">${g.m}%</span>` : html`<span class="edoffl">Not reporting</span>`}</div>`)}</div>
+<div class="edbars" role="list">${bars.map((g) => html`<div role="listitem" class=${"edbar" + (g.dry ? " dry" : "") + (g.state === "offline" ? " off" : "")} aria-label=${g.room + ": " + (g.live ? g.m + "% moisture, line at " + g.thr + "%" : "sensor not reporting")}><span>${g.room}</span>${g.live ? html`<span class="edtrack" aria-hidden="true"><i style=${"width: " + Math.min(100, (g.m / 60) * 100) + "%"}></i><b style=${"left: " + Math.min(100, (g.thr / 60) * 100) + "%"}></b></span>` : nothing}${g.live ? html`<span class="num">${g.m}%</span>` : html`<span class="edoffl">Not reporting</span>`}${wbtn ? (g.dry ? html`<button type="button" class="edwbtn" aria-label=${"Mark " + g.room.toLowerCase() + " watered"} @click=${(ev: Event) => this.markWatered(ev, [g])}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5 L6.5 12 L13 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>Watered</button>` : html`<span></span>`) : nothing}</div>`)}</div>
 ${feature ? html`<p class="edscale">${fine > 0 ? fine + " other groups are above their lines · " : ""}Soil moisture, 0–60% · tick = watering line</p>` : nothing}
-${ackOn ? ack : html`<div class=${"edfoot" + (dry.length > 1 ? " stack" : "")}><span>${dry.length === 1 ? "1 group" : dry.length + " groups"} below the line${off.length ? " · " + off.length + " not reporting" : ""}</span>${this.C.plants_quiet ? html`<span class="edacts">${dry.map((g) => html`<button type="button" class="edpill" @click=${(ev: Event) => this.markWatered(ev, [g])}>Mark ${g.room.toLowerCase()} watered</button>`)}</span>` : nothing}</div>`}</div>`;
+${ackOn ? ack : html`<div class="edfoot"><span>${dry.length === 1 ? "1 group" : dry.length + " groups"} below the line${off.length ? " · " + off.length + " not reporting" : ""}</span><span class="edlink">View garden ›</span></div>`}</div>`;
     }
     return html`<div class="ed edplant" role="button" tabindex="0" aria-label="Plants: open the garden" @click=${go}>${this.edLeaf()}
 <span class="edeb">The indoor garden</span>
