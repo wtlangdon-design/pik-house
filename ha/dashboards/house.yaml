@@ -36,6 +36,7 @@ views:
             - { name: outdoor hose bibs, hard: true }   # only at 25° or colder
         # air_pm25: the Ecowitt air quality sensor, once it's connected (smoky-air on the Outside tile)
         dinners: { list: todo.dinners }          # the Dinners tile (ha/packages/pik_dinners.yaml)
+        grocery: todo.wtlangdon_gmail_com_grocery   # the grocery list in the flex slot under a light week
         week_report: sensor.pik_week_report      # This week at the house, Sundays (ha/packages/pik_week.yaml)
         airport:
           name: RNO

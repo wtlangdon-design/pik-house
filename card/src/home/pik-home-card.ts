@@ -60,6 +60,7 @@ export interface PikHomeConfig extends LiveConfig {
   trip?: { info?: string; delays?: Array<{ name: string; entity: string }> }; // input_text.pik_trip (live drive time) and the FAA delay sensors
   outside?: { alerts?: string; fire?: string; cold_spots?: Array<{ name: string; hard?: boolean }> }; // weather alerts, a fire-alert entity (later), what to cover on a freeze
   dinners?: { list: string };     // todo.dinners (ha/packages/pik_dinners.yaml)
+  grocery?: string;               // the shared grocery to-do list, shown in the flex slot and ticked off by tapping
   week_report?: string;           // sensor.pik_week_report (ha/packages/pik_week.yaml)
 }
 
@@ -137,6 +138,7 @@ export class PikHomeCard extends LitElement {
   private ruleItems: TodoItem[] = [];
   private hikeItems: TodoItem[] = [];
   private dinnerItems: TodoItem[] = [];
+  private groceryItems: TodoItem[] = [];
   private calEvents: CalEvent[] = [];
   private calAt = 0;
   /** When the calendar last loaded, and whether the last try failed (a failed fetch is not an empty day). */
@@ -475,6 +477,7 @@ export class PikHomeCard extends LitElement {
     todo(this.C.rules, (i) => { this.ruleItems = i; });
     todo(this.C.hikes && this.C.hikes.list, (i) => { this.hikeItems = i; });
     todo(this.C.dinners && this.C.dinners.list, (i) => { this.dinnerItems = i; });
+    todo(this.C.grocery, (i) => { this.groceryItems = i; });
     if (this.C.weather) subs.push(c.subscribeMessage<{ forecast?: Array<{ temperature?: number; templow?: number }> }>((m) => {
       const f = (m.forecast || [])[0];
       this.hi = f && typeof f.temperature === "number" ? Math.round(f.temperature) : null;
@@ -2808,12 +2811,16 @@ ${this.cmdNote("light:" + id, "insheet")}
     const mids = pl.mid.filter((x) => x !== "week" && x !== "ahead").concat(cel, third && (!cel.length || !pl.mid.length) ? [third] : []);
     // the week tile in the middle column stands in for the small week strip on the left
     this._midWeek = mids.includes("week") || pl.feat.includes("week");
+    // a light week leaves room under the calendar: something that changes through the day takes it
+    const flex = mids.includes("week") && !mids.includes("cellar") && this.weekCount() <= 2 ? this.flexPick() : "";
+    if (flex) mids.push("flex");
     const mid = (id: string): TemplateResult => {
       if (id === "plants") return this.edWrap(id, lift, this.edPlants(), "m-plants");
       if (id === "energy" && e) return this.edWrap(id, lift, this.edEnergy(e), "m-energy");
       if (id === "week") return this.edWrap(id, lift, this.edWeek(), "m-week");
       if (id === "ahead") return this.edWrap(id, lift, this.edAhead(), "m-ahead");
       if (id === "cellar") return this.edWrap(id, lift, this.cellarTile(), "m-cellar c-cellar");
+      if (id === "flex") return this.edWrap(flex, lift, flex === "grocery" ? this.groceryTile() : this.phraseTile(), "m-flex");
       return html``;
     };
     const strips = pl.mode === "busy" ? pl.strips.filter((x) => x !== "ahead").slice(0, 1) : [];
@@ -2828,6 +2835,43 @@ ${(this.C.lights || []).length ? this.edWrap("lights", lift, this.edLights(), "r
 ${mp ? this.edWrap("music", lift, this.C.screen_media && this.C.echo && this.C.echo.media_player === SCREEN_MEDIA ? this.railMusic() : this.musicTile(), "r-music c-music") : nothing}
 ${this.C.screen_media && !bigMusic ? this.edWrap("video", lift, this.videoTile(), "r-video c-video") : nothing}</div>
 </div>`;
+  }
+  /** Plans still ahead in the next seven days (today's past ones don't count). */
+  private weekCount(): number {
+    const end = new Date(this.now); end.setHours(0, 0, 0, 0); end.setDate(end.getDate() + 7);
+    return this.calEvents.filter((e) => endMs(e) > this.now && startMs(e) < end.getTime()).length;
+  }
+  /** What the flex slot shows: the grocery list when there's something on it, the day's Spanish phrase otherwise;
+   *  in the afternoon they trade places every 20 minutes so the screen doesn't sit still. */
+  private flexPick(): "grocery" | "phrase" {
+    const open = this.groceryItems.filter((i) => i.status !== "completed");
+    if (!open.length || !this.C.grocery) return "phrase";
+    const h = new Date(this.now).getHours();
+    if (h < 12) return "grocery";
+    return Math.floor(this.now / (20 * 60e3)) % 2 ? "phrase" : "grocery";
+  }
+  /** The grocery list: what's still to buy; tap one to tick it off (it can be added back in the list). */
+  private groceryTile(): TemplateResult {
+    const open = this.groceryItems.filter((i) => i.status !== "completed");
+    const shown = open.slice(0, 6);
+    const tick = (ev: Event, it: TodoItem) => {
+      ev.stopPropagation();
+      this.log("dinners", "tap");
+      this.svc("todo", "update_item", { item: it.uid || it.summary, status: "completed" }, { entity_id: this.C.grocery });
+      this.flash("Got " + it.summary.toLowerCase() + ". It's ticked off the grocery list.");
+    };
+    return html`<div class="ed edgro" role="button" tabindex="0" aria-label="Grocery list: open it" @click=${() => this.moreInfo(this.C.grocery!)}>
+<span class="edeb">Grocery list · ${open.length} to get</span>
+<div class="grol">${shown.map((it) => html`<button type="button" class="groi" aria-label=${"Tick off " + it.summary} @click=${(ev: Event) => tick(ev, it)}><i aria-hidden="true"></i><span>${it.summary}</span></button>`)}</div>
+${open.length > shown.length ? html`<span class="grom">and ${open.length - shown.length} more</span>` : nothing}</div>`;
+  }
+  /** One useful Spanish phrase a day, the same on every screen. */
+  private phraseTile(): TemplateResult {
+    const d = new Date(this.now);
+    const day = Math.floor((d.getTime() - d.getTimezoneOffset() * 60e3) / 864e5);
+    const [es, say, en, when] = PHRASES[day % PHRASES.length];
+    return html`<div class="ed edphrase"><span class="edeb">Frase del día</span>
+<b class="phes">${es}</b><span class="phsay">${say}</span><span class="phen">${en}</span><span class="phwhen">${when}</span></div>`;
   }
   /** The week at a glance: seven days, the flight and plans marked, Pik's week headline. Tap for the full week. */
   private weekMini(): TemplateResult {
@@ -3158,9 +3202,10 @@ ${this.cmds.get("thermo") ? this.cmdNote("thermo", "dark") : html`<span class="e
     const hrs = this.hours(14).filter((x) => x.t > this.now).filter((_, i) => i % 2 === 1).slice(0, this.narrow && !(mp0 && mp0.state === "playing") ? 6 : 3);
     const sa = (this.S(this.C.sun)?.attributes || {}) as Record<string, unknown>;
     const set = Date.parse(String(sa.next_setting || "")), rise = Date.parse(String(sa.next_rising || ""));
-    const sunLine = night ? (isFinite(rise) ? "Sunrise " + hmA(new Date(rise)) : "") : isFinite(set) ? "Sunset " + hmA(new Date(set)) : "";
-    return html`<button type="button" class=${"ed edout " + (night ? "night" : kind) + (alert ? " warn" : "")} aria-label="Weather: open the forecast" @click=${() => w && this.moreInfo(this.C.weather!)}><span class="edlb">Outside${alert ? " · " + alert.eb : ""}</span>
-<div class="edrow"><b class="edread num">${this.outTemp()}</b><svg class="edcloud" viewBox="0 0 90 60" aria-hidden="true">${kind === "sun" && !night ? svg`<circle cx="52" cy="28" r="15" fill="#F7D79C"></circle><circle cx="52" cy="28" r="24" fill="#F7D79C" opacity=".25"></circle>` : kind === "night" || (night && kind === "sun") ? svg`<path d="M58 10 a18 18 0 1 0 12 30 a14 14 0 1 1 -12 -30z" fill="#F3E7C6"></path>` : svg`<ellipse cx="39" cy="36" rx="31" ry="15" fill=${night ? "#9FB0C4" : "#e4ebed"}></ellipse><ellipse cx="59" cy="26" rx="28" ry="17" fill=${night ? "#C3CFDC" : "#f7faf6"}></ellipse><ellipse cx="37" cy="29" rx="17" ry="18" fill=${night ? "#B3C1D1" : "#eff3ee"}></ellipse>${kind === "rain" ? svg`<path d="M30 52l-3 6M46 52l-3 6M62 52l-3 6" stroke="#7E9CB4" stroke-width="2" stroke-linecap="round"></path>` : kind === "snow" ? svg`<circle cx="30" cy="55" r="2" fill="#fff"></circle><circle cx="46" cy="57" r="2" fill="#fff"></circle><circle cx="62" cy="55" r="2" fill="#fff"></circle>` : nothing}`}</svg></div>
+    const mo = moon(this.now);
+    const sunLine = night ? [isFinite(rise) ? "Sunrise " + hmA(new Date(rise)) : "", mo.name].filter(Boolean).join(" · ") : isFinite(set) ? "Sunset " + hmA(new Date(set)) : "";
+    return html`<button type="button" class=${"ed edout " + (night ? "night" : kind) + (alert ? " warn" : "")} aria-label="Weather: open the forecast" @click=${() => w && this.moreInfo(this.C.weather!)}><span class="edlb">${night ? "Tonight" : "Outside"}${alert ? " · " + alert.eb : ""}</span>
+<div class="edrow"><b class="edread num">${this.outTemp()}</b><svg class="edcloud" viewBox="0 0 90 60" aria-hidden="true">${night && (kind === "night" || kind === "sun") ? svg`<circle cx="52" cy="28" r="15" fill="#3B4766"></circle><path d=${mo.path} fill="#F3E7C8"></path>` : kind === "sun" && !night ? svg`<circle cx="52" cy="28" r="15" fill="#F7D79C"></circle><circle cx="52" cy="28" r="24" fill="#F7D79C" opacity=".25"></circle>` : kind === "night" || (night && kind === "sun") ? svg`<path d="M58 10 a18 18 0 1 0 12 30 a14 14 0 1 1 -12 -30z" fill="#F3E7C6"></path>` : svg`<ellipse cx="39" cy="36" rx="31" ry="15" fill=${night ? "#9FB0C4" : "#e4ebed"}></ellipse><ellipse cx="59" cy="26" rx="28" ry="17" fill=${night ? "#C3CFDC" : "#f7faf6"}></ellipse><ellipse cx="37" cy="29" rx="17" ry="18" fill=${night ? "#B3C1D1" : "#eff3ee"}></ellipse>${kind === "rain" ? svg`<path d="M30 52l-3 6M46 52l-3 6M62 52l-3 6" stroke="#7E9CB4" stroke-width="2" stroke-linecap="round"></path>` : kind === "snow" ? svg`<circle cx="30" cy="55" r="2" fill="#fff"></circle><circle cx="46" cy="57" r="2" fill="#fff"></circle><circle cx="62" cy="55" r="2" fill="#fff"></circle>` : nothing}`}</svg></div>
 <span class="eds">${alert ? html`<b class="edwarn">${alert.big}</b>` : html`${night && /^(sunny|clear-night)$/.test(st) ? "Clear" : condWord(st)}${this.hi !== null ? " · H " + this.hi + "°" : ""}${this.low !== null ? " / L " + this.low + "°" : ""}`}</span>
 ${hrs.length ? html`<div class="edhrs">${hrs.map((x) => html`<span>${new Date(x.t).toLocaleTimeString([], { hour: "numeric" })}<b class="num">${x.temp}°</b></span>`)}</div>` : nothing}
 ${sunLine ? html`<span class="edsun">${sunLine}</span>` : nothing}</button>`;
@@ -3685,4 +3730,50 @@ if (!customElements.get("pik-home-card")) {
   const w = window as unknown as { customCards?: Array<Record<string, unknown>> };
   w.customCards = w.customCards || [];
   w.customCards.push({ type: "pik-home-card", name: "Pik House system", description: "The kitchen screen: Home, Ambient stories and Moments, and it learns.", preview: false });
+}
+
+/** Spanish phrases worth having at hand: Spanish, how it sounds, English, when you'd use it. */
+const PHRASES: Array<[string, string, string, string]> = [
+  ["¿Qué se te antoja?", "keh seh teh ahn-TOH-hah", "What are you in the mood for?", "Deciding on dinner"],
+  ["Ya casi llegamos", "yah KAH-see yeh-GAH-mohs", "We're almost there", "In the car"],
+  ["¿Me pasas la sal?", "meh PAH-sahs lah sahl", "Can you pass me the salt?", "At the table"],
+  ["Qué rico huele", "keh REE-koh WEH-leh", "It smells so good", "When something's cooking"],
+  ["No hay prisa", "noh eye PREE-sah", "There's no rush", "Easing someone's mind"],
+  ["¿A qué hora salimos?", "ah keh OH-rah sah-LEE-mohs", "What time do we leave?", "Before heading out"],
+  ["Hace un frío tremendo", "AH-seh oon FREE-oh treh-MEHN-doh", "It's freezing out", "A Reno winter morning"],
+  ["¡Buen provecho!", "bwehn proh-VEH-choh", "Enjoy your meal!", "When food arrives"],
+  ["Me da igual", "meh dah ee-GWAHL", "I don't mind either way", "Picking a movie"],
+  ["¿Dónde dejé las llaves?", "DOHN-deh deh-HEH lahs YAH-vehs", "Where did I leave the keys?", "Every morning"],
+  ["Ahorita vengo", "ah-oh-REE-tah VEHN-goh", "I'll be right back", "Stepping out (Mexico)"],
+  ["¿Me echas la mano?", "meh EH-chahs lah MAH-noh", "Can you give me a hand?", "Carrying groceries (Mexico)"],
+  ["Está padrísimo", "ehs-TAH pah-DREE-see-moh", "It's awesome", "Something great (Mexico)"],
+  ["Salud", "sah-LOOD", "Cheers", "Opening a bottle"],
+  ["¿Qué onda?", "keh OHN-dah", "What's up?", "Greeting a friend (Mexico)"],
+  ["Hay que regar las plantas", "eye keh reh-GAHR lahs PLAHN-tahs", "We need to water the plants", "Around the house"],
+  ["Vamos de excursión", "VAH-mohs deh ex-koor-SYOHN", "Let's go on a hike", "Weekend plans"],
+  ["La cuenta, por favor", "lah KWEHN-tah por fah-VOHR", "The check, please", "At a restaurant"],
+  ["¿Cuánto cuesta?", "KWAHN-toh KWEHS-tah", "How much is it?", "At the market"],
+  ["Estoy muerto de hambre", "ehs-TOY MWEHR-toh deh AHM-breh", "I'm starving", "Before dinner"],
+  ["Qué flojera", "keh floh-HEH-rah", "I can't be bothered", "A lazy Sunday (Mexico)"],
+  ["Con permiso", "kohn pehr-MEE-soh", "Excuse me (coming through)", "Squeezing past someone"],
+  ["¿Me lo puedes repetir?", "meh loh PWEH-dehs reh-peh-TEER", "Can you say that again?", "When it was too fast"],
+  ["Más despacio, por favor", "mahs dehs-PAH-syoh por fah-VOHR", "Slower, please", "Learning the language"],
+  ["Que te vaya bien", "keh teh VAH-yah byehn", "Have a good one", "Saying goodbye"],
+  ["Nos vemos al rato", "nohs VEH-mohs ahl RAH-toh", "See you in a bit", "Heading out (Mexico)"],
+  ["Está nublado", "ehs-TAH noo-BLAH-doh", "It's cloudy", "Looking outside"],
+  ["¿Ya comiste?", "yah koh-MEES-teh", "Did you eat yet?", "Checking in"],
+  ["Me encanta esta canción", "meh ehn-KAHN-tah EHS-tah kahn-SYOHN", "I love this song", "Music on"],
+  ["Abre una botella", "AH-breh OO-nah boh-TEH-yah", "Open a bottle", "Friday night"],
+];
+
+/** The moon's phase now: 0 new, 0.5 full. Its lit shape as a path on a 15-px circle at (52, 28), and its name. */
+function moon(now: number): { p: number; path: string; name: string } {
+  const syn = 29.530588853, ref = Date.UTC(2000, 0, 6, 18, 14);
+  const p = ((((now - ref) / 864e5) / syn) % 1 + 1) % 1;
+  const cx = 52, cy = 28, r = 15, rx = Math.abs(Math.cos(2 * Math.PI * p)) * r;
+  const wax = p < 0.5, cres = p < 0.25 || p > 0.75;
+  const outer = wax ? 1 : 0, inner = wax ? (cres ? 0 : 1) : (cres ? 1 : 0);
+  const path = `M ${cx} ${cy - r} A ${r} ${r} 0 0 ${outer} ${cx} ${cy + r} A ${rx.toFixed(2)} ${r} 0 0 ${inner} ${cx} ${cy - r} Z`;
+  const names = ["New moon", "Waxing crescent", "First quarter", "Waxing gibbous", "Full moon", "Waning gibbous", "Last quarter", "Waning crescent"];
+  return { p, path, name: names[Math.round(p * 8) % 8] };
 }
