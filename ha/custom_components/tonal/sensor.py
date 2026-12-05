@@ -33,7 +33,7 @@ def _brief(x: dict[str, Any]) -> dict[str, Any]:
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, add: AddEntitiesCallback) -> None:
     coord = hass.data[DOMAIN][entry.entry_id]
-    add([Week(coord, entry), Last(coord, entry), Streak(coord, entry), Score(coord, entry), Ready(coord, entry)])
+    add([Week(coord, entry), Last(coord, entry), Streak(coord, entry), Score(coord, entry), Ready(coord, entry), Plan(coord, entry)])
 
 
 class Base(CoordinatorEntity, SensorEntity):
@@ -139,3 +139,36 @@ class Ready(Base):
         r = {k: round(v) for k, v in (self.d.get("readiness") or {}).items() if isinstance(v, (int, float))}
         order = sorted(r, key=lambda k: r[k])
         return {"muscles": r, "fresh": order[::-1][:3], "tired": order[:3]}
+
+
+def _tile(t: dict[str, Any]) -> dict[str, Any]:
+    return {"title": t.get("title") or "", "minutes": round((t.get("duration") or 0) / 60), "target": (t.get("targetArea") or "").title(),
+            "type": t.get("type") or "", "completed": bool(t.get("completed")), "level": (t.get("level") or "").title()}
+
+
+class Plan(Base):
+    """What Tonal has lined up for today, and each day of the coming week ("Rest day" when nothing is scheduled)."""
+
+    def __init__(self, c, e): super().__init__(c, e, "plan", "Today's workout", "mdi:calendar-check")
+
+    def _days(self) -> list[dict[str, Any]]:
+        cal = self.d.get("calendar") or {}
+        out = []
+        for d in cal.get("dailySchedules") or []:
+            if not isinstance(d, dict) or not d.get("date"):
+                continue
+            out.append({"date": d["date"], "kind": d.get("recommendationType") or "", "tiles": [_tile(t) for t in d.get("tiles") or [] if isinstance(t, dict)]})
+        return sorted(out, key=lambda x: x["date"])
+
+    @property
+    def native_value(self):
+        today = dt_util.now().date().isoformat()
+        for d in self._days():
+            if d["date"] == today:
+                return d["tiles"][0]["title"][:250] if d["tiles"] else "Rest day"
+        return None
+
+    @property
+    def extra_state_attributes(self):
+        today = dt_util.now().date().isoformat()
+        return {"days": [d for d in self._days() if d["date"] >= today][:8]}

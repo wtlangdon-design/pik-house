@@ -68,6 +68,7 @@ class TonalClient:
             ("scores", u + "/strength-scores/current", None),
             ("readiness", u + "/muscle-readiness/current", None),
             ("activities", u + "/activity-summaries", None),
+            ("calendar", u + "/calendar/home", None),
         ):
             try:
                 out[key] = await self.get(path, hdr)
