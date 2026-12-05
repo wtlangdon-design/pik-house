@@ -1317,7 +1317,7 @@ ${temps.length ? html`<div class="tile smoke" style="border-radius: 26px"><span 
       { id: "plants", topic: "plants", theme: "garden", score: this.groups().length ? this.rank("plants", 0.8 + (dry.length ? 3 : 0)) : -99, render: () => this.plantStory() },
       { id: "cellar", topic: "cellar", theme: "cellar", score: this.bottles().length ? this.rank("cellar", 0.6 + (part === "evening" ? 1.2 : 0)) : -99, render: () => this.cellarStory() },
       { id: "piks", topic: "piks", theme: "morning", score: pikMsg ? this.rank("piks", 3) : -99, render: () => this.pikStory(pikMsg!) },
-      { id: "week", topic: "week", theme: "morning", score: this.week() ? this.rank("week", this.weekBoost()) : -99, render: () => this.weekStory() },
+      { id: "week", topic: "week", theme: "morning", score: this.week() ? this.rank("week", this.weekBoost()) : this.calEvents.length ? -10 : -99, render: () => this.weekStory() },
       { id: "hikes", topic: "hikes", theme: "trail", score: this.hikes().length ? this.rank("hikes", 0.5 + this.hikeBoost()) : -99, render: () => this.hikeStory() },
       { id: "trip", topic: "trip", theme: "morning", score: this.trip() ? this.rank("trip", 4) : -99, render: () => this.tripStory() },
     ];
@@ -1872,8 +1872,10 @@ ${prep ? html`<div class="dprep">For tomorrow: ${prep}</div>` : nothing}
   /** The week at the house, as a small household newspaper: Pik's headline, the next seven days as a strip,
    *  and a few highlights built from real data (calendar, the Reno forecast, the house right now). */
   private weekStory(): TemplateResult {
-    const w = this.week()!;
     const d0 = new Date(this.now); d0.setHours(0, 0, 0, 0);
+    // before Sunday's note from Pik exists, the week still opens: a plain headline from the calendar
+    const n7 = this.calEvents.filter((e) => (/T/.test(e.start) ? startMs(e) : Date.parse(e.start + "T12:00:00")) < d0.getTime() + 7 * 864e5).length;
+    const w = this.week() || { head: n7 ? (n7 === 1 ? "One plan this week." : n7 + " plans this week.") : "A quiet week ahead.", lines: [] as string[] };
     const ymd = (d: Date) => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
     const days = [...Array(7)].map((_, i) => { const d = new Date(d0); d.setDate(d0.getDate() + i); return d; });
     const evOn = (d: Date) => { const k = ymd(d); return this.calEvents.filter((e) => (/T/.test(e.start) ? ymd(new Date(e.start)) === k : e.start <= k && String(e.end || e.start) > k)); };

@@ -1519,4 +1519,7 @@ button[disabled]{cursor:not-allowed}
 .hyed.c-hikes .hrow:only-child{border-radius:20px!important}
 .hyed.c-hikes .hrow+.hrow{border-top:1px solid #2A2230!important}
 .hyed.c-hikes .htile.big .hopen{overflow:visible;border-radius:0}
+/* Up next: the tick-off circle keeps clear of the row's edge */
+.nrow>.nck{margin-right:10px}
+.home.hy .nrow.next>.nck{margin-right:12px}
 `;
