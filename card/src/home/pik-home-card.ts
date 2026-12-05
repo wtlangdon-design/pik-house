@@ -2361,7 +2361,7 @@ ${first ? html`<div style="color: #F0B25E">• Tomorrow ${/T/.test(first.start) 
     const feed = this.feed().filter((f) => f.cat !== "package" && !this.isDelivery(f)).slice(0, 10);
     const { main, stack } = this.tiles();
     const talking = !!this.talk || !!(this.a && this._t3);
-    const pikCls = this.muted ? "p-muted" : this.talk ? "p-" + this.talk : "p-rest";
+    const pikCls = (this.muted ? "p-muted" : this.talk ? "p-" + this.talk : "p-rest") + (!this.muted && !this.talk && this.S(SCREEN_MEDIA)?.state === "playing" ? " p-groove" : "");
     const sug = this.rules().filter((r) => r.state === "suggested").length;
     const v = this.V;
     const answering = talking && this.talk !== "listen" && this.talk !== "think" && !!this.a;

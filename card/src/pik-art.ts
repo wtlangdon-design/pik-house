@@ -42,7 +42,8 @@ const INNER = `<defs>
 </defs>
 <circle cx="128" cy="130" r="124" fill="url(#pkHalo)"></circle>
 <circle class="ring" cx="128" cy="128" r="98"></circle>
-<ellipse cx="129" cy="196" rx="52" ry="8" fill="#20160C" opacity=".28"></ellipse>
+<ellipse class="pkshadow" cx="129" cy="196" rx="52" ry="8" fill="#20160C" opacity=".28"></ellipse>
+<g class="pkme">
 <g class="body">
 <path d="${BODY}" fill="url(#pkClay)" stroke="#FFDC9C" stroke-opacity=".53" stroke-width="1.2"></path>
 <path class="mute" d="${BODY}" fill="url(#pkMute)"></path>
@@ -56,6 +57,7 @@ const INNER = `<defs>
 <g class="f f-speak">${speakFace}</g>
 <g class="f f-muted">${face(muted, "muted")}</g>
 <g class="f f-alert">${ALERT_FACE}</g>
+</g>
 </g>
 </g>
 <g class="badge2" transform="translate(203 187)">${badge(muted)}</g>`;

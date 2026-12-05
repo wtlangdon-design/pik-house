@@ -1610,11 +1610,13 @@ button[disabled]{cursor:not-allowed}
 /* Pik at rest on the home screen: breathes, glances around, and now and then turns a full circle */
 .halo .pik.p-rest .body{transform-origin:128px 194px;animation:pkBreathe 4.8s ease-in-out infinite}
 .halo .pik.p-rest .f-rest{animation:pkLook 17s ease-in-out infinite}
-.halo .pik.p-rest svg{transform-origin:50% 60%;animation:pkTwirl 46s ease-in-out infinite}
+.halo .pik.p-rest .pkme{transform-box:view-box;transform-origin:129px 196px;animation:pkTwirl 46s ease-in-out infinite}
+.halo .pik.p-rest .pkshadow{transform-box:view-box;transform-origin:129px 196px;animation:pkShadow 46s ease-in-out infinite}
+@keyframes pkShadow{0%,90%,98%,100%{transform:none}92%,96%{transform:scale(.8)}94%{transform:scale(.72)}}
 @keyframes pkBreathe{0%,100%{transform:scale(1,1)}50%{transform:scale(1.018,1.034)}}
 @keyframes pkLook{0%,22%,48%,74%,100%{transform:translate(0,0)}28%,40%{transform:translate(-5px,-1px)}54%,66%{transform:translate(5px,-2px)}80%,86%{transform:translate(0,2px)}}
 @keyframes pkTwirl{0%,90%,100%{transform:none}92%{transform:translateY(-12px) scaleX(1)}94%{transform:translateY(-16px) scaleX(-1)}96%{transform:translateY(-12px) scaleX(1)}98%{transform:translateY(0) scaleX(1)}}
-@media (prefers-reduced-motion: reduce){.halo .pik.p-rest .body,.halo .pik.p-rest .f-rest,.halo .pik.p-rest svg{animation:none!important}}
+@media (prefers-reduced-motion: reduce){.halo .pik.p-rest .body,.halo .pik.p-rest .f-rest,.halo .pik.p-rest .pkme,.halo .pik.p-rest .pkshadow{animation:none!important}}
 /* hikes without a map: the two trail cards share the tile's spare height, content centred in each */
 .hyed.c-hikes .htile.big:not(:has(.hmapw)) .hrows{flex:1 0 auto!important;display:flex;flex-direction:column;min-height:0}
 .hyed.c-hikes .htile.big:not(:has(.hmapw)) .hrow{flex:1 0 auto;align-items:stretch}
@@ -1632,4 +1634,9 @@ button[disabled]{cursor:not-allowed}
 .hyf.tight .f-plants .edplant.wb .edbars{gap:4px}
 .hyf.tight .f-plants .edwbtn{height:28px;font-size:12px;padding:0 10px}
 .hyf.tight .f-plants .edplant{gap:6px}
+/* music on: Pik sways to it (instead of the twirl) */
+.halo .pik.p-rest.p-groove .pkme{animation:pkGroove 1.2s ease-in-out infinite}
+.halo .pik.p-rest.p-groove .pkshadow{animation:none}
+@keyframes pkGroove{0%,100%{transform:rotate(-5deg) translateY(0)}25%{transform:rotate(0) translateY(-4px)}50%{transform:rotate(5deg) translateY(0)}75%{transform:rotate(0) translateY(-4px)}}
+@media (prefers-reduced-motion: reduce){.halo .pik.p-rest.p-groove .pkme{animation:none!important}}
 `;
