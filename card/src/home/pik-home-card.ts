@@ -2874,16 +2874,22 @@ ${this.C.screen_media && !bigMusic ? this.edWrap("video", lift, this.videoTile()
     const h = new Date(this.now).getHours();
     // the grocery list leads the morning; a workout done today keeps Tonal up; otherwise they take turns
     if (h < 11 && pool[0] === "grocery") return "grocery";
-    if (pool.includes("tonal") && this.tonalPeople().some((p) => p.today)) return "tonal";
+    const ymd0 = ((d) => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`)(new Date(this.now));
+    if (pool.includes("tonal") && this.tonalPeople().some((p) => p.today || p.plan.some((d) => d.date === ymd0 && d.prog))) return "tonal";
     return pool[Math.floor(this.now / (20 * 60e3)) % pool.length];
   }
   /** Each Tonal account connected in Home Assistant (custom_components/tonal), found by its sensors. */
-  private tonalPeople(): Array<{ name: string; week: number; days: number[]; mins: number; last: Record<string, unknown> | null; lastAt: number; streak: number | null; best: number | null; score: number | null; fresh: string[]; tired: string[]; today: boolean }> {
+  private tonalPeople(): Array<{ name: string; week: number; days: number[]; mins: number; last: Record<string, unknown> | null; lastAt: number; streak: number | null; best: number | null; score: number | null; fresh: string[]; tired: string[]; today: boolean; plan: Array<{ date: string; prog: { title: string; minutes: number; target: string; completed: boolean } | null; recover: { title: string; minutes: number } | null }> }> {
     if (!this.H) return [];
     const ids = Object.keys(this.H.states).filter((e) => /^sensor\.(?:.*_)?tonal(?:_.*)?_workouts_this_week$/.test(e));
     return ids.map((id) => {
       const pre = id.replace(/_workouts_this_week$/, "");
-      const w = this.S(id)!, l = this.S(pre + "_last_workout"), st = this.S(pre + "_weekly_streak"), sc = this.S(pre + "_strength_score"), rd = this.S(pre + "_muscle_readiness");
+      const w = this.S(id)!, l = this.S(pre + "_last_workout"), st = this.S(pre + "_weekly_streak"), sc = this.S(pre + "_strength_score"), rd = this.S(pre + "_muscle_readiness"), pl = this.S(pre + "_today_s_workout");
+      type PT = { title: string; minutes: number; target: string; type: string; completed: boolean };
+      const plan = (((pl ? (pl.attributes as Record<string, unknown>).days : []) || []) as Array<{ date: string; tiles: PT[] }>).map((d) => {
+        const prog = d.tiles.find((t) => t.type === "PROGRAM_WORKOUT");
+        return { date: d.date, prog: prog || null, recover: prog ? null : d.tiles[0] || null };
+      });
       const wa = w.attributes as Record<string, unknown>, la = (l ? l.attributes : {}) as Record<string, unknown>, ra = (rd ? rd.attributes : {}) as Record<string, unknown>;
       const lastAt = l ? Date.parse(l.state) : NaN;
       const num = (x: HState | undefined) => (x && isFinite(Number(x.state)) ? Number(x.state) : null);
@@ -2891,25 +2897,33 @@ ${this.C.screen_media && !bigMusic ? this.edWrap("video", lift, this.videoTile()
       return { name: String(w.attributes.friendly_name || "").replace(/^Tonal( · )?/, "").replace(/ ?Workouts this week$/i, "").trim() || "Tonal",
         week: Number(w.state) || 0, days: (wa.days as number[]) || [], mins: Number(wa.minutes) || 0,
         last: l && isFinite(lastAt) ? la : null, lastAt, streak: num(st), best: st ? Number((st.attributes as Record<string, unknown>).best) || null : null,
-        score: num(sc), fresh: (ra.fresh as string[]) || [], tired: (ra.tired as string[]) || [], today: isFinite(lastAt) && lastAt >= d0.getTime() };
+        score: num(sc), fresh: (ra.fresh as string[]) || [], tired: (ra.tired as string[]) || [], today: isFinite(lastAt) && lastAt >= d0.getTime(), plan };
     });
   }
   /** Tonal: this week's workouts as a row of days, the last session, the streak and strength score. */
   private tonalTile(): TemplateResult {
     const ps = this.tonalPeople();
     const p = ps.slice().sort((a, b) => b.lastAt - a.lastAt)[0];
-    const wd = (new Date(this.now).getDay() + 6) % 7;
-    const ago = (t: number) => { const d0 = new Date(this.now); d0.setHours(0, 0, 0, 0); const n = Math.round((d0.getTime() - new Date(t).setHours(0, 0, 0, 0)) / 864e5); return n <= 0 ? "today" : n === 1 ? "yesterday" : n < 7 ? new Date(t).toLocaleDateString([], { weekday: "long" }) : n + " days ago"; };
-    const l = p.last as { name?: string; minutes?: number; target?: string } | null;
-    const head = p.today ? "Done today." : p.week ? p.week + (p.week === 1 ? " workout" : " workouts") + " this week" : "A fresh week";
-    return html`<div class="ed edtonal" role="button" tabindex="0" aria-label="Tonal: this week's workouts" @click=${() => { const id = Object.keys(this.H.states).find((e) => /^sensor\.(?:.*_)?tonal(?:_.*)?_workouts_this_week$/.test(e)); if (id) this.moreInfo(id); }}>
-<span class="edeb">Tonal${ps.length > 1 ? " · " + p.name : ""}${p.streak ? html` <b class="tnstreak">${p.streak}-week streak</b>` : nothing}</span>
-<b class="tnhead">${head}</b>
-<div class="tndays">${["M", "T", "W", "T", "F", "S", "S"].map((d, i) => html`<span class=${(p.days.includes(i) ? "on" : "") + (i === wd ? " now" : "") + (i > wd ? " later" : "")}><i>${d}</i></span>`)}</div>
-${l ? html`<span class="tnlast">${ago(p.lastAt)[0].toUpperCase() + ago(p.lastAt).slice(1)}: <b>${tonalName(String(l.name || "Workout"))}</b>${l.minutes ? " · " + l.minutes + " min" : ""}</span>` : nothing}
-${p.fresh.length ? html`<span class="tnready">Freshest: ${p.fresh.slice(0, 2).join(", ")}${p.score ? html`<em>Strength ${p.score}</em>` : nothing}</span>` : p.score ? html`<span class="tnready"><em>Strength ${p.score}</em></span>` : nothing}
+    const d0 = new Date(this.now); d0.setHours(0, 0, 0, 0);
+    const ymd = (d: Date) => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
+    const wd = (d0.getDay() + 6) % 7;
+    const mon = new Date(d0); mon.setDate(d0.getDate() - wd);
+    const plan = (i: number) => { const d = new Date(mon); d.setDate(mon.getDate() + i); return p.plan.find((x) => x.date === ymd(d)); };
+    // the program's name comes from the last program session ("Twelve Weeks to Jacked")
+    const prog = p.last ? tonalName(String((p.last as { name?: string }).name || "")).split(" · ")[0] : "";
+    const today = plan(wd), next = [1, 2, 3, 4, 5, 6].map((k) => { const d = new Date(d0); d.setDate(d0.getDate() + k); return { d, x: p.plan.find((y) => y.date === ymd(d)) }; }).find((y) => y.x && y.x.prog);
+    const done = p.today || !!(today && today.prog && today.prog.completed);
+    const head = done ? "Done today." : today && today.prog ? today.prog.title : today ? "Rest day" : p.week ? p.week + (p.week === 1 ? " workout" : " workouts") + " this week" : "A fresh week";
+    const sub = done ? (p.last ? tonalName(String((p.last as { name?: string }).name || "")) : "") : today && today.prog ? [prog, today.prog.target, today.prog.minutes ? today.prog.minutes + " min" : ""].filter(Boolean).join(" · ") : today && today.recover ? "Or a light one: " + today.recover.title + (today.recover.minutes ? " · " + today.recover.minutes + " min" : "") : "";
+    const nextLine = next ? (next.d.getTime() - d0.getTime() === 864e5 ? "Tomorrow" : next.d.toLocaleDateString([], { weekday: "long" })) + ": " + next.x!.prog!.title + (next.x!.prog!.target ? " · " + next.x!.prog!.target : "") : "";
+    return html`<div class=${"ed edtonal" + (done ? " done" : "")} role="button" tabindex="0" aria-label=${"Tonal: " + head} @click=${() => { const id = Object.keys(this.H.states).find((e) => /^sensor\.(?:.*_)?tonal(?:_.*)?_today_s_workout$/.test(e)); if (id) this.moreInfo(id); }}>
+<span class="edeb">${today && !done ? "Today on Tonal" : "Tonal"}${ps.length > 1 ? " · " + p.name : ""}${p.streak ? html` <b class="tnstreak">${p.streak}-week streak</b>` : nothing}</span>
+<b class="tnhead">${head}</b>${sub ? html`<span class="tnsub">${sub}</span>` : nothing}
+<div class="tndays">${["M", "T", "W", "T", "F", "S", "S"].map((d, i) => { const x = plan(i); const did = p.days.includes(i); const cls = did ? "on" : i >= wd && x && x.prog ? "plan" : i > wd ? "later" : ""; return html`<span class=${cls + (i === wd ? " now" : "")} title=${x && x.prog ? x.prog.title : "Rest"}><i>${d}</i></span>`; })}</div>
+${nextLine ? html`<span class="tnlast">${nextLine}</span>` : nothing}
 </div>`;
   }
+
   /** The grocery list: what's still to buy; tap one to tick it off (it can be added back in the list). */
   private groceryTile(): TemplateResult {
     const open = this.groceryItems.filter((i) => i.status !== "completed");

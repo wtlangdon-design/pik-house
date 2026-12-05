@@ -1763,4 +1763,10 @@ button[disabled]{cursor:not-allowed}
 .hym>.m-flex .edtonal .tnhead{font-size:22px}
 .hym>.m-flex .edtonal .tndays span{height:22px}
 .hym>.m-flex .edtonal .tnready{display:none}
+/* Tonal plan: today's workout up top, planned days outlined in gold */
+.tnsub{font-size:13.5px;color:#CFC6BA;margin-top:-2px}
+.tndays span.plan{background:transparent;box-shadow:inset 0 0 0 2px #E2B85C}.tndays span.plan i{color:#E2B85C}
+.tndays span.plan.now{background:#3A3226}
+.ed.edtonal.done .tnhead{color:#F1D28A}
+.hym>.m-flex .edtonal .tnsub{font-size:12.5px}
 `;
