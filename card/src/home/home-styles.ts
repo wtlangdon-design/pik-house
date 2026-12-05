@@ -1698,4 +1698,29 @@ button[disabled]{cursor:not-allowed}
 .hyf>.f-energy>.ed{height:100%}
 .hyf>.f-energy .edsvgw{max-height:none!important;min-height:90px!important;flex:1 1 auto}
 .hyf>.f-energy .edsparkw{flex:1 1 auto!important}
+/* flex slot under a light week's calendar: grocery list (sticky-note yellow) or the Spanish phrase (terracotta) */
+.hyg .hym>.m-flex{flex:0 0 auto!important;min-height:0}
+.hyg .hym>.m-week{flex:1 1 0!important}
+.ed.edgro{background:#F4DC8E;color:#3B2E14;gap:10px;cursor:pointer}
+.ed.edgro .edeb{color:#7A5A16!important}
+.grol{display:grid;grid-template-columns:1fr 1fr;gap:4px 14px}
+.groi{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:10px;font-size:16px;line-height:1.25;padding:5px 0;min-width:0}
+.groi i{flex:none;width:18px;height:18px;border-radius:50%;border:2px solid #9C7A2C}
+.groi span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.groi:active i{background:#9C7A2C}
+.grom{font-size:13px;color:#7A5A16}
+.grohint{font-size:12.5px;color:#7A5A16;opacity:.85}
+.ed.edphrase{background:#B5603F;color:#FBEDE4;gap:6px}
+.ed.edphrase .edeb{color:#F6CBB5!important}
+.phes{font-family:var(--serif);font-weight:400;font-size:30px;line-height:1.08;color:#FFF6EF}
+.phsay{font-size:13px;letter-spacing:.4px;color:#F1C2AC;font-style:italic}
+.phen{font-size:17px;color:#FBEDE4;margin-top:4px}
+.phwhen{font-size:12.5px;color:#F1C2AC}
+/* with the flex slot in the middle column, energy and the slot run compact so the calendar keeps its list */
+.hym:has(>.m-flex)>.m-energy .edsvgw{max-height:56px!important;min-height:40px!important}
+.hym:has(>.m-flex)>.m-energy .edsparkw{margin-top:4px!important}
+.hym:has(>.m-flex)>.m-energy .ed{padding-top:16px;padding-bottom:16px;gap:4px}
+.hym>.m-flex .ed{padding:14px 18px;gap:4px}
+.hym>.m-flex .phes{font-size:26px}
+.hym>.m-flex .phen{margin-top:2px}
 `;
