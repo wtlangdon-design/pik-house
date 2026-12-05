@@ -9,8 +9,8 @@ script:
     alias: "Kitchen screen: put on Judy Justice"
     description: >-
       Opens Judy Justice in the Prime Video app on the kitchen screen. Use it whenever either of them
-      asks to watch or put on Judy Justice (or "Judy"). Prime Video opens on the show's page, where
-      they tap play or resume. Say "Judy Justice is up on the screen."
+      asks to watch or put on Judy Justice (or "Judy"). You can't see the screen, so never say it's
+      playing or up: say "I've asked the screen to open Judy Justice. Tell me if it doesn't come up."
     icon: mdi:gavel
     mode: single
     sequence:
@@ -26,7 +26,8 @@ script:
     alias: "Kitchen screen: open Prime Video"
     description: >-
       Opens the Prime Video app on the kitchen screen. Use it when they ask to watch something on
-      Prime Video other than Judy Justice; then tell them it's open so they can pick the show.
+      Prime Video other than Judy Justice. You can't see the screen: say "I've asked the screen to open
+      Prime Video."
     icon: mdi:television-play
     mode: single
     sequence:
@@ -41,7 +42,8 @@ script:
     description: >-
       Plays music on the kitchen screen through Amazon Music. Use it for "play …" requests: a song,
       an artist, an album, a playlist or a mood ("play some Motown", "play Ashe"). Put what they
-      asked for in query, in their words. Answer in a few words ("Playing Ashe.").
+      asked for in query, in their words. You can't hear or see the screen, so never say it's playing:
+      say "I've asked Amazon Music for that. Tell me if it doesn't start."
     icon: mdi:music
     mode: single
     fields:
@@ -64,7 +66,7 @@ script:
     description: >-
       Pauses, resumes or skips what's playing on the kitchen screen (Amazon Music, or Prime Video
       when app is video). Use it for "pause", "stop the music", "resume", "next song", "go back".
-      Answer in a word or two ("Paused.").
+      Answer in a few words ("Sent pause to the screen.").
     icon: mdi:play-pause
     mode: single
     fields:
