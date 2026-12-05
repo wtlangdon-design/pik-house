@@ -2888,7 +2888,7 @@ ${this.C.screen_media && !bigMusic ? this.edWrap("video", lift, this.videoTile()
       const lastAt = l ? Date.parse(l.state) : NaN;
       const num = (x: HState | undefined) => (x && isFinite(Number(x.state)) ? Number(x.state) : null);
       const d0 = new Date(this.now); d0.setHours(0, 0, 0, 0);
-      return { name: String(w.attributes.friendly_name || "").replace(/^Tonal · /, "").replace(/ Workouts this week$/, "") || "Tonal",
+      return { name: String(w.attributes.friendly_name || "").replace(/^Tonal( · )?/, "").replace(/ ?Workouts this week$/i, "").trim() || "Tonal",
         week: Number(w.state) || 0, days: (wa.days as number[]) || [], mins: Number(wa.minutes) || 0,
         last: l && isFinite(lastAt) ? la : null, lastAt, streak: num(st), best: st ? Number((st.attributes as Record<string, unknown>).best) || null : null,
         score: num(sc), fresh: (ra.fresh as string[]) || [], tired: (ra.tired as string[]) || [], today: isFinite(lastAt) && lastAt >= d0.getTime() };
@@ -2906,7 +2906,7 @@ ${this.C.screen_media && !bigMusic ? this.edWrap("video", lift, this.videoTile()
 <span class="edeb">Tonal${ps.length > 1 ? " · " + p.name : ""}${p.streak ? html` <b class="tnstreak">${p.streak}-week streak</b>` : nothing}</span>
 <b class="tnhead">${head}</b>
 <div class="tndays">${["M", "T", "W", "T", "F", "S", "S"].map((d, i) => html`<span class=${(p.days.includes(i) ? "on" : "") + (i === wd ? " now" : "") + (i > wd ? " later" : "")}><i>${d}</i></span>`)}</div>
-${l ? html`<span class="tnlast">${ago(p.lastAt)[0].toUpperCase() + ago(p.lastAt).slice(1)}: <b>${l.name}</b>${l.minutes ? " · " + l.minutes + " min" : ""}</span>` : nothing}
+${l ? html`<span class="tnlast">${ago(p.lastAt)[0].toUpperCase() + ago(p.lastAt).slice(1)}: <b>${tonalName(String(l.name || "Workout"))}</b>${l.minutes ? " · " + l.minutes + " min" : ""}</span>` : nothing}
 ${p.fresh.length ? html`<span class="tnready">Freshest: ${p.fresh.slice(0, 2).join(", ")}${p.score ? html`<em>Strength ${p.score}</em>` : nothing}</span>` : p.score ? html`<span class="tnready"><em>Strength ${p.score}</em></span>` : nothing}
 </div>`;
   }
@@ -3836,4 +3836,12 @@ function moon(now: number): { p: number; path: string; name: string } {
   const path = `M ${cx} ${cy - r} A ${r} ${r} 0 0 ${outer} ${cx} ${cy + r} A ${rx.toFixed(2)} ${r} 0 0 ${inner} ${cx} ${cy - r} Z`;
   const names = ["New moon", "Waxing crescent", "First quarter", "Waxing gibbous", "Full moon", "Waning gibbous", "Last quarter", "Waning crescent"];
   return { p, path, name: names[Math.round(p * 8) % 8] };
+}
+
+/** A Tonal program workout's name, readable: "SL: Twelve Weeks to Jacked (Joe) - Part 1/Weeks1-4 - WO13 (W4D1)"
+ *  becomes "Twelve Weeks to Jacked · week 4, day 1". */
+function tonalName(n: string): string {
+  const wd = n.match(/\(W(\d+)D(\d+)\)/i);
+  const base = n.replace(/^[A-Z]{1,3}:\s*/, "").split(" - ")[0].replace(/\s*\([^)]*\)\s*$/, "").trim();
+  return wd ? base + " · week " + wd[1] + ", day " + wd[2] : base;
 }
