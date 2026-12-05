@@ -1620,4 +1620,5 @@ button[disabled]{cursor:not-allowed}
 .hyed.c-hikes .htile.big:not(:has(.hmapw)) .hrow{flex:1 0 auto;align-items:stretch}
 .hyed.c-hikes .htile.big:not(:has(.hmapw)) .hopen{display:flex!important;flex-direction:column;justify-content:center}
 .hyed.c-hikes .htile.big:not(:has(.hmapw)) .hdid{align-self:center}
+.hyed.c-hikes .htile.big>*:not(.ridge):not(.hsun){flex-shrink:0}
 `;
