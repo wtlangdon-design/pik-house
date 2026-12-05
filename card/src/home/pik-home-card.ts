@@ -2736,7 +2736,9 @@ ${this.cmdNote("light:" + id, "insheet")}
       if (feat.length === 1 && !acts.length) feat.push(this.week() || this.calEvents.length ? "week" : "ahead");
     }
     // the middle column: plants and energy, unless plants moved up; whatever's left becomes a recognisable strip
-    const mid = [!feat.includes("plants") && this.groups().length ? "plants" : "", e ? "energy" : ""].filter(Boolean);
+    // a lone feature on a quiet day: energy moves up beside it, so neither column is left half empty
+    if (mode === "quiet" && feat.length === 1 && e) feat.push("energy");
+    const mid = [!feat.includes("plants") && this.groups().length ? "plants" : "", e && !feat.includes("energy") ? "energy" : ""].filter(Boolean);
     // a busy day: the week at a glance fills the middle column under energy
     if (mode === "busy" && mid.length < 2 && this.calEvents.length) mid.push("week");
     const rest = edit.filter((x) => !feat.includes(x));
@@ -2785,7 +2787,8 @@ ${this.cmdNote("light:" + id, "insheet")}
     const feat = (id: string): TemplateResult => {
       const hero = pl.mode === "priority";
       if (id === "trip") return this.edWrap(id, lift, this.edTrip(hero), "f-trip" + (hero ? " hero" : ""));
-      if (id === "plants") return this.edWrap(id, lift, this.edPlants(true, pl.mode === "busy", pl.feat.length === 1), "f-plants" + (pl.feat.length === 1 ? " solo" : ""));
+      if (id === "plants") return this.edWrap(id, lift, this.edPlants(true, pl.mode === "busy"), "f-plants");
+      if (id === "energy" && e) return this.edWrap(id, lift, this.edEnergy(e), "f-energy m-energy");
       // the richer cards from the classic home: trail notes, drive and leave-by on dark cards
       if (id === "hikes") return this.edWrap(id, lift, this.hikesTile(true), "f-hikes c-hikes");
       if (id === "cellar") return this.edWrap(id, lift, this.cellarTile(), "f-cellar c-cellar");
@@ -2802,7 +2805,7 @@ ${this.cmdNote("light:" + id, "insheet")}
     const third = pl.feat.includes(third0) ? (third0 === "ahead" ? "week" : "") : pl.feat.includes("week") && third0 === "ahead" ? "" : third0;
     // the cellar sits under energy when it isn't featured, so the middle column isn't one tall, mostly empty chart
     const cel = this.cellarItems.length && this.wineTime && !pl.feat.includes("cellar") && pl.mode !== "busy" ? ["cellar"] : [];
-    const mids = pl.mid.filter((x) => x !== "week" && x !== "ahead").concat(cel, third && !cel.length ? [third] : []);
+    const mids = pl.mid.filter((x) => x !== "week" && x !== "ahead").concat(cel, third && (!cel.length || !pl.mid.length) ? [third] : []);
     // the week tile in the middle column stands in for the small week strip on the left
     this._midWeek = mids.includes("week") || pl.feat.includes("week");
     const mid = (id: string): TemplateResult => {
