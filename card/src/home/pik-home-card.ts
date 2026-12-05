@@ -52,6 +52,9 @@ export interface PikHomeConfig extends LiveConfig {
   energy_today?: { solar?: string; usage?: string; imported?: string; exported?: string };
   ambient_after?: number; // seconds untouched before the stories start (default 120)
   story_seconds?: number; // each story's time on screen (default 12)
+  slideshow?: boolean; // cycle through the stories when nobody's touched the screen (default off: home stays up; night still dims)
+  cellar_from?: number; // hour the wine tile joins the home screen (default 16)
+  page_entity?: string; // input_text Pik sets to "page@ms" to open a page on this screen (default input_text.pik_screen_page)
   quiet_hours?: [number, number]; // night clock between these hours (default 23 → 7)
   hikes?: { list: string };       // todo.weekend_hikes: the two trails for this weekend (ha/packages/pik_hikes.yaml)
   trip?: { info?: string; delays?: Array<{ name: string; entity: string }> }; // input_text.pik_trip (live drive time) and the FAA delay sensors
@@ -602,11 +605,45 @@ export class PikHomeCard extends LitElement {
     this.cmds.check();
     this.now = Date.now();
     const idle = (this.now - this.touched) / 1000;
-    if (!this.narrow && this.layer === "home" && !this.talk && !this.sheet && idle > (this.C.ambient_after || 120)) { this.layer = "ambient"; this.storyCur = ""; this.pinned = ""; this.storyAt = this.now; }
-    if (this.layer === "ambient" && !this.pinned && this.now - this.storyAt > this.storySecs() * 1000) this.advanceStory();
+    const after = this.C.ambient_after || 120, night = this.isNight();
+    if (!this.narrow && this.layer === "home" && !this.talk && !this.sheet && idle > after && (this.C.slideshow || night)) { this.layer = "ambient"; this.storyCur = ""; this.pinned = ""; this.storyAt = this.now; }
+    // a page opened by a tap or by Pik goes back home once nobody's touched the screen for a while
+    if (this.layer === "ambient" && this.pinned && idle > after && !this.talk) this.wake();
+    // no slideshow: the night screen gives way to home in the morning
+    else if (this.layer === "ambient" && !this.pinned && !this.C.slideshow && !night) this.wake();
+    else if (this.layer === "ambient" && !this.pinned && this.now - this.storyAt > this.storySecs() * 1000) this.advanceStory();
+    this.watchPage();
     if (this.sheet && idle > 90) this.sheet = "";
     if (this.H) { this.refreshCal(); this.refreshCook(); this.refreshHist(); }
     this.requestUpdate();
+  }
+  private isNight(): boolean {
+    const h = new Date(this.now).getHours();
+    const [qa, qb] = this.C.quiet_hours || [23, 7];
+    return qa > qb ? h >= qa || h < qb : h >= qa && h < qb;
+  }
+  /** The wine tile waits for the evening (default 4 pm); Pik can still open the cellar any time. */
+  private get wineTime(): boolean { return new Date(this.now).getHours() >= (this.C.cellar_from ?? 16); }
+  /** Pik opens a page on this screen by setting an input_text to "page@ms" (only the kitchen screen follows it). */
+  private _pageSeen: string | undefined;
+  private watchPage(): void {
+    const st = this.H && this.S(this.C.page_entity || "input_text.pik_screen_page")?.state;
+    if (!st || st === this._pageSeen) return;
+    const first = this._pageSeen === undefined;
+    this._pageSeen = st;
+    if (first || this.narrow || !this.V) return;
+    const [pg, ms] = st.split("@");
+    if (!isFinite(Number(ms)) || Math.abs(Date.now() - Number(ms)) > 120e3) return;
+    this.showPage(pg);
+  }
+  private showPage(pg: string): void {
+    const k = (pg || "").toLowerCase().trim();
+    const MAP: Record<string, string> = { cellar: "cellar", wine: "cellar", plants: "plants", garden: "plants", hikes: "hikes", trails: "hikes", energy: "energy", solar: "energy", power: "energy", today: "day", calendar: "day", day: "day", week: "week", trip: "trip", music: "nowplaying", nowplaying: "nowplaying" };
+    if (!k || k === "home") { this.sheet = ""; this.wake(); return; }
+    const id = MAP[k] || k;
+    this.sheet = "";
+    if (!this.stories(true).some((x) => x.id === id)) { this.wake(); this.flash("Nothing to show for " + k + " right now."); return; }
+    this.openStory(id);
   }
   private wake(): void { this.touched = Date.now(); this.pinned = ""; if (this.layer !== "home") { this.layer = "home"; } this.requestUpdate(); }
   /** How long each story stays up: longer for the ones with more to read. */
@@ -1386,9 +1423,7 @@ ${temps.length ? html`<div class="tile smoke" style="border-radius: 26px"><span 
 
   /** The slideshow's stories (top five, or night). With all = true: every story there's something to show for. */
   private stories(all = false): Story[] {
-    const h = new Date(this.now).getHours();
-    const [qa, qb] = this.C.quiet_hours || [23, 7];
-    const night = qa > qb ? h >= qa || h < qb : h >= qa && h < qb;
+    const night = this.isNight();
     if (night && !all) return [{ id: "night", topic: "calendar", score: 1, theme: "night", render: () => this.nightStory() }];
     const part = this.dayPart;
     const e = this.energy();
@@ -2413,7 +2448,7 @@ ${busy ? html`<div class="lhead">${halo}<div class="lhtx">${top}</div></div>${ch
 ${this.weekNote()}
 </div>
 ${this.nowPanel(today, feed, this.hy ? this._hyShown : main.concat(stack).map((t) => t.id))}
-${this.hy && roomy && !this.narrow && (this.calEvents.length || this.week()) ? html`<div class="lweek">${this.weekMini()}</div>` : nothing}
+${this.hy && roomy && !this.narrow && !this._midWeek && (this.calEvents.length || this.week()) ? html`<div class="lweek">${this.weekMini()}</div>` : nothing}
 <div class="leftfoot">
 ${v ? html`<button type="button" class=${"chip" + (this.muted ? " on" : "")} aria-pressed=${this.muted ? "true" : "false"} @click=${() => this.toggleMic()}>${this.muted ? "Mic off" : "Mic on"}</button>` : nothing}
 <button type="button" class="chip" @click=${() => { this.sheet = "notes"; this.requestUpdate(); }}>Pik's notes${sug ? html` <b style="color: var(--clay)">· ${sug} new</b>` : nothing}</button>
@@ -2677,7 +2712,7 @@ ${this.cmdNote("light:" + id, "insheet")}
     if (this.dinnersScore() >= 5) acts.push("dinners");
     const edit: string[] = [];
     if (this.hikes().length && !this.hikes().every((h) => h.done) && this.hikeDoable()) edit.push("hikes");
-    if (this.cellarItems.length) edit.push("cellar");
+    if (this.cellarItems.length && this.wineTime) edit.push("cellar");
     if (this.dinners().length && !acts.includes("dinners")) edit.push("dinners");
     const hero = acts.find((a) => a === "smoker" || a === "trip");
     let mode: "quiet" | "priority" | "busy" = "quiet";
@@ -2734,11 +2769,12 @@ ${this.cmdNote("light:" + id, "insheet")}
   }
   /** What the hybrid page is showing, so Up next doesn't repeat it (deliveries, a trip, hikes, dinners). */
   private _hyShown: string[] = [];
+  private _midWeek = false;
   private hybridGrid(lift: string, busyCal: boolean): TemplateResult {
     this._accents = 0;
     const e = this.energy();
     const pl = this.hyPlanStable(busyCal);
-    this._hyShown = [...pl.feat, ...pl.mid, ...pl.strips, ...pl.under, "outside", ...(this.cellarItems.length ? ["cellar"] : [])];
+    this._hyShown = [...pl.feat, ...pl.mid, ...pl.strips, ...pl.under, "outside", ...(this.cellarItems.length && this.wineTime ? ["cellar"] : [])];
     const mp = this.C.echo && this.S(this.C.echo.media_player);
     const playing = !!mp && mp.state === "playing";
     const feat = (id: string): TemplateResult => {
@@ -2756,12 +2792,14 @@ ${this.cmdNote("light:" + id, "insheet")}
       return html``;
     };
     // the middle column: plants and energy at steady sizes, then the week (busy or travelling) or the next trip ahead
-    const third0 = pl.mode === "quiet" ? (this.tripAhead() ? "ahead" : this.week() ? "week" : "") : this.week() || this.calEvents.length ? "week" : "";
+    const third0 = pl.mode === "quiet" ? (this.tripAhead() ? "ahead" : this.week() || this.calEvents.length ? "week" : "") : this.week() || this.calEvents.length ? "week" : "";
     // never the same plan twice: if the week is on screen, its flight is too
     const third = pl.feat.includes(third0) ? (third0 === "ahead" ? "week" : "") : pl.feat.includes("week") && third0 === "ahead" ? "" : third0;
     // the cellar sits under energy when it isn't featured, so the middle column isn't one tall, mostly empty chart
-    const cel = this.cellarItems.length && !pl.feat.includes("cellar") && pl.mode !== "busy" ? ["cellar"] : [];
+    const cel = this.cellarItems.length && this.wineTime && !pl.feat.includes("cellar") && pl.mode !== "busy" ? ["cellar"] : [];
     const mids = pl.mid.filter((x) => x !== "week" && x !== "ahead").concat(cel, third && !cel.length ? [third] : []);
+    // the week tile in the middle column stands in for the small week strip on the left
+    this._midWeek = mids.includes("week") || pl.feat.includes("week");
     const mid = (id: string): TemplateResult => {
       if (id === "plants") return this.edWrap(id, lift, this.edPlants(), "m-plants");
       if (id === "energy" && e) return this.edWrap(id, lift, this.edEnergy(e), "m-energy");
@@ -2771,14 +2809,16 @@ ${this.cmdNote("light:" + id, "insheet")}
       return html``;
     };
     const strips = pl.mode === "busy" ? pl.strips.filter((x) => x !== "ahead").slice(0, 1) : [];
+    // music playing on the screen: its tile takes the outside and Prime Video spots (the outside temperature stays up top)
+    const bigMusic = playing && !!this.C.screen_media && !!this.C.echo && this.C.echo.media_player === SCREEN_MEDIA;
     return html`<div class=${"hyg ed-on mode-" + pl.mode + (playing ? " playing" : "")}>
 <div class=${"hyf" + (this._tight.feat ? " tight" : "")}>${pl.feat.map(feat)}${pl.under.length ? html`<div class="hystrips">${pl.under.map((id) => this.edStrip(id))}</div>` : nothing}</div>
 <div class=${"hym" + (mids.length < 3 && !strips.length ? " two" : "") + (this._tight.mid ? " tight" : "")}>${mids.map(mid)}${strips.map((id) => this.edStrip(id))}</div>
-<div class=${"hyr" + (this._tight.rail ? " tight" : "")}>${this.S(this.C.thermostat) ? this.edWrap("inside", lift, this.edInside(), "r-inside") : nothing}
-${this.S(this.C.weather) ? this.edWrap("weather", lift, this.edOutside(), "r-out") : nothing}
+<div class=${"hyr" + (this._tight.rail ? " tight" : "") + (bigMusic ? " bigmus" : "")}>${this.S(this.C.thermostat) ? this.edWrap("inside", lift, this.edInside(), "r-inside") : nothing}
+${this.S(this.C.weather) && !bigMusic ? this.edWrap("weather", lift, this.edOutside(), "r-out") : nothing}
 ${(this.C.lights || []).length ? this.edWrap("lights", lift, this.edLights(), "r-lights") : nothing}
 ${mp ? this.edWrap("music", lift, this.C.screen_media && this.C.echo && this.C.echo.media_player === SCREEN_MEDIA ? this.railMusic() : this.musicTile(), "r-music c-music") : nothing}
-${this.C.screen_media ? this.edWrap("video", lift, this.videoTile(), "r-video c-video") : nothing}</div>
+${this.C.screen_media && !bigMusic ? this.edWrap("video", lift, this.videoTile(), "r-video c-video") : nothing}</div>
 </div>`;
   }
   /** The week at a glance: seven days, the flight and plans marked, Pik's week headline. Tap for the full week. */

@@ -1639,4 +1639,19 @@ button[disabled]{cursor:not-allowed}
 .halo .pik.p-rest.p-groove .pkshadow{animation:none}
 @keyframes pkGroove{0%,100%{transform:rotate(-5deg) translateY(0)}25%{transform:rotate(0) translateY(-4px)}50%{transform:rotate(5deg) translateY(0)}75%{transform:rotate(0) translateY(-4px)}}
 @media (prefers-reduced-motion: reduce){.halo .pik.p-rest.p-groove .pkme{animation:none!important}}
+/* middle column: energy gets a compact chart so the week (or, after 4 pm, the cellar) has the room */
+.hyg .hym>.m-energy{flex:0 0 auto!important;min-height:0!important}
+.hyg .hym>.m-energy .edsvgw{max-height:84px!important;min-height:48px!important}
+.hyg .hym>.m-energy .edsparkw{min-height:0!important;margin-top:8px}
+.hyg .hym>.m-energy .edenergy{gap:6px}
+.hyg .hym>.m-week,.hyg .hym>.m-cellar{flex:1 1 0!important;min-height:0!important}
+.hyg .hym>.m-week .edweek{height:100%}
+/* music playing on the screen: the music tile grows into the outside and Prime Video spots */
+.hyr.bigmus>.r-music{flex:1 1 0!important;min-height:0!important}
+.hyr.bigmus>.r-music>.tile.rmus{height:100%;gap:14px;padding:16px 18px 18px}
+.hyr.bigmus .rmtop{flex-direction:column;align-items:flex-start;gap:12px}
+.hyr.bigmus .rmart{width:100%!important;height:auto!important;aspect-ratio:1/1;max-height:200px;max-width:200px;border-radius:16px}
+.hyr.bigmus .rmby{font-size:16px}
+.hyr.bigmus .rmtitle{font-size:28px;line-height:1.08}
+.hyr.bigmus .rmb{width:46px;height:46px}.hyr.bigmus .rmb.big{width:60px;height:60px}
 `;
