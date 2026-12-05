@@ -3123,7 +3123,7 @@ button[disabled]{cursor:not-allowed}
 .edwbtn svg{width:14px;height:14px}.edwbtn:active{background:#E2C293}
 .edplant.wb .edbars{gap:8px}
 /* hikes: the two trail cards keep a clear bottom edge, and tighten when the column is short */
-.hyed.c-hikes .hrows{box-shadow:0 0 0 1px #5A4757;border-radius:20px}
+.hyed.c-hikes .hrows{border-radius:20px}
 .hyf.tight .f-hikes .hh1{font-size:28px}
 .hyf.tight .f-hikes .htile.big{gap:6px;padding-top:14px}
 .hyf.tight .f-hikes .htile.big .hopen{padding-top:8px;padding-bottom:8px}
