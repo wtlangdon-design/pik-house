@@ -853,7 +853,7 @@ button:focus-visible,[role=button]:focus-visible,a:focus-visible{outline:2px sol
 .troute{display:flex;align-items:flex-start;gap:6px;margin:10px 0 4px}
 .trstop{display:flex;flex-direction:column;min-width:0}.trstop b{font-family:var(--serif);font-weight:400;font-size:26px;line-height:1;color:#fff}
 .trstop span{font-size:13px;font-weight:600;color:#E5E9F4;font-variant-numeric:tabular-nums}.trstop small{font-size:11px;color:#A9B6D6}
-.trline{flex:1;min-width:16px;display:flex;align-items:center;gap:4px;margin-top:8px;color:#A9B6D6}.trline::before{content:"";flex:1;border-top:1px dashed rgba(169,182,214,.5)}
+.trline{flex:1;min-width:16px;display:flex;align-items:center;gap:4px;margin-top:8px;color:#A9B6D6}.trline::before{content:"";flex:1;border-top:1px solid rgba(169,182,214,.28)}
 .tfoot{display:flex;justify-content:space-between;gap:10px;margin-top:auto;padding-top:8px;font-size:12px;color:#A9B6D6;border-top:1px solid rgba(255,255,255,.1)}
 .tfoot span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hl em{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--hc);color:#0F1720!important;font-size:17px!important;text-shadow:none!important}

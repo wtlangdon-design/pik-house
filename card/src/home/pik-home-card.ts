@@ -890,7 +890,7 @@ export class PikHomeCard extends LitElement {
       const art = html`<div class="trart"><svg class="trsky" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${svg`
 <path d="M0 78 L8 70 L15 74 L24 62 L33 72 L41 66 L50 74 L60 64 L70 72 L79 60 L88 70 L100 64 L100 100 L0 100Z" fill="rgba(255,255,255,.05)"></path>
 <path d="M0 88 L12 80 L22 86 L35 78 L47 86 L58 80 L71 88 L84 79 L100 86 L100 100 L0 100Z" fill="rgba(0,0,0,.14)"></path>
-<path d=${d} fill="none" stroke="#F5C48A" stroke-width="1.6" stroke-dasharray="3 4" stroke-linecap="round" vector-effect="non-scaling-stroke"></path>`}</svg>
+<path d=${d} fill="none" stroke="#F5C48A" stroke-width="1.6" stroke-linecap="round" vector-effect="non-scaling-stroke"></path>`}</svg>
 ${pts.map((p, i) => html`<div class=${"trpt" + (i === 0 ? " first" : i === n - 1 ? " last" : "")} style=${"left: " + X(i) + "%; top: " + Y(i) + "%"}><i></i><b>${p.code}</b><span>${p.time}${((z) => (z ? " " + z : ""))(tzAbbr(p.code, t.dep))}</span><small>${p.what}</small></div>`)}</div>`;
       return { ls, strip: art };
     }
@@ -2736,7 +2736,7 @@ ${ackOn ? ack : foot}</div>`;
 <defs><linearGradient id="edsun" x2="0" y2="1"><stop stop-color="#f3ce9a" stop-opacity=".3"></stop><stop offset="1" stop-color="#f3ce9a" stop-opacity="0"></stop></linearGradient></defs>
 <path d=${"M0 " + base + "H" + W} stroke="rgba(255,255,255,.16)" vector-effect="non-scaling-stroke"></path>
 ${d ? svg`<path d=${d + "L" + nx.toFixed(1) + " " + base + "L" + X(pts[0][0]).toFixed(1) + " " + base + "Z"} fill="url(#edsun)"></path><path d=${d} stroke="#F2D19C" stroke-width="2" fill="none" stroke-linejoin="round" vector-effect="non-scaling-stroke"></path>` : nothing}
-${live ? svg`<path d=${"M" + nx.toFixed(1) + " " + base + "H" + W} stroke="#B9C6D0" stroke-dasharray="3 5" opacity=".7" vector-effect="non-scaling-stroke"></path>` : nothing}`}</svg>
+${live ? svg`<path d=${"M" + nx.toFixed(1) + " " + base + "H" + W} stroke="#B9C6D0" opacity=".32" vector-effect="non-scaling-stroke"></path>` : nothing}`}</svg>
 ${live && isFinite(lastV) ? html`<i class="ednow" style=${"left: " + ((nx / W) * 100).toFixed(1) + "%; top: " + ((Y(lastV) / H) * 100).toFixed(1) + "%"} aria-hidden="true"></i>` : nothing}</div>
 <div class="edaxis"><span>6 AM</span><span>Noon</span><span>6 PM</span></div></div>`;
   }
@@ -2830,7 +2830,7 @@ ${can.length ? html`<p class="edfine">Times are estimates and leave a 30-minute 
     return html`<div class="edroutew" role="img" aria-label=${pts.map((p) => p.code + " " + p.time + " " + p.what).join(", ")}>
 <svg class="edridge" viewBox="0 0 470 100" preserveAspectRatio="none" aria-hidden="true">${svg`<defs><linearGradient id="edfade" x2="0" y2="1"><stop offset=".3" stop-color="#b6c6d5" stop-opacity=".16"></stop><stop offset="1" stop-color="#b6c6d5" stop-opacity="0"></stop></linearGradient></defs>
 <path d="M0 54L64 14L109 45L159 1L212 44L260 26L321 54L381 13L470 52V100H0Z" fill="url(#edfade)"></path><path d="M0 74L66 50L120 72L188 40L240 70L307 44L375 68L435 40L470 56V100H0Z" fill="url(#edfade)"></path>`}</svg>
-<svg class="edarc" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${svg`<path d=${d} stroke="#F5D0A1" stroke-width="1.6" stroke-dasharray="4 5" fill="none" vector-effect="non-scaling-stroke"></path>`}</svg>
+<svg class="edarc" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${svg`<path d=${d} stroke="#F5D0A1" stroke-width="1.6" fill="none" vector-effect="non-scaling-stroke"></path>`}</svg>
 ${pts.map((p, i) => html`<div class=${"edstop" + (i === 0 ? " first" : i === n - 1 ? " last" : "")} style=${"left: " + X(i) + "%; top: " + Y(i) + "%"}><i></i><b>${p.code}</b><span class="num">${p.time}${((z) => (z ? " " + z : ""))(tzAbbr(p.code, t.dep))}</span><small>${p.what}</small></div>`)}</div>`;
   }
   private edTrip(big: boolean): TemplateResult {
