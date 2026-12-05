@@ -1516,4 +1516,16 @@ button[disabled]{cursor:not-allowed}
 .flow.off{stroke-opacity:.15}
 /* plant page: the plant-name chips stay inside the key card */
 .pkey .namechips{max-height:64px;overflow:hidden}
+/* Home hike tile on the kitchen screen's WebView: separate rounded cards over the gradient, and the mountain outline
+   behind them, bring the white scraps back along the card edges (tested Dec 5). One panel, no outline, stays clean.
+   The full hike page keeps its mountains and separate cards; it renders cleanly. */
+.hyed.c-hikes .htile>.ridge{display:none}
+.hyed.c-hikes .htile{background:linear-gradient(180deg,#E7A66C 0%,#B8664A 38%,#5B4A5E 72%,#2F3141 100%)}
+.hyed.c-hikes .hrows{gap:0!important}
+.hyed.c-hikes .hrow{border-radius:0!important}
+.hyed.c-hikes .hrow:first-child{border-radius:20px 20px 0 0!important}
+.hyed.c-hikes .hrow:last-child{border-radius:0 0 20px 20px!important}
+.hyed.c-hikes .hrow:only-child{border-radius:20px!important}
+.hyed.c-hikes .hrow+.hrow{border-top:1px solid #2A2230!important}
+.hyed.c-hikes .htile.big .hopen{overflow:visible;border-radius:0}
 `;
