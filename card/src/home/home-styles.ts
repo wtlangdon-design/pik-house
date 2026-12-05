@@ -1485,4 +1485,6 @@ button[disabled]{cursor:not-allowed}
 .mrec,.mart2 .mrec,.mvinyl,.niche .nart svg,.wisp,.niche .nlight{filter:none!important}
 .mrec{border-radius:50%;box-shadow:0 8px 16px rgba(0,0,0,.45)}
 .mvinyl{border-radius:50%;box-shadow:0 10px 18px rgba(0,0,0,.4)}
+/* the rail's music tile: cover, title and Play again; the quick picks live in the full music view */
+.hyed.c-music .mpicks{display:none}
 `;
