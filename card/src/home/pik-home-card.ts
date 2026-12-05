@@ -2443,7 +2443,7 @@ ${first ? html`<div style="color: #F0B25E">• Tomorrow ${/T/.test(first.start) 
     const hyg = this.hy ? this.hybridGrid(lift, busy) : null;
     // the week moved to the middle column: Pik gets that room in the top left
     const xl = this.hy && roomy && !idle && !this.narrow && this._midWeek;
-    const halo = html`<div class=${"halo" + (busy ? " sm" : idle ? " big" : xl ? " xl" : "")}><button type="button" class=${"pikbtn pik " + pikCls} aria-label="Talk to Pik" @click=${() => this.tapPik()}>${pikArt("Pik")}</button></div>`;
+    const halo = html`<div class=${"halo" + (busy ? " sm" : idle ? " big" : xl ? " xl" : "") + (talking && this.hy ? " live " + (this.talk || "speak") : "")}>${talking && this.hy && this.talk !== "think" ? html`<span class="sring" aria-hidden="true"></span><span class="sring r2" aria-hidden="true"></span>` : nothing}<button type="button" class=${"pikbtn pik " + pikCls} aria-label="Talk to Pik" @click=${() => this.tapPik()}>${pikArt("Pik")}</button></div>`;
     // who's home is never shown on the screen
     const chips = nothing;
     const top = html`<div class="clock"><b>${hm(d)}</b><span>${d.toLocaleTimeString([], { hour: "numeric" }).replace(/^\d+\s?/, "")} · ${d.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })}</span></div>
@@ -2451,13 +2451,13 @@ ${first ? html`<div style="color: #F0B25E">• Tomorrow ${/T/.test(first.start) 
     return html`<div class=${"home" + (talking ? " talking" : "") + (busy ? " busy" : "") + (idle ? " idle" : "") + (roomy ? " roomy" : "") + (this.hy ? " hy" : "")}>
 <div class="left">
 ${busy ? html`<div class="lhead">${halo}<div class="lhtx">${top}</div></div>${chips}` : html`${top}${chips}${halo}`}
-<div class="bubble" aria-live=${talking ? "off" : "polite"}>
+${talking && this.hy ? this.talkCard() : html`<div class="bubble" aria-live=${talking ? "off" : "polite"}>
 <div class="who"><span>${this.hy ? "A word from Pik" : "Pik"}</span></div>
 <div class=${"line" + (this.headline().length > 110 ? " s3" : this.headline().length > 70 ? " s2" : "")}>${this.headline()}</div>
 ${this.weekNote()}
 </div>
 ${this.nowPanel(today, feed, this.hy ? this._hyShown : main.concat(stack).map((t) => t.id))}
-${this.hy && roomy && !this.narrow && !this._midWeek && (this.calEvents.length || this.week()) ? html`<div class="lweek">${this.weekMini()}</div>` : nothing}
+${this.hy && roomy && !this.narrow && !this._midWeek && (this.calEvents.length || this.week()) ? html`<div class="lweek">${this.weekMini()}</div>` : nothing}`}
 <div class="leftfoot">
 ${v ? html`<button type="button" class=${"chip" + (this.muted ? " on" : "")} aria-pressed=${this.muted ? "true" : "false"} @click=${() => this.toggleMic()}>${this.muted ? "Mic off" : "Mic on"}</button>` : nothing}
 <button type="button" class="chip" @click=${() => { this.sheet = "notes"; this.requestUpdate(); }}>Pik's notes${sug ? html` <b style="color: var(--clay)">· ${sug} new</b>` : nothing}</button>
@@ -2467,7 +2467,7 @@ ${hyg || html`<div class=${"tgrid" + (stack.length ? "" : " nostack")}>
 <div class="tmain">${main.map((t) => this.tslot(t, lift))}</div>
 ${stack.length ? html`<div class="tstack">${stack.map((t) => this.tslot(t, lift))}</div>` : nothing}
 </div>`}
-${talking ? this.stage(pikCls, side) : nothing}
+${talking && !this.hy ? this.stage(pikCls, side) : nothing}
 </div>`;
   }
   /**
@@ -2511,6 +2511,21 @@ ${talking ? this.stage(pikCls, side) : nothing}
     })}${today.length > this.nowCap(today.length, feed.length) ? html`<button type="button" class="nmore" @click=${() => this.openStory("day")}>+${today.length - this.nowCap(today.length, feed.length)} more today · see the whole day</button>` : nothing}
 ${!today.length && !feed.length ? (this.calFailed && !this.calOkAt ? html`<div class="empty">Couldn't reach the calendar. Trying again in a few minutes.</div>` : title === "Later today" ? html`<div class="empty">Nothing else today.</div>` : html`<div class="empty">You're all caught up.<small>${this.hy && this.tripAhead() ? "Next: " + this.tripAheadWord() + "'s flight." : "Send Pik a plan and it shows up here."}</small></div>`) : nothing}
 ${this.calFailed && this.calOkAt ? html`<div class="calstale">Calendar as of ${hmA(new Date(this.calOkAt))} · couldn't refresh</div>` : nothing}</div>
+</div>`;
+  }
+  /** Pik talks in a speech bubble under his face in the left column: the rest of the screen stays as it is, and the
+   *  tile he's talking about lights up. Tap the bubble to dismiss it. */
+  private talkCard(): TemplateResult {
+    const pages = this.pages(this.a), ci = Math.min(this.capIdx, pages.length - 1);
+    const listen = this.talk === "listen", think = this.talk === "think";
+    const line = listen ? (this.q || "I'm listening…") : think ? "Let me think…" : pages[ci] || "";
+    const sz = line.length > 150 ? " s3" : line.length > 90 ? " s2" : "";
+    const end = () => { clearTimeout(this._t3); this._t3 = undefined; this.talk = null; this.requestUpdate(); };
+    return html`<div class=${"talkcard" + (listen ? " listen" : think ? " think" : "")} role="status" aria-live="polite" @click=${end}>
+<div class="tkhead"><span class="eb">${listen ? "Listening" : think ? "Thinking" : "Pik"}</span>${this.talk === "speak" ? html`<span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>` : think ? html`<span class="tkdots" aria-hidden="true"><i></i><i></i><i></i></span>` : nothing}</div>
+${this.q && !listen ? html`<div class="tkq">“${this.q}”</div>` : nothing}
+<div class=${"tkline" + sz + (listen && !this.q ? " dim" : "")}>${line}</div>
+${pages.length > 1 && !listen && !think ? html`<div class="stprog">${pages.map((_p, k) => html`<i class=${k <= ci ? "on" : ""}></i>`)}</div>` : nothing}
 </div>`;
   }
   /** Pik takes the stage: everything dims, his answer rises in a big card, and the tile he's talking about stays lit. */
