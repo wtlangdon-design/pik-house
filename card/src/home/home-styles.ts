@@ -1716,4 +1716,11 @@ button[disabled]{cursor:not-allowed}
 .phsay{font-size:13px;letter-spacing:.4px;color:#F1C2AC;font-style:italic}
 .phen{font-size:17px;color:#FBEDE4;margin-top:4px}
 .phwhen{font-size:12.5px;color:#F1C2AC}
+/* with the flex slot in the middle column, energy and the slot run compact so the calendar keeps its list */
+.hym:has(>.m-flex)>.m-energy .edsvgw{max-height:56px!important;min-height:40px!important}
+.hym:has(>.m-flex)>.m-energy .edsparkw{margin-top:4px!important}
+.hym:has(>.m-flex)>.m-energy .ed{padding-top:16px;padding-bottom:16px;gap:4px}
+.hym>.m-flex .ed{padding:14px 18px;gap:4px}
+.hym>.m-flex .phes{font-size:26px}
+.hym>.m-flex .phen{margin-top:2px}
 `;
