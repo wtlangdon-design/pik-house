@@ -1499,7 +1499,6 @@ button[disabled]{cursor:not-allowed}
    the same kind of effect that leaves white scraps on the kitchen screen. Off everywhere. */
 .home.hy::after,.ed::before{display:none!important}
 .varch{box-shadow:inset 0 0 0 1px rgba(255,236,214,.35)!important}
-.varch .vimg,.niche img{mix-blend-mode:normal!important}
 /* Hike rows: nothing see-through inside them either (pills, Did it circles, the row edge) */
 .hrow{box-shadow:none!important;border:0!important}
 .hrow .hchip{background:#58434A}
@@ -1528,4 +1527,12 @@ button[disabled]{cursor:not-allowed}
 .hyed.c-hikes .hrow:only-child{border-radius:20px!important}
 .hyed.c-hikes .hrow+.hrow{border-top:1px solid #2A2230!important}
 .hyed.c-hikes .htile.big .hopen{overflow:visible;border-radius:0}
+/* energy page: the dotted connectors between the house and its sources were tiled dashes (the last scraps) and the lit
+   ones had a glow; now plain lines. Panels solid. Legend swatches and the listening line solid too. */
+.hl i{background-image:none!important;background:rgba(255,255,255,.2)!important}
+.hl.on i{background:var(--hc)!important;box-shadow:none!important}
+.hn{background:#1E262E!important;border-color:#2B333B!important}
+.elegend i.ghost{background:rgba(255,200,97,.45)!important}
+.elegend i.dash{background:#B9C6D0!important}
+.ml.on::after{background:var(--mc)!important;animation:none!important;opacity:.6}
 `;
