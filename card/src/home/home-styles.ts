@@ -1506,5 +1506,6 @@ button[disabled]{cursor:not-allowed}
 .hrows>.hrow:nth-child(2) .hchip{background:#4C404B}
 .hrow .hdid{background:#523E48;border-color:#A28A7F}
 .hrows>.hrow:nth-child(2) .hdid{background:#463B47}
-.hrow .hchip.go{background:#F0B25E}
+.hrow .hchip.go{background:#F0B25E!important}
+.hrow .hchip.go.late{background:#6A4A4A!important}
 `;
