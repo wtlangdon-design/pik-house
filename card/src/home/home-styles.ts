@@ -1598,4 +1598,9 @@ button[disabled]{cursor:not-allowed}
 .hyf.tight .f-hikes .htile.big .hopen{padding-top:8px;padding-bottom:8px}
 .hyf.tight .f-hikes .htile.big .hwhy{font-size:13px;line-height:1.3;margin-top:4px}
 .hyf.tight .f-hikes .htile.big .hrow b{font-size:26px}
+.rmeb{display:flex;align-items:center;gap:8px}.rmeb .eq{height:14px;gap:2px}.rmeb .eq i{width:3px}
+.tile.rvid{flex-direction:row}
+.hyg .hyr>.r-music,.hyg.playing .hyr>.r-music,.hyr>.r-video{flex:0 0 auto!important;min-height:0!important}
+.hyg .hyr>.r-out{flex:1 1 0;min-height:96px}
+.hyr.tight .edout .edsun{display:none}
 `;
