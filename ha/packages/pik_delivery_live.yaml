@@ -49,6 +49,8 @@ automation:
             {% set t = (title ~ ' ' ~ text) | regex_findall('(?i)(\d{1,2}:\d{2}\s?(?:[ap]\.?m\.?)?(?:\s?[-–]\s?\d{1,2}:\d{2}\s?(?:[ap]\.?m\.?)?)?)') %}
             {% set m = (title ~ ' ' ~ text) | regex_findall('(?i)(\d{1,3})\s?(?:-|–|to)?\s?(\d{1,3})?\s?min') %}
             {% if t %}{{ t[0] | upper }}{% elif m %}{{ (now() + timedelta(minutes=(m[0][0]) | int)).strftime('%-I:%M %p') }}{% endif %}
+          # no time in the notification: keep the window from the order email
+          eta2: "{{ eta or (state_attr('sensor.pik_delivery_map_link', 'eta') | default('', true) if (states('sensor.pik_delivery_map_link') == app) else '') }}"
           done: "{{ (title ~ ' ' ~ text) is search('(?i)delivered|dropped off|left at|enjoy your') }}"
           link: 'sensor.pik_delivery_map_link'
           recent: "{{ states(link) == app and state_attr(link, 'at') and (now() - as_datetime(state_attr(link, 'at'))).total_seconds() < 10800 }}"
@@ -56,7 +58,7 @@ automation:
         data:
           id: "delivery-{{ app | slugify }}"
           title: >-
-            {{ app ~ (': delivered' if done else (': arriving ' ~ eta if eta else ': ' ~ (title or 'order update'))) }}
+            {{ app ~ (': delivered' if done else (': arriving ' ~ eta2 if eta2 else ': ' ~ (title or 'order update'))) }}
           category: door
           label: "{{ app }} · {{ title | truncate(60) }}"
           # keep the restaurant from the order email, so the tile still names it; then what the app says now
