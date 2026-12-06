@@ -144,6 +144,8 @@ automation:
       - trigger: state
         entity_id:
           - sensor.home_assistant_hub_last_notification
+          # the kitchen screen has its own Grubhub app (signed in 2026-12-05): its order updates fill in the delivery tile
+          - sensor.apolosign_calendar_last_notification
     conditions:
       - "{{ trigger.to_state is not none and trigger.to_state.attributes.package is defined }}"
     actions:
