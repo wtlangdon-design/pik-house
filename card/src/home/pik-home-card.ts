@@ -3482,7 +3482,7 @@ ${p.reading && p.target ? html`<span class="edtrack" aria-hidden="true"><i style
     const head = !ds.length ? this.edH("Nothing on the way.", "", "edh sm")
       : ds.length === 1 ? ((f) => {
         // name the restaurant from the order email ("Thanks for your Bawarchi Indian Cuisine order") rather than "order on the way"
-        const place = (f.detail.match(/your (.{2,60}?) order/i) || [])[1] || "";
+        const place = (f.detail.match(/order from (.{2,50}?)(?:\s+(?:is|has|was|will)\b|[.,]|$)/i) || f.detail.match(/your (.{2,60}?) order/i) || [])[1] || "";
         const eta = (f.title.match(/arriving (.+?)\.?$/i) || [])[1] || "";
         return this.edH(place ? place + (done.length ? " is here." : eta ? ", arriving " + eta + "." : " is on the way.") : (done.length ? "Delivered: " : "On the way: ") + f.title.replace(/^[^:]*:\s*/, "").replace(/\.$/, "") + ".", "", "edh sm");
       })(ds[0])
@@ -3507,10 +3507,14 @@ ${head}
   private edDeliveryHero(f: FeedRow): TemplateResult {
     const app = f.title.split(":")[0].trim() || "Delivery";
     const brand = /grubhub/i.test(app) ? "gh" : /doordash/i.test(app) ? "dd" : /instacart/i.test(app) ? "ic" : "gen";
-    const place = (f.detail.match(/your (.{2,60}?) order/i) || [])[1] || "";
+    // "…order from Sprouts Farmers Market is confirmed" (Instacart), "Thanks for your Bawarchi order" (Grubhub)
+    const place = (f.detail.match(/order from (.{2,50}?)(?:\s+(?:is|has|was|will)\b|[.,]|$)/i) || f.detail.match(/your (.{2,60}?) order/i) || [])[1] || "";
+    const grocery = brand === "ic";
     const arrived = this.isDelivered(f), key = "feed:" + f.uid;
     const text = (f.title + " " + f.detail).toLowerCase();
-    const stage = arrived ? 3 : /on (its|the) way|picked up|heading (to|your)|driver|dasher|out for delivery|almost there|nearby/.test(text) ? 2 : 1;
+    // groceries: nothing happens until a shopper picks the order up, so it starts at "Ordered"
+    const stage = arrived ? 3 : /on (its|the) way|picked up|heading (to|your)|driver|dasher|out for delivery|almost there|nearby/.test(text) ? 2
+      : !grocery || /shopping|shopper|replac|substitut|out of stock|checking out|checked out/.test(text) ? 1 : 0;
     // "arriving 5:55–6:10 PM" → minutes until the window opens
     const eta = (f.title.match(/arriving (.+?)\.?$/i) || [])[1] || "";
     const at = (hm: string, ap: string): number => { const [h, m] = hm.split(":").map(Number); const d = new Date(this.now); d.setHours((h % 12) + (/p/i.test(ap) ? 12 : 0), m || 0, 0, 0); return d.getTime(); };
@@ -3518,18 +3522,18 @@ ${head}
     const start = w ? at(w[1], w[2] || w[4] || "PM") : NaN, end = w && w[3] ? at(w[3], w[4] || "PM") : start;
     const mins = isFinite(start) ? Math.round((start - this.now) / 60000) : NaN;
     // past the window with no newer time from the app: say so, rather than "any minute" forever
-    const big = arrived ? "It's here" : !isFinite(mins) ? (stage >= 2 ? "On its way" : "Being made") : mins > 1 ? String(mins) : this.now <= end ? "Due now" : "Late";
+    const big = arrived ? "It's here" : !isFinite(mins) ? (stage >= 2 ? "On its way" : grocery ? (stage ? "Shopping" : "Ordered") : "Being made") : mins > 1 ? String(mins) : this.now <= end ? "Due now" : "Late";
     const unit = !arrived && isFinite(mins) && mins > 1 ? (mins === 1 ? "min" : "min") : "";
     const late = !arrived && isFinite(end) && this.now > end;
     const sub = arrived ? (place ? place + " was delivered." : "Your order was delivered.") : late ? "Was due " + eta + " · no newer time yet" : eta ? "Arriving " + eta : "No arrival time yet";
-    const steps = ["Ordered", "Being made", "On the way", "Delivered"];
+    const steps = ["Ordered", grocery ? "Shopping" : "Being made", "On the way", "Delivered"];
     const clear = (doing: string, ok: string) => { this.log("deliveries", "tap"); this.act(key, doing, ok, "todo", "update_item", { item: f.uid, status: "completed" }, { entity_id: this.C.feed_list }, { fail: "Couldn't update the list", retry: true }); };
     return html`<div class=${"ed eddel dhero " + brand + (arrived ? " in" : "")}>
 <svg class="dbag" viewBox="0 0 120 120" aria-hidden="true">${svg`<path d="M30 46 H90 L84 108 H36 Z" fill="currentColor" opacity=".16"></path><path d="M44 46 V36 a16 16 0 0 1 32 0 V46" fill="none" stroke="currentColor" stroke-width="5" opacity=".16"></path><path d="M50 20 q-6 -8 0 -14 M60 22 q-6 -9 0 -17 M70 20 q-6 -8 0 -14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" opacity=".22"></path>`}</svg>
 <div class="dtop"><span class="dapp">${app}</span><span class="dplace" title=${place}>${place || "Your order"}</span></div>
 <div class="dmain"><b class="dbig">${big}</b>${unit ? html`<span class="dunit">${unit}</span>` : nothing}<span class="dsub">${sub}</span></div>
 <div class="dsteps" role="list" aria-label=${"Order status: " + steps[stage]}>${steps.map((t, i) => html`<span role="listitem" class=${i < stage ? "dk" : i === stage ? "dn" : ""}><i></i>${t}</span>`)}</div>
-<div class="dacts">${!arrived && f.open ? html`<button type="button" class="dbtn solid" @click=${() => { this.log("deliveries", "open"); window.open(f.open, "_blank", "noopener"); }}>Live map</button>` : nothing}${arrived
+<div class="dacts">${!arrived && f.open ? html`<button type="button" class="dbtn solid" @click=${() => { this.log("deliveries", "open"); window.open(f.open, "_blank", "noopener"); }}>${grocery ? "Track order" : "Live map"}</button>` : nothing}${arrived
       ? html`<button type="button" class="dbtn solid" ?disabled=${this.cmds.busy(key)} @click=${() => clear("Clearing it", "Cleared")}>Got it</button>`
       : html`<button type="button" class="dbtn" ?disabled=${this.cmds.busy(key)} @click=${() => clear("Marking it received", "Marked received")}>It's here</button>`}</div>
 ${this.cmds.get(key) ? this.cmdNote(key) : nothing}</div>`;

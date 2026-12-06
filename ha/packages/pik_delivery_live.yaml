@@ -9,6 +9,10 @@
 #
 # Needs: the "Active notification count" sensor on (it is, for the screen and Tyler's phone) and the
 # Home Assistant app's notification access on each device (already granted).
+#
+# Instacart: when the shopper starts shopping, Pik says so on the Echo Show; when the shopper proposes a
+# replacement (or something's out of stock, or they send a message), an urgent card goes on the house screen
+# and Pik says what it is. Instacart's texts count too, as long as they mention Instacart.
 
 script:
   delivery_update:
@@ -74,16 +78,19 @@ template:
             {% set a = s.attributes %}
             {% for k in a.keys() if k.startswith('android.title_') %}
               {% set rest = k[14:] %}
-              {% for p in apps if p and rest.startswith(p ~ '_') %}
+              {% for p in apps + ['com.google.android.apps.messaging'] if p and rest.startswith(p ~ '_') %}
                 {% set title = a[k] | string %}
                 {% set text = (a.get('android.bigText_' ~ rest) or a.get('android.text_' ~ rest) or '') | string %}
+                {# Instacart also texts order news (shopper started, replacements): count those texts as Instacart #}
+                {% set sms = p == 'com.google.android.apps.messaging' %}
+                {% set pkg = 'com.instacart.client' if sms else p %}
                 {% set chan = a.get(rest ~ '_channel_id', '') | string %}
                 {% set posted = a.get(rest ~ '_post_time', 0) | int(0) %}
-                {% set news = (title ~ ' ' ~ text) is search('(?i)on (its|the) way|out for delivery|arriv|deliver|picked up|driver|courier|being (made|prepared)|preparing|confirmed|ETA|minutes? away|nearby|dropped off|enjoy your') %}
-                {% set ad = chan is search('(?i)appboy|braze|promo|market|offer|deal') or (title ~ ' ' ~ text) is search('(?i)order again|no delivery fees|% off|promo code|deal') %}
+                {% set news = (title ~ ' ' ~ text) is search('(?i)on (its|the) way|out for delivery|arriv|deliver|picked up|driver|courier|being (made|prepared)|preparing|confirmed|ETA|minutes? away|nearby|dropped off|enjoy your|shopping|shopper|replac|substitut|out of stock|refund|checking out|checked out|new message') and (not sms or (title ~ ' ' ~ text) is search('(?i)instacart')) %}
+                {% set ad = chan is search('(?i)appboy|braze|promo|market|offer|deal') or (title ~ ' ' ~ text) is search('(?i)order again|no delivery fees|% off|promo code|deal|shop now|free delivery|\\$\\d+ off|save \\$') %}
                 {% if news and not ad and posted >= ns.at %}
                   {% set ns.at = posted %}
-                  {% set ns.best = (p ~ '|' ~ title ~ '|' ~ text)[:250] %}
+                  {% set ns.best = (pkg ~ '|' ~ title ~ '|' ~ text)[:250] %}
                 {% endif %}
               {% endfor %}
             {% endfor %}
@@ -130,3 +137,77 @@ automation:
           primary_open: "{{ state_attr(link, 'url') if recent else '' }}"
           secondary_label: Dismiss
           expires_hours: 3
+
+  # Spoken alerts only between 7am and 10pm; the cards go up whatever the hour.
+  - id: pik_instacart_shopping
+    alias: "Pik: say when the Instacart shopper starts shopping"
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: sensor.pik_delivery_live
+    variables:
+      said: "{{ trigger.to_state.state.split('|')[1:] | join(' ') }}"
+    conditions:
+      - "{{ trigger.from_state is not none and trigger.to_state.state.startswith('com.instacart.client|') and trigger.to_state.state != trigger.from_state.state }}"
+      - "{{ said is search('(?i)(start|began|begun|is now|is|now|has been)\\w*\\s+shopping|shopping for your|shopper (is|has) (start|begun|on)') }}"
+      - "{{ said is not search('(?i)replac|substitut|out of stock|refund|delivered') }}"
+      # once per order: not again within 3 hours
+      - "{{ this.attributes.last_triggered is none or (now() - this.attributes.last_triggered).total_seconds() > 10800 }}"
+      - condition: time
+        after: "07:00:00"
+        before: "22:00:00"
+    actions:
+      - variables:
+          who: >-
+            {% set m = said | regex_findall('\\b([A-Z][a-z]+) (?:is|has|just) (?:now |just )?(?:started |begun |begin )?shopping') %}
+            {{ m[0] if m and m[0] not in ['Your', 'Instacart', 'Shopper'] else '' }}
+      - action: notify.send_message
+        target:
+          entity_id: notify.tyler_s_echo_show_5_speak
+        data:
+          message: "Heads up: {{ (who ~ ', your Instacart shopper,') if who else 'your Instacart shopper' }} just started shopping."
+
+  - id: pik_instacart_replacement
+    alias: "Pik: speak up when the Instacart shopper proposes a replacement"
+    mode: queued
+    max: 10
+    triggers:
+      - trigger: state
+        entity_id: sensor.pik_delivery_live
+    variables:
+      parts: "{{ trigger.to_state.state.split('|') }}"
+      title: "{{ parts[1] | default('') }}"
+      text: "{{ parts[2:] | join('|') }}"
+    conditions:
+      - "{{ trigger.from_state is not none and trigger.to_state.state.startswith('com.instacart.client|') and trigger.to_state.state != trigger.from_state.state }}"
+      - "{{ (title ~ ' ' ~ text) is search('(?i)replac|substitut|out of stock|couldn.?t find|refund|new message|sent you a message|messaged you|approve') }}"
+    actions:
+      - variables:
+          swap: "{{ (title ~ ' ' ~ text) is search('(?i)replac|substitut|out of stock|couldn.?t find|refund|approve') }}"
+          link: >-
+            {{ state_attr('sensor.pik_delivery_map_link', 'url') if states('sensor.pik_delivery_map_link') == 'Instacart'
+               and state_attr('sensor.pik_delivery_map_link', 'url') else 'https://www.instacart.com/store/orders' }}
+          words: "{{ (text or title) | regex_replace('[*_#`>~]', '') | regex_replace('\\s+', ' ') | truncate(220) }}"
+      - action: script.feed_post
+        data:
+          id: instacart-review
+          title: "{{ 'Instacart: replacement to review' if swap else 'Instacart: your shopper sent a message' }}"
+          category: door
+          label: "Instacart · {{ title | truncate(60) }}"
+          detail: "{{ words }}"
+          urgent: true
+          primary_label: "Review it"
+          primary_open: "{{ link }}"
+          secondary_label: Done
+          expires_hours: 4
+      - if:
+          - condition: time
+            after: "07:00:00"
+            before: "22:00:00"
+        then:
+          - action: notify.send_message
+            target:
+              entity_id: notify.tyler_s_echo_show_5_speak
+            data:
+              message: >-
+                {{ ('Your Instacart shopper has a replacement for you to look at. ' if swap else 'Your Instacart shopper sent a message. ') ~ words }}
