@@ -1819,12 +1819,12 @@ button[disabled]{cursor:not-allowed}
 .dhero .dunit{font-size:22px;font-weight:700;margin-right:6px}
 .dhero .dsub{font-size:17px;font-weight:600;opacity:.95;flex-basis:100%;margin-top:4px}
 .dhero .dsteps{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;font-size:12px;font-weight:600}
-.dhero .dsteps span{display:flex;flex-direction:column;gap:6px;opacity:.6}
+.dhero .dsteps span{display:flex;flex-direction:column;gap:6px;opacity:.6;border:0;box-shadow:none;padding:0;background:none}
 .dhero .dsteps span i{height:6px;border-radius:999px;background:rgba(255,255,255,.35)}
-.dhero .dsteps span.done{opacity:.95}.dhero .dsteps span.done i{background:#FFFFFF}
-.dhero .dsteps span.now{opacity:1}.dhero .dsteps span.now i{background:linear-gradient(90deg,#FFFFFF 0 50%,rgba(255,255,255,.35) 50%);background-size:200% 100%;animation:dpulse 2.4s linear infinite}
+.dhero .dsteps span.dk{opacity:.95}.dhero .dsteps span.dk i{background:#FFFFFF}
+.dhero .dsteps span.dn{opacity:1}.dhero .dsteps span.dn i{background:linear-gradient(90deg,#FFFFFF 0 50%,rgba(255,255,255,.35) 50%);background-size:200% 100%;animation:dpulse 2.4s linear infinite}
 @keyframes dpulse{from{background-position:100% 0}to{background-position:0 0}}
-@media (prefers-reduced-motion: reduce){.dhero .dsteps span.now i{animation:none;background:#FFFFFF}}
+@media (prefers-reduced-motion: reduce){.dhero .dsteps span.dn i{animation:none;background:#FFFFFF}}
 .dhero .dacts{display:flex;gap:10px;margin-top:2px}
 .dhero .dbtn{font:inherit;font-size:15px;font-weight:700;border-radius:999px;padding:9px 18px;background:transparent;color:#FFFFFF;box-shadow:inset 0 0 0 2px rgba(255,255,255,.85);border:0;cursor:pointer}
 .dhero .dbtn.solid{background:#FFFFFF;color:#E8432F;box-shadow:none}

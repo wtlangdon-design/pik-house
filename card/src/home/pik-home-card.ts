@@ -3504,7 +3504,7 @@ ${head}
 <svg class="dbag" viewBox="0 0 120 120" aria-hidden="true">${svg`<path d="M30 46 H90 L84 108 H36 Z" fill="currentColor" opacity=".16"></path><path d="M44 46 V36 a16 16 0 0 1 32 0 V46" fill="none" stroke="currentColor" stroke-width="5" opacity=".16"></path><path d="M50 20 q-6 -8 0 -14 M60 22 q-6 -9 0 -17 M70 20 q-6 -8 0 -14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" opacity=".22"></path>`}</svg>
 <div class="dtop"><span class="dapp">${app}</span><span class="dplace" title=${place}>${place || "Your order"}</span></div>
 <div class="dmain"><b class="dbig">${big}</b>${unit ? html`<span class="dunit">${unit}</span>` : nothing}<span class="dsub">${sub}</span></div>
-<div class="dsteps" role="list" aria-label=${"Order status: " + steps[stage]}>${steps.map((t, i) => html`<span role="listitem" class=${i < stage ? "done" : i === stage ? "now" : ""}><i></i>${t}</span>`)}</div>
+<div class="dsteps" role="list" aria-label=${"Order status: " + steps[stage]}>${steps.map((t, i) => html`<span role="listitem" class=${i < stage ? "dk" : i === stage ? "dn" : ""}><i></i>${t}</span>`)}</div>
 <div class="dacts">${!arrived && f.open ? html`<button type="button" class="dbtn solid" @click=${() => { this.log("deliveries", "open"); window.open(f.open, "_blank", "noopener"); }}>Live map</button>` : nothing}${arrived
       ? html`<button type="button" class="dbtn solid" ?disabled=${this.cmds.busy(key)} @click=${() => clear("Clearing it", "Cleared")}>Got it</button>`
       : html`<button type="button" class="dbtn" ?disabled=${this.cmds.busy(key)} @click=${() => clear("Marking it received", "Marked received")}>It's here</button>`}</div>
