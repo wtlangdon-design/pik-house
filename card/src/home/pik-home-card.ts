@@ -164,7 +164,7 @@ export class PikHomeCard extends LitElement {
   /** A story someone opened on purpose (tile tap): it stays up until they close it, and works on the phone too. */
   private pinned = "";
   private storyAt = Date.now();
-  private sheet: "" | "energy" | "notes" | "lights" = "";
+  private sheet: "" | "energy" | "notes" | "lights" | "tonal" = "";
   private lightsRoom = "";
   private snoozed: Record<string, number> = (() => { try { const j = JSON.parse(localStorage.getItem("pik-home-snoozed") || "{}"); const now = Date.now(); return Object.fromEntries(Object.entries(j).filter(([, v]) => typeof v === "number" && v > now)) as Record<string, number>; } catch (_) { return {}; } })();
   private toast = "";
@@ -618,7 +618,8 @@ export class PikHomeCard extends LitElement {
     else if (this.layer === "ambient" && !this.pinned && !this.C.slideshow && !night) this.wake();
     else if (this.layer === "ambient" && !this.pinned && this.now - this.storyAt > this.storySecs() * 1000) this.advanceStory();
     this.watchPage();
-    if (this.sheet && idle > 90) this.sheet = "";
+    // the workout stays up while you train; other sheets close after a minute and a half
+    if (this.sheet && idle > (this.sheet === "tonal" ? 3600 : 90)) this.sheet = "";
     if (this.H) { this.refreshCal(); this.refreshCook(); this.refreshHist(); }
     this.requestUpdate();
   }
@@ -855,6 +856,11 @@ export class PikHomeCard extends LitElement {
   }
   private isHidden(key: string): boolean { return (this.snoozed[key] || 0) > this.now; }
   private open(topic: Topic, fn: () => void): void { this.log(topic, "open"); fn(); }
+  /** The plants page from the old slideshow; the separate plants dashboard only if that page has nothing to show. */
+  private openPlants(): void {
+    if (this.stories(true).some((x) => x.id === "plants")) this.openStory("plants");
+    else if (this.C.plants_path) this.navigate(this.C.plants_path);
+  }
 
   // ---------------- view-model helpers ----------------
 
@@ -1679,7 +1685,7 @@ ${t ? html`<div class="edaily col"><div><b>${t.solar.toFixed(1)}<small> kWh</sma
     const live = gs.filter((g) => g.live && !g.dry).sort((x, y) => (x.m - x.thr) - (y.m - y.thr));
     const next = live[0];
     const watered = (ev: Event) => this.markWatered(ev, dry);
-    return html`<div class="tile ptile" role="button" tabindex="0" @click=${() => this.open("plants", () => this.C.plants_path && this.navigate(this.C.plants_path))}>
+    return html`<div class="tile ptile" role="button" tabindex="0" @click=${() => this.open("plants", () => this.openPlants())}>
 <svg class="leaves" viewBox="0 0 200 200" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">${svg`<g fill="#9FD18B" fill-opacity=".07"><path d="M200 60 C150 70 120 110 130 170 C170 160 200 120 200 60Z"></path><path d="M170 200 C160 150 180 110 230 95 C235 140 215 180 170 200Z"></path><path d="M120 200 C105 165 120 130 160 120 C165 155 150 185 120 200Z"></path></g>`}</svg>
 ${((pl) => html`<span class="eb" style=${"position: relative; color: " + (pl.tone === "dry" ? "#FFB27A" : pl.tone === "quiet" ? "#C9D6C2" : "#A8D99A")}>${ico("plants")}${this.hy ? "Plants · " + (dry.length ? "today" : gs.length && gs.every((g) => g.state === "offline") ? "sensors offline" : gs.some((g) => g.state === "offline") ? gs.filter((g) => g.state === "offline").length + " offline" : "all reporting") : pl.text}</span>`)(this.plantsLine())}
 <div class="plhead"><b>${dry.length ? "Check the " + dry.map((g) => g.room.toLowerCase()).join(" and ") + "." : gs.length && gs.every((g) => g.state === "offline") ? "The sensors aren't reporting." : "No watering due today."}</b><span>${dry.length ? (dry.length > 1 ? "Their sensors are" : "Its sensor is") + " below the watering line. Check the soil; water if it's dry." : next ? "First to check: " + next.room + "." : ""}</span></div>
@@ -2901,6 +2907,37 @@ ${this.C.screen_media && !bigMusic ? this.edWrap("video", lift, this.videoTile()
     });
   }
   /** Tonal: this week's workouts as a row of days, the last session, the streak and strength score. */
+  /** Tap the Tonal tile: the whole workout for today (or the next program day), block by block. */
+  private tonalSheet(): TemplateResult {
+    const close = () => { this.sheet = ""; this.requestUpdate(); };
+    const id = Object.keys(this.H.states).find((e) => /^sensor\.(?:.*_)?tonal(?:_.*)?_today_s_workout$/.test(e));
+    type Mv = { name: string; sets: number; warm: number; amount: string; timed: boolean; tags: string[]; acc: string };
+    type Wk = { title: string; minutes: number; level: string; target: string; about: string; gear: string[]; blocks: Array<{ rounds: number; moves: Mv[] }> };
+    type Tl = { title: string; minutes: number; target: string; type: string; completed: boolean; workout_id?: string };
+    const a = (id ? this.S(id)!.attributes : {}) as Record<string, unknown>;
+    const days = ((a.days as Array<{ date: string; tiles: Tl[] }>) || []).filter((d) => d.tiles.some((t) => t.type === "PROGRAM_WORKOUT"));
+    const wks = (a.workouts || {}) as Record<string, Wk>;
+    const d0 = new Date(this.now); d0.setHours(0, 0, 0, 0);
+    const ymd = `${d0.getFullYear()}-${p2(d0.getMonth() + 1)}-${p2(d0.getDate())}`;
+    const day = days.find((d) => d.date >= ymd);
+    const tile = day ? day.tiles.find((t) => t.type === "PROGRAM_WORKOUT")! : null;
+    const w = tile && tile.workout_id ? wks[tile.workout_id] : undefined;
+    const last = this.tonalPeople().sort((x, y) => y.lastAt - x.lastAt)[0];
+    const per = tonalPerWeek(String((last?.last as { name?: string } | null)?.name || ""));
+    const when = !day ? "" : day.date === ymd ? "Today" : (() => { const [y, mo, dd] = day.date.split("-").map(Number); const d = new Date(y, mo - 1, dd); return d.getTime() - d0.getTime() === 864e5 ? "Tomorrow" : d.toLocaleDateString([], { weekday: "long" }); })();
+    const title = tile ? tonalPos(tile.title, per) || tile.title : "";
+    const facts = w ? [w.target, w.minutes ? w.minutes + " min" : "", w.level].filter(Boolean) : tile ? [tile.target, tile.minutes ? tile.minutes + " min" : ""].filter(Boolean) : [];
+    const nMoves = w ? w.blocks.reduce((n, b) => n + b.moves.length, 0) : 0;
+    return html`<div class="scrim" @click=${close}></div><div class="sheet tnsheet">
+<div class="shtop"><div style="flex: 1; min-width: 0"><div class="tneb">${when ? when + " on Tonal" : "Tonal"}${tile && tile.completed ? html` <b>· done</b>` : nothing}</div><h2>${title ? title : "No program workout coming up"}</h2>
+${tile ? html`<div class="tnfacts">${tile.title !== title ? html`<span>${tonalName(tile.title).split(" · ")[0]}</span>` : nothing}${facts.map((f) => html`<span>${f}</span>`)}${nMoves ? html`<span>${nMoves} movements</span>` : nothing}${(w?.gear || []).map((g) => html`<span class="gear">${g}</span>`)}</div>` : nothing}</div>
+<button type="button" class="done" @click=${close}>Close</button></div>
+${w && w.about ? html`<p class="tnabout">${w.about}</p>` : nothing}
+${w && w.blocks.length ? html`<div class=${"tnblocks" + (w.blocks.length > 4 ? " many" : "")}>${w.blocks.map((b, i) => html`<div class="tnblock"><div class="tnbh"><b>${i + 1}</b><span>${b.moves.length > 1 ? (b.moves.length === 2 ? "Superset" : "Circuit") : "Block"}${b.rounds > 1 ? " · " + b.rounds + " rounds" : ""}</span></div>
+${b.moves.map((m) => html`<div class="tnmv"><div class="tnmn">${m.name}${m.acc ? html`<small> · ${m.acc}</small>` : nothing}</div><div class="tnmr">${m.sets ? (m.sets > 1 ? m.sets + " × " : "") + (m.amount ? m.amount + (m.timed ? "" : m.amount.includes("·") ? " reps" : m.amount === "1" ? " rep" : " reps") : "sets") : ""}${m.warm ? html`<small> + warm-up</small>` : nothing}</div>${m.tags.length ? html`<div class="tntags">${m.tags.map((t) => html`<span>${t}</span>`)}</div>` : nothing}</div>`)}</div>`)}</div>`
+      : html`<div class="empty tnwait">${tile ? "Tonal hasn't sent the movements for this one yet. They show up here on its next check-in." : "Nothing's scheduled in your program for the next week."}</div>`}
+</div>`;
+  }
   private tonalTile(): TemplateResult {
     const ps = this.tonalPeople();
     const p = ps.slice().sort((a, b) => b.lastAt - a.lastAt)[0];
@@ -2919,7 +2956,7 @@ ${this.C.screen_media && !bigMusic ? this.edWrap("video", lift, this.videoTile()
     const head = done ? "Done today." : today && today.prog ? (pos(today.prog.title) || today.prog.title) : today ? "Rest day" : p.week ? p.week + (p.week === 1 ? " workout" : " workouts") + " this week" : "A fresh week";
     const sub = done ? (p.last ? tonalName(String((p.last as { name?: string }).name || "")) : "") : today && today.prog ? [prog, today.prog.target, today.prog.minutes ? today.prog.minutes + " min" : ""].filter(Boolean).join(" · ") : today && today.recover ? "Or a light one: " + today.recover.title + (today.recover.minutes ? " · " + today.recover.minutes + " min" : "") : "";
     const nextLine = next ? (next.d.getTime() - d0.getTime() === 864e5 ? "Tomorrow" : next.d.toLocaleDateString([], { weekday: "long" })) + ": " + (pos(next.x!.prog!.title) || next.x!.prog!.title) + (next.x!.prog!.target ? " · " + next.x!.prog!.target : "") : "";
-    return html`<div class=${"ed edtonal" + (done ? " done" : "")} role="button" tabindex="0" aria-label=${"Tonal: " + head} @click=${() => { const id = Object.keys(this.H.states).find((e) => /^sensor\.(?:.*_)?tonal(?:_.*)?_today_s_workout$/.test(e)); if (id) this.moreInfo(id); }}>
+    return html`<div class=${"ed edtonal" + (done ? " done" : "")} role="button" tabindex="0" aria-label=${"Tonal: " + head} @click=${() => this.open("cooking", () => { this.sheet = "tonal"; this.requestUpdate(); })}>
 <span class="edeb">${today && !done ? "Today on Tonal" : "Tonal"}${ps.length > 1 ? " · " + p.name : ""}${p.streak ? html` <b class="tnstreak">${p.streak}-week streak</b>` : nothing}</span>
 <b class="tnhead">${head}</b>${sub ? html`<span class="tnsub">${sub}</span>` : nothing}
 <div class="tndays">${["M", "T", "W", "T", "F", "S", "S"].map((d, i) => { const x = plan(i); const did = p.days.includes(i); const cls = did ? "on" : i >= wd && x && x.prog ? "plan" : i > wd ? "later" : ""; return html`<span class=${cls + (i === wd ? " now" : "")} title=${x && x.prog ? x.prog.title : "Rest"}><i>${d}</i></span>`; })}</div>
@@ -3024,7 +3061,7 @@ ${open.length > shown.length ? html`<span class="grom">and ${open.length - shown
     const live = gs.filter((g) => g.live && !g.dry).sort((x, y) => (x.m - x.thr) - (y.m - y.thr));
     const next = live[0];
     const allOff = gs.length > 0 && off.length === gs.length;
-    const go = () => this.open("plants", () => this.C.plants_path && this.navigate(this.C.plants_path));
+    const go = () => this.open("plants", () => this.openPlants());
     const w = this._watered && Date.now() - this._watered.at < 10 * 60e3 ? this._watered : null;
     const names = dry.map((g) => g.room.toLowerCase());
     const list = names.length > 2 ? names.slice(0, -1).join(", ") + " and " + names.slice(-1) : names.join(" and ");
@@ -3718,6 +3755,7 @@ ${this.pinned ? this.phoneStory() : nothing}
 ${this.sheet === "energy" ? this.energySheet() : nothing}
 ${this.sheet === "notes" ? this.notesSheet() : nothing}
 ${this.sheet === "lights" ? this.lightsSheet() : nothing}
+${this.sheet === "tonal" ? this.tonalSheet() : nothing}
 ${this.toast ? html`<div class="toast" role="status">${this.toast}</div>` : nothing}${this.cmdToast()}${this.offlineBar()}</div>`;
     if (!this.H) return html`<div class="root"><div class="empty" style="padding: 60px">Waiting for Home Assistant…</div></div>`;
     const moms = this.moments();
@@ -3744,6 +3782,7 @@ ${m && m.kind !== "cooking" ? this.voiceBubble() : nothing}
 ${!m && this.sheet === "energy" ? this.energySheet() : nothing}
 ${!m && this.sheet === "notes" ? this.notesSheet() : nothing}
 ${!m && this.sheet === "lights" ? this.lightsSheet() : nothing}
+${!m && this.sheet === "tonal" ? this.tonalSheet() : nothing}
 ${this.toast ? html`<div class="toast" role="status">${this.toast}</div>` : nothing}${this.cmdToast()}${this.offlineBar()}
 </div>`;
   }

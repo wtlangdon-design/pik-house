@@ -1769,4 +1769,29 @@ button[disabled]{cursor:not-allowed}
 .tndays span.plan.now{background:#3A3226}
 .ed.edtonal.done .tnhead{color:#F1D28A}
 .hym>.m-flex .edtonal .tnsub{font-size:12.5px}
+
+/* Tonal: the full workout sheet (tap the Tonal tile) */
+.sheet.tnsheet{background:#1B1A1E;color:#F2EEE8;gap:14px}
+.tnsheet .shtop{align-items:flex-start}
+.tnsheet .shtop h2{color:#FFFFFF;font-size:42px;line-height:1.05}
+.tnsheet .done{color:#F2EEE8}
+.tneb{font-size:13px;letter-spacing:.14em;text-transform:uppercase;font-weight:700;color:#C9B48A;margin-bottom:6px}
+.tneb b{color:#E2B85C}
+.tnfacts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.tnfacts span{font-size:14px;padding:5px 12px;border-radius:999px;background:#2A282E;color:#E6DFD4}
+.tnfacts span.gear{background:#3A3226;color:#E2B85C}
+.tnabout{margin:0;font-size:16px;line-height:1.45;color:#CFC6BA;max-width:70ch}
+.tnblocks{flex:1;min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;align-content:start;padding-bottom:20px}
+.tnblock{background:#25232A;border-radius:18px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.tnbh{display:flex;align-items:center;gap:10px;font-size:13px;letter-spacing:.1em;text-transform:uppercase;font-weight:700;color:#C9B48A}
+.tnbh b{width:26px;height:26px;border-radius:50%;background:#E2B85C;color:#1B1A1E;display:grid;place-items:center;font-size:14px;letter-spacing:0}
+.tnmv{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:baseline}
+.tnmn{font-size:18px;font-weight:600;color:#FFFFFF;line-height:1.25}
+.tnmn small{font-weight:400;color:#A8A096;font-size:14px}
+.tnmr{font-size:16px;color:#E2B85C;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tnmr small{color:#A8A096;font-size:13px}
+.tntags{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap}
+.tntags span{font-size:12px;padding:2px 9px;border-radius:999px;background:#3A3226;color:#F1D28A}
+.tnwait{color:#CFC6BA!important}
+.phone .tnsheet .shtop h2{font-size:30px}
 `;

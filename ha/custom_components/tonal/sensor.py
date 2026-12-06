@@ -143,7 +143,8 @@ class Ready(Base):
 
 def _tile(t: dict[str, Any]) -> dict[str, Any]:
     return {"title": t.get("title") or "", "minutes": round((t.get("duration") or 0) / 60), "target": (t.get("targetArea") or "").title(),
-            "type": t.get("type") or "", "completed": bool(t.get("completed")), "level": (t.get("level") or "").title()}
+            "type": t.get("type") or "", "completed": bool(t.get("completed")), "level": (t.get("level") or "").title(),
+            "workout_id": t.get("workoutId") or ""}
 
 
 class Plan(Base):
@@ -173,4 +174,5 @@ class Plan(Base):
     @property
     def extra_state_attributes(self):
         today = dt_util.now().date().isoformat()
-        return {"days": [d for d in self._days() if d["date"] >= today][:8]}
+        # the full workout (blocks, movements, sets, reps) for today's and the next program workout, by workout_id
+        return {"days": [d for d in self._days() if d["date"] >= today][:8], "workouts": self.d.get("workouts") or {}}
