@@ -1801,4 +1801,34 @@ button[disabled]{cursor:not-allowed}
 .home.hy .hyf>.f-del .ed{gap:6px}
 .home.hy .hyf>.f-del .edh.sm{font-size:30px;line-height:1.08;margin:0}
 .home.hy .hyf>.f-del .edart,.home.hy .hyf>.f-del .edbox{max-height:64px;width:auto}
+
+/* One delivery on its way: the app's own colours, a countdown, and where the order is */
+.ed.eddel.dhero{position:relative;overflow:hidden;color:#FFFFFF;box-shadow:none;gap:10px;padding:20px 24px;isolation:isolate}
+.dhero.gh{background:linear-gradient(135deg,#FF8A00 0%,#F6532E 62%,#E8343E 100%)}
+.dhero.dd{background:linear-gradient(135deg,#FF3008 0%,#D91400 100%)}
+.dhero.ic{background:linear-gradient(135deg,#0AAD0A 0%,#087F23 100%)}
+.dhero.gen{background:linear-gradient(135deg,#6E4A33 0%,#4A3224 100%)}
+.dhero.in{filter:saturate(.85)}
+.dhero .dbag{position:absolute;right:-6px;bottom:-14px;width:150px;height:150px;color:#FFFFFF;z-index:-1}
+.dhero .dtop{display:flex;align-items:center;gap:10px;min-width:0}
+.dhero .dapp{background:#FFFFFF;color:#E8432F;font-weight:800;font-size:13px;letter-spacing:.02em;padding:4px 11px;border-radius:999px;flex:none}
+.dhero.dd .dapp{color:#D91400}.dhero.ic .dapp{color:#087F23}.dhero.gen .dapp{color:#6E4A33}
+.dhero .dplace{font-size:15px;font-weight:600;opacity:.95;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dhero .dmain{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;line-height:1}
+.dhero .dbig{font-family:var(--sans,inherit);font-size:52px;font-weight:800;letter-spacing:-.02em}
+.dhero .dunit{font-size:22px;font-weight:700;margin-right:6px}
+.dhero .dsub{font-size:17px;font-weight:600;opacity:.95;flex-basis:100%;margin-top:4px}
+.dhero .dsteps{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;font-size:12px;font-weight:600}
+.dhero .dsteps span{display:flex;flex-direction:column;gap:6px;opacity:.6}
+.dhero .dsteps span i{height:6px;border-radius:999px;background:rgba(255,255,255,.35)}
+.dhero .dsteps span.done{opacity:.95}.dhero .dsteps span.done i{background:#FFFFFF}
+.dhero .dsteps span.now{opacity:1}.dhero .dsteps span.now i{background:linear-gradient(90deg,#FFFFFF 0 50%,rgba(255,255,255,.35) 50%);background-size:200% 100%;animation:dpulse 2.4s linear infinite}
+@keyframes dpulse{from{background-position:100% 0}to{background-position:0 0}}
+@media (prefers-reduced-motion: reduce){.dhero .dsteps span.now i{animation:none;background:#FFFFFF}}
+.dhero .dacts{display:flex;gap:10px;margin-top:2px}
+.dhero .dbtn{font:inherit;font-size:15px;font-weight:700;border-radius:999px;padding:9px 18px;background:transparent;color:#FFFFFF;box-shadow:inset 0 0 0 2px rgba(255,255,255,.85);border:0;cursor:pointer}
+.dhero .dbtn.solid{background:#FFFFFF;color:#E8432F;box-shadow:none}
+.dhero.dd .dbtn.solid{color:#D91400}.dhero.ic .dbtn.solid{color:#087F23}.dhero.gen .dbtn.solid{color:#6E4A33}
+.dhero .dbtn:disabled{opacity:.6}
+.dhero .cmdn{color:#FFFFFF}
 `;
