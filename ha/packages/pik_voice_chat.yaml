@@ -18,3 +18,29 @@ template:
           satellite: "{{ trigger.event.data.entity_id | default('') }}"
           heard: "{{ trigger.event.data.stt_text | default('') }}"
           said: "{{ trigger.event.data.tts_text | default('') }}"
+
+# Pik's voice through the kitchen Echo Show 5 (Tyler, 2026-12-05: the Bluetooth speaker made it choppy).
+# The screen's own "send TTS to an Alexa device" option is refused for its non-admin user, so Home Assistant
+# speaks the answer itself: whenever the kitchen screen's TTS output is set to the Echo Show 5, each answer
+# Pik gives on the screen is spoken by the Echo (in Alexa's voice, no chime). Set the output back to
+# "Browser" to have the screen speak again.
+automation:
+  - id: pik_voice_on_echo
+    alias: "Pik: answers spoken by the kitchen Echo Show 5"
+    mode: queued
+    max: 3
+    triggers:
+      - trigger: state
+        entity_id: sensor.pik_voice_chat
+    conditions:
+      - "{{ trigger.from_state is not none and trigger.from_state.state not in ['unknown', 'unavailable'] }}"
+      - "{{ trigger.to_state.attributes.satellite in ['', 'assist_satellite.kitchen_screen'] }}"
+      - "{{ trigger.to_state.attributes.said | default('', true) | length > 0 }}"
+      - "{{ 'Echo Show 5' in states('select.kitchen_screen_tts_output') }}"
+    actions:
+      - action: notify.send_message
+        target:
+          entity_id: notify.tyler_s_echo_show_5_speak
+        data:
+          message: >-
+            {{ trigger.to_state.attributes.said | regex_replace('[*_#`>~]', '') | regex_replace('\[([^\]]*)\]\([^)]*\)', '\\1') | truncate(900) }}
