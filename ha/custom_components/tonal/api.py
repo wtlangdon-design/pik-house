@@ -25,6 +25,7 @@ class TonalClient:
         self._moves: dict[str, dict[str, Any]] = {}
         self._moves_at = 0.0
         self._workouts: dict[str, dict[str, Any]] = {}
+        self._days: dict[str, dict[str, Any]] = {}
 
     async def _auth(self) -> None:
         body: dict[str, Any]
@@ -77,6 +78,14 @@ class TonalClient:
                 out[key] = await self.get(path, hdr)
             except Exception:  # one endpoint failing shouldn't blank the others
                 out[key] = None
+        # Tonal's calendar starts at today's date in UTC, so from 4 pm in California today's workout drops
+        # off it; keep the days already seen until the local day is over
+        for d in (out.get("calendar") or {}).get("dailySchedules") or []:
+            if isinstance(d, dict) and d.get("date"):
+                self._days[d["date"]] = d
+        self._days = {k: v for k, v in self._days.items() if not today or k >= today}
+        if self._days:
+            out["calendar"] = {**(out.get("calendar") or {}), "dailySchedules": [self._days[k] for k in sorted(self._days)]}
         try:
             out["workouts"] = await self._plan_details(out.get("calendar"), today)
         except Exception:  # the full workout is a nice-to-have; never blank the rest for it
