@@ -1,0 +1,68 @@
+# Live delivery status from the delivery app's own notification.
+#
+# While a Grubhub (or Instacart / DoorDash) order is coming, the app keeps a notification up on the
+# kitchen screen and the phone and rewrites it as the order moves (being made, picked up, arriving at…).
+# The Home Assistant app's "Active notification count" sensor carries every notification that's up right
+# now, and it refreshes whenever the app reports its sensors, so the hub keeps seeing the newest text
+# until the notification goes away. This package picks out the delivery app's notification and keeps the
+# delivery card on the house screen up to date: status, arrival time, delivered.
+#
+# Needs: the "Active notification count" sensor on (it is, for the screen and Tyler's phone) and the
+# Home Assistant app's notification access on each device (already granted).
+
+template:
+  - sensor:
+      - name: "Pik delivery live"
+        unique_id: pik_delivery_live
+        icon: mdi:moped
+        state: >-
+          {% set apps = states('input_text.pik_delivery_apps').replace(' ', '').split(',') %}
+          {% set ns = namespace(app='', title='', text='', at=0) %}
+          {% for s in [states.sensor.apolosign_calendar_active_notification_count, states.sensor.home_assistant_hub_active_notification_count] if s %}
+            {% for k, v in s.attributes.items() %}
+              {% for p in apps if p and k.startswith(p ~ '_') %}
+                {% if k.endswith('android.title') and v %}{% set ns.app = p %}{% set ns.title = v | string %}{% endif %}
+                {% if (k.endswith('android.bigText') or k.endswith('android.text')) and v and p == ns.app %}{% set ns.text = v | string %}{% endif %}
+              {% endfor %}
+            {% endfor %}
+          {% endfor %}
+          {{ (ns.app ~ '|' ~ ns.title ~ '|' ~ ns.text)[:250] if ns.app else 'none' }}
+
+automation:
+  - id: pik_delivery_live_card
+    alias: "Pik: delivery card follows the app's live notification"
+    mode: queued
+    max: 10
+    triggers:
+      - trigger: state
+        entity_id: sensor.pik_delivery_live
+    conditions:
+      - "{{ trigger.to_state.state not in ['none', 'unknown', 'unavailable', ''] and trigger.to_state.state != trigger.from_state.state }}"
+    actions:
+      - variables:
+          parts: "{{ trigger.to_state.state.split('|') }}"
+          pkg: "{{ parts[0] }}"
+          title: "{{ parts[1] | default('') }}"
+          text: "{{ parts[2:] | join('|') }}"
+          app: "{{ {'com.instacart.client': 'Instacart', 'com.grubhub.android': 'Grubhub', 'com.dd.doordash': 'DoorDash'}.get(pkg, pkg.split('.')[1] | title) }}"
+          eta: >-
+            {% set t = (title ~ ' ' ~ text) | regex_findall('(?i)(\d{1,2}:\d{2}\s?(?:[ap]\.?m\.?)?(?:\s?[-–]\s?\d{1,2}:\d{2}\s?(?:[ap]\.?m\.?)?)?)') %}
+            {% set m = (title ~ ' ' ~ text) | regex_findall('(?i)(\d{1,3})\s?(?:-|–|to)?\s?(\d{1,3})?\s?min') %}
+            {% if t %}{{ t[0] | upper }}{% elif m %}{{ (now() + timedelta(minutes=(m[0][0]) | int)).strftime('%-I:%M %p') }}{% endif %}
+          done: "{{ (title ~ ' ' ~ text) is search('(?i)delivered|dropped off|left at|enjoy your') }}"
+          link: 'sensor.pik_delivery_map_link'
+          recent: "{{ states(link) == app and state_attr(link, 'at') and (now() - as_datetime(state_attr(link, 'at'))).total_seconds() < 10800 }}"
+      - action: script.feed_post
+        data:
+          id: "delivery-{{ app | slugify }}"
+          title: >-
+            {{ app ~ (': delivered' if done else (': arriving ' ~ eta if eta else ': ' ~ (title or 'order update'))) }}
+          category: door
+          label: "{{ app }} · {{ title | truncate(60) }}"
+          # keep the restaurant from the order email, so the tile still names it; then what the app says now
+          detail: >-
+            {{ (state_attr(link, 'subject') ~ '. ' if recent else '') ~ text | truncate(160) }}
+          primary_label: Live map
+          primary_open: "{{ state_attr(link, 'url') if recent else '' }}"
+          secondary_label: Dismiss
+          expires_hours: 3
