@@ -1856,6 +1856,7 @@ button[disabled]{cursor:not-allowed}
 .amb .story .kicker,.amb .plantstory .pright>.h1{padding-right:190px;box-sizing:border-box}
 
 /* No empty space at the foot of a column: whatever tile is last stretches to the bottom */
-.home.hy .hyf>.slot:last-child,.home.hy .hym>.slot:last-child,.home.hy .hyr>.slot:last-child{flex-grow:1!important;min-height:0}
-.home.hy .hyf>.slot:last-child>.ed,.home.hy .hym>.slot:last-child>.ed,.home.hy .hyr>.slot:last-child>.ed{height:100%;box-sizing:border-box}
+/* (the right column already has its own filler, the weather tile; the small tiles there keep their size) */
+.home.hy .hyf>.slot:last-child,.home.hy .hym>.slot:last-child{flex-grow:1!important;min-height:0}
+.home.hy .hyf>.slot:last-child>.ed,.home.hy .hym>.slot:last-child>.ed{height:100%;box-sizing:border-box}
 `;
