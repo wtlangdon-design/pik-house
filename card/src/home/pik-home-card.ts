@@ -2740,7 +2740,8 @@ ${this.cmdNote("light:" + id, "insheet")}
     if (smokeOn) acts.push("smoker");
     if (tripSoon) acts.push("trip");
     if (this.deliveries().length) acts.push("deliveries");
-    if (dry) acts.push("plants");
+    // nobody waters after wine time: in the evening dry plants stay in the middle column and the cellar takes the big spot
+    if (dry && !this.wineTime) acts.push("plants");
     if (this.dinnersScore() >= 5) acts.push("dinners");
     const edit: string[] = [];
     if (this.hikes().length && !this.hikes().every((h) => h.done) && this.hikeDoable()) edit.push("hikes");
