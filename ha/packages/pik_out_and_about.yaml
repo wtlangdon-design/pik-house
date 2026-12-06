@@ -87,6 +87,8 @@ template:
         event_type: imap_content
     conditions:
       - "{{ (trigger.event.data.sender ~ ' ' ~ trigger.event.data.subject) is search('(?i)instacart|doordash|grubhub') }}"
+      # order emails only: a password-reset or terms email from the same sender must never become a "Live map" link
+      - "{{ trigger.event.data.subject | default('') is search('(?i)order|deliver|on (its|the) way|arriv|driver|shopper') }}"
     sensor:
       - name: "Pik delivery map link"
         unique_id: pik_delivery_map_link
@@ -100,6 +102,10 @@ template:
             {{ (t or urls) | first | default('') }}
           at: "{{ now().isoformat() }}"
           subject: "{{ trigger.event.data.subject | default('') | truncate(120) }}"
+          # Grubhub: "Your food should arrive between 5:55pm – 6:10pm." (also "arrive by 6:10pm")
+          eta: >-
+            {% set m = trigger.event.data.text | default('', true) | regex_findall('(?i)arrive (?:between|by|around|at)\s+(\d{1,2}:\d{2}\s?[ap]\.?m\.?)(?:\s*(?:[-–—]|and|to)\s*(\d{1,2}:\d{2}\s?[ap]\.?m\.?))?') %}
+            {% if m %}{% set a = m[0][0] | replace('.', '') | replace(' ', '') | upper %}{% set b = m[0][1] | replace('.', '') | replace(' ', '') | upper %}{{ (a[:-2] ~ '–' ~ b[:-2] ~ ' ' ~ b[-2:]) if b and a[-2:] == b[-2:] else (a[:-2] ~ ' ' ~ a[-2:] ~ ('–' ~ b[:-2] ~ ' ' ~ b[-2:] if b else '')) }}{% endif %}
   - sensor:
       - name: "RNO parking summary"
         unique_id: rno_parking_summary
@@ -127,7 +133,9 @@ automation:
       - action: script.feed_post
         data:
           id: "delivery-{{ app | slugify }}"
-          title: "{{ app }}: order on the way"
+          title: >-
+            {% set eta = state_attr('sensor.pik_delivery_map_link', 'eta') | default('', true) %}
+            {{ app }}: {{ 'arriving ' ~ eta if eta else 'order on the way' }}
           category: door
           label: "{{ app }} · order"
           detail: "{{ state_attr('sensor.pik_delivery_map_link', 'subject') }}"
