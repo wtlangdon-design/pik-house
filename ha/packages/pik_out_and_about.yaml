@@ -89,6 +89,8 @@ template:
       - "{{ (trigger.event.data.sender ~ ' ' ~ trigger.event.data.subject) is search('(?i)instacart|doordash|grubhub') }}"
       # order emails only: a password-reset or terms email from the same sender must never become a "Live map" link
       - "{{ trigger.event.data.subject | default('') is search('(?i)order|deliver|on (its|the) way|arriv|driver|shopper') }}"
+      # after-the-fact mail (the receipt, "delivered", a rating ask) keeps the order's own link and arrival window
+      - "{{ trigger.event.data.subject | default('') is not search('(?i)receipt|delivered|complete|rate |rating|review|how was|survey|refund|adjust|charged|final total') }}"
     sensor:
       - name: "Pik delivery map link"
         unique_id: pik_delivery_map_link
@@ -130,6 +132,9 @@ automation:
       - "{{ state_attr('sensor.pik_delivery_map_link', 'url') | default('', true) | length > 10 }}"
       # a reload or restart replays the old email: only a newly arrived one counts
       - "{{ trigger.from_state is not none and trigger.from_state.state not in ['unavailable', 'unknown'] }}"
+      # only the order confirmation starts the card: a later status email must not set it back to "order placed"
+      # (2026-12-06: an Instacart email mid-shop and the receipt after drop-off both did)
+      - "{{ state_attr('sensor.pik_delivery_map_link', 'subject') | default('', true) is search('(?i)confirm|thanks for your|order (is |was )?placed|received your order|scheduled|order from') }}"
     actions:
       - variables:
           app: "{{ states('sensor.pik_delivery_map_link') }}"
