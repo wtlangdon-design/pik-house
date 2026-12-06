@@ -10,6 +10,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.util import dt as dt_util
 
 from .api import TonalAuthError, TonalClient
 from .const import DOMAIN, SCAN_MINUTES
@@ -23,7 +24,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     async def update():
         try:
-            return await client.snapshot()
+            return await client.snapshot(dt_util.now().date().isoformat())
         except TonalAuthError as err:
             raise ConfigEntryAuthFailed(str(err)) from err
         except Exception as err:  # network, Tonal down
