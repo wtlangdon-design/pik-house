@@ -443,7 +443,9 @@ export class PikHomeCard extends LitElement {
   private measure(): void {
     const r = this.isConnected ? this.getBoundingClientRect() : null;
     const w = window.innerWidth - (r ? Math.max(0, r.left) : 0);
-    const h = window.innerHeight - (r ? Math.max(0, r.top + (window.scrollY || 0)) : 0);
+    // the visible height (the kitchen screen's WebView can report more than it shows), less a few pixels of air
+    const vh = Math.min(window.innerHeight, window.visualViewport ? window.visualViewport.height : window.innerHeight);
+    const h = vh - (r ? Math.max(0, r.top + (window.scrollY || 0)) : 0) - 8;
     const narrow = w < 900;
     if (narrow !== this.narrow) { this.narrow = narrow; this.requestUpdate(); }
     const z = narrow ? 1 : Math.min(2, w / 1280, Math.max(0.5, h / 800));
@@ -608,6 +610,8 @@ export class PikHomeCard extends LitElement {
   // ---------------- ticking, idle, voice ----------------
 
   private tick(): void {
+    // the app bar can appear after the card first measured itself (the WebView settles late): check again
+    this.measure();
     this.cmds.check();
     this.now = Date.now();
     const idle = (this.now - this.touched) / 1000;
