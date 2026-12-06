@@ -3453,6 +3453,7 @@ ${p.reading && p.target ? html`<span class="edtrack" aria-hidden="true"><i style
    */
   private edDeliveries(): TemplateResult {
     const ds = this.deliveries();
+    if (ds.length === 1) return this.edDeliveryHero(ds[0]);
     const done = ds.filter((f) => this.isDelivered(f)), coming = ds.filter((f) => !this.isDelivered(f));
     const eb = !ds.length ? "Deliveries" : !done.length ? "On the way · " + coming.length : !coming.length ? "Delivered · " + done.length : "Deliveries · " + ds.length;
     const num = (n: number) => (n === 1 ? "One" : n === 2 ? "Two" : String(n));
@@ -3478,6 +3479,36 @@ ${this.cmds.get(key) ? this.cmdNote(key) : nothing}</div>`;
 <span class="edeb">${eb}</span>
 ${head}
 <div class="eddrows" role="list">${coming.concat(done).map(row)}</div></div>`;
+  }
+  /** One order on its way: the tile takes on the delivery app's own colours, with a countdown to the
+   *  arrival window and where the order is (ordered, being made, on the way, delivered). */
+  private edDeliveryHero(f: FeedRow): TemplateResult {
+    const app = f.title.split(":")[0].trim() || "Delivery";
+    const brand = /grubhub/i.test(app) ? "gh" : /doordash/i.test(app) ? "dd" : /instacart/i.test(app) ? "ic" : "gen";
+    const place = (f.detail.match(/your (.{2,60}?) order/i) || [])[1] || "";
+    const arrived = this.isDelivered(f), key = "feed:" + f.uid;
+    const text = (f.title + " " + f.detail).toLowerCase();
+    const stage = arrived ? 3 : /on (its|the) way|picked up|heading (to|your)|driver|dasher|out for delivery|almost there|nearby/.test(text) ? 2 : 1;
+    // "arriving 5:55–6:10 PM" → minutes until the window opens
+    const eta = (f.title.match(/arriving (.+?)\.?$/i) || [])[1] || "";
+    const at = (hm: string, ap: string): number => { const [h, m] = hm.split(":").map(Number); const d = new Date(this.now); d.setHours((h % 12) + (/p/i.test(ap) ? 12 : 0), m || 0, 0, 0); return d.getTime(); };
+    const w = eta.match(/(\d{1,2}:\d{2})\s*(?:(AM|PM))?(?:\s*[–-]\s*(\d{1,2}:\d{2}))?\s*(AM|PM)?/i);
+    const start = w ? at(w[1], w[2] || w[4] || "PM") : NaN, end = w && w[3] ? at(w[3], w[4] || "PM") : start;
+    const mins = isFinite(start) ? Math.round((start - this.now) / 60000) : NaN;
+    const big = arrived ? "It's here" : !isFinite(mins) ? "On its way" : mins > 1 ? String(mins) : this.now <= end + 5 * 60000 ? "Any minute" : "Running late";
+    const unit = !arrived && isFinite(mins) && mins > 1 ? (mins === 1 ? "min" : "min") : "";
+    const sub = arrived ? (place ? place + " was delivered." : "Your order was delivered.") : eta ? "Arriving " + eta : "Arrival time coming";
+    const steps = ["Ordered", "Being made", "On the way", "Delivered"];
+    const clear = (doing: string, ok: string) => { this.log("deliveries", "tap"); this.act(key, doing, ok, "todo", "update_item", { item: f.uid, status: "completed" }, { entity_id: this.C.feed_list }, { fail: "Couldn't update the list", retry: true }); };
+    return html`<div class=${"ed eddel dhero " + brand + (arrived ? " in" : "")}>
+<svg class="dbag" viewBox="0 0 120 120" aria-hidden="true">${svg`<path d="M30 46 H90 L84 108 H36 Z" fill="currentColor" opacity=".16"></path><path d="M44 46 V36 a16 16 0 0 1 32 0 V46" fill="none" stroke="currentColor" stroke-width="5" opacity=".16"></path><path d="M50 20 q-6 -8 0 -14 M60 22 q-6 -9 0 -17 M70 20 q-6 -8 0 -14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" opacity=".22"></path>`}</svg>
+<div class="dtop"><span class="dapp">${app}</span><span class="dplace" title=${place}>${place || "Your order"}</span></div>
+<div class="dmain"><b class="dbig">${big}</b>${unit ? html`<span class="dunit">${unit}</span>` : nothing}<span class="dsub">${sub}</span></div>
+<div class="dsteps" role="list" aria-label=${"Order status: " + steps[stage]}>${steps.map((t, i) => html`<span role="listitem" class=${i < stage ? "dk" : i === stage ? "dn" : ""}><i></i>${t}</span>`)}</div>
+<div class="dacts">${!arrived && f.open ? html`<button type="button" class="dbtn solid" @click=${() => { this.log("deliveries", "open"); window.open(f.open, "_blank", "noopener"); }}>Live map</button>` : nothing}${arrived
+      ? html`<button type="button" class="dbtn solid" ?disabled=${this.cmds.busy(key)} @click=${() => clear("Clearing it", "Cleared")}>Got it</button>`
+      : html`<button type="button" class="dbtn" ?disabled=${this.cmds.busy(key)} @click=${() => clear("Marking it received", "Marked received")}>It's here</button>`}</div>
+${this.cmds.get(key) ? this.cmdNote(key) : nothing}</div>`;
   }
   private edParcel(): TemplateResult {
     return html`<svg class="edparcel" viewBox="0 0 120 100" aria-hidden="true">${svg`<path d="M20 34 L60 16 L100 34 L100 78 L60 96 L20 78 Z" fill="#E9C99D"></path><path d="M20 34 L60 52 L100 34" fill="none" stroke="#C99A69" stroke-width="2"></path><path d="M60 52 V96" stroke="#C99A69" stroke-width="2"></path><path d="M40 25 L80 43 V58" fill="none" stroke="#F6E6CC" stroke-width="7"></path>`}</svg>`;
