@@ -9,10 +9,18 @@ script:
     alias: "Kitchen screen: put on Judy Justice"
     description: >-
       Opens Judy Justice in the Prime Video app on the kitchen screen. Use it whenever either of them
-      asks to watch or put on Judy Justice (or "Judy"). Prime Video starts the next episode. You can't
-      see the screen, so don't say it's playing: say "Starting Judy Justice on the screen."
+      asks to watch or put on Judy Justice (or "Judy"). Prime Video starts the next episode. If they want to
+      pick an episode themselves ("show me the episodes", "let me choose one"), pass choose: true and it opens
+      the show's page with its episode list instead. You can't see the screen, so don't say it's playing: say
+      "Starting Judy Justice on the screen." or "Judy Justice's episodes are up on the screen."
     icon: mdi:gavel
     mode: single
+    fields:
+      choose:
+        description: true to open the show's page and episode list instead of starting the next episode
+        example: false
+        selector:
+          boolean:
     sequence:
       - if: "{{ state_attr('sensor.apolosign_calendar_media_session', 'playback_state_com.amazon.mp3') == 'Playing' }}"
         then:
@@ -27,7 +35,7 @@ script:
               - message: command_activity
                 data:
                   intent_action: android.intent.action.VIEW
-                  intent_uri: "https://watch.amazon.com/watch?asin=B09HGGZD49&territory=US"
+                  intent_uri: "https://watch.amazon.com/{{ 'detail' if choose | default(false) | bool else 'watch' }}?asin=B09HGGZD49&territory=US"
                   intent_package_name: com.amazon.avod.thirdpartyclient
 
   screen_watch_prime_video:
@@ -38,8 +46,9 @@ script:
       "Prime Video", from an amazon.com/gp/video/detail/<ASIN> or primevideo.com/detail link; use the
       show's or movie's own page, not a single episode's. Then call this with that asin and the title.
       For Judy Justice use screen_watch_judy_justice. You can't see the screen and some titles need to
-      be bought or rented, so never say it's playing: say "Starting <title> on the screen." If you can't
-      find the ID, use screen_open_prime_video and say so.
+      be bought or rented, so never say it's playing: say "Starting <title> on the screen." If they want to
+      pick an episode or season themselves, pass choose: true: it opens the title's page with its episode
+      list instead. If you can't find the ID, use screen_open_prime_video and say so.
     icon: mdi:movie-open-play
     mode: single
     fields:
@@ -49,6 +58,11 @@ script:
         example: B09HGGZD49
         selector:
           text:
+      choose:
+        description: true to open the title's page and episode list instead of starting it
+        required: false
+        selector:
+          boolean:
       title:
         description: The show or movie's name, for the record.
         required: false
@@ -70,7 +84,7 @@ script:
               - message: command_activity
                 data:
                   intent_action: android.intent.action.VIEW
-                  intent_uri: "https://watch.amazon.com/watch?asin={{ asin | upper }}&territory=US"
+                  intent_uri: "https://watch.amazon.com/{{ 'detail' if choose | default(false) | bool else 'watch' }}?asin={{ asin | upper }}&territory=US"
                   intent_package_name: com.amazon.avod.thirdpartyclient
 
   screen_open_prime_video:
