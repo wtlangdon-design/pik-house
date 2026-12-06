@@ -2511,6 +2511,8 @@ ${talking && !this.hy ? this.stage(pikCls, side) : nothing}
     const now = this.now;
     return feed.filter((f) => {
       if (f.fid.startsWith("cal-") || /^on both calendars:/i.test(f.title)) return false;
+      // the morning "Today: …" summary repeats the calendar rows right above it
+      if (f.fid === "today-plans") return false;
       if (has("outside") && f.topic === "weather") return false;
       if (has("hikes") && /\bhikes?\b|\btrail\b/i.test(f.title)) return false;
       if (has("dinners") && /\bdinners?\b|\bthaw\b/i.test(f.title)) return false;
