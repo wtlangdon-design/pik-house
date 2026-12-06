@@ -27,12 +27,50 @@ script:
             intent_uri: "https://watch.amazon.com/watch?asin=B09HGGZD49&territory=US"
             intent_package_name: com.amazon.avod.thirdpartyclient
 
+  screen_watch_prime_video:
+    alias: "Kitchen screen: watch something on Prime Video"
+    description: >-
+      Starts a specific show or movie in Prime Video on the kitchen screen. First find its Prime Video ID
+      (the ASIN, 10 characters starting with B0, e.g. B09HGGZD49) with a web search for the title plus
+      "Prime Video", from an amazon.com/gp/video/detail/<ASIN> or primevideo.com/detail link; use the
+      show's or movie's own page, not a single episode's. Then call this with that asin and the title.
+      For Judy Justice use screen_watch_judy_justice. You can't see the screen and some titles need to
+      be bought or rented, so never say it's playing: say "Starting <title> on the screen." If you can't
+      find the ID, use screen_open_prime_video and say so.
+    icon: mdi:movie-open-play
+    mode: single
+    fields:
+      asin:
+        description: The Prime Video ID of the show or movie (10 characters, starts with B0).
+        required: true
+        example: B09HGGZD49
+        selector: { text: {} }
+      title:
+        description: The show or movie's name, for the record.
+        required: false
+        selector: { text: {} }
+    sequence:
+      - condition: template
+        value_template: "{{ asin | default('') | upper | regex_match('^B0[A-Z0-9]{8}$') }}"
+      - if: "{{ state_attr('sensor.apolosign_calendar_media_session', 'playback_state_com.amazon.mp3') == 'Playing' }}"
+        then:
+          - action: notify.mobile_app_apolosign_calendar
+            data: { message: command_media, data: { media_command: pause, media_package_name: com.amazon.mp3 } }
+      - action: notify.mobile_app_apolosign_calendar
+        data:
+          message: command_activity
+          data:
+            intent_action: android.intent.action.VIEW
+            # the "watch" link starts the title (a show's next episode), as tested with Judy Justice
+            intent_uri: "https://watch.amazon.com/watch?asin={{ asin | upper }}&territory=US"
+            intent_package_name: com.amazon.avod.thirdpartyclient
+
   screen_open_prime_video:
     alias: "Kitchen screen: open Prime Video"
     description: >-
-      Opens the Prime Video app on the kitchen screen. Use it when they ask to watch something on
-      Prime Video other than Judy Justice. You can't see the screen: say "I've asked the screen to open
-      Prime Video."
+      Opens the Prime Video app on the kitchen screen. Use it when they ask to open Prime Video without
+      naming a title, or when you couldn't find a title's Prime Video ID. You can't see the screen: say
+      "I've asked the screen to open Prime Video."
     icon: mdi:television-play
     mode: single
     sequence:
