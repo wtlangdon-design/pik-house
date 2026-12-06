@@ -1484,7 +1484,7 @@ ${temps.length ? html`<div class="tile smoke" style="border-radius: 26px"><span 
 
   private sfoot(list: Story[], i: number, dark: boolean): TemplateResult {
     return html`<div class="sfoot" style=${"color: " + (dark ? "#C9D3D6" : "#7A6C5E")}>
-<button type="button" class=${"shome" + (dark ? " dk" : "")} @click=${(ev: Event) => { ev.stopPropagation(); this.wake(); }}><span aria-hidden="true">‹</span>Home</button>
+<button type="button" class=${"shome" + (dark ? " dk" : "")} @click=${(ev: Event) => { ev.stopPropagation(); this.wake(); }}>Home<span aria-hidden="true">×</span></button>
 <span style="display: flex; align-items: center; gap: 14px"><span class="sdots">${list.map((_s, k) => html`<i class=${k === i ? "on" : ""}></i>`)}</span>
 ${list.length > 1 ? html`<button type="button" class="skip" @click=${(ev: Event) => { ev.stopPropagation(); this.log(list[i].topic, "skip"); this.advanceStory(); this.requestUpdate(); }}>Next ›</button>` : nothing}</span></div>`;
   }

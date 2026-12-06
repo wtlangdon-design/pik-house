@@ -1849,4 +1849,8 @@ button[disabled]{cursor:not-allowed}
 .hym.tight .edweek .edwlist>span:first-child{border-bottom:none!important;padding-bottom:0!important;white-space:nowrap!important}
 /* No "open this" prompts on tiles: every tile opens when tapped, and everyone knows it */
 .edlink,.edchev,.hyx,.edwk,.wklink{display:none!important}
+
+/* Opened pages: a clear way home, top right where everyone looks for an ×, big enough to hit from across the kitchen */
+.shome{position:absolute!important;top:18px;right:22px;z-index:30;height:56px!important;padding:0 18px 0 24px!important;font-size:18px!important;gap:10px!important;box-shadow:0 2px 10px rgba(42,34,27,.18)}
+.shome span{font-size:28px!important;margin-top:-3px}
 `;
