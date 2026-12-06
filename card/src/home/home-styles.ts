@@ -1841,4 +1841,12 @@ button[disabled]{cursor:not-allowed}
 .hym>.m-plants .edbar>span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hym>.m-plants .edwbtn{display:none!important}
 .hym>.m-plants .edh{font-size:24px!important;line-height:1.1}
+
+/* The calendar never shrinks past the next plan: when the middle column is tight, the list keeps its first line */
+.hym.tight .edweek .edwlist{display:flex!important;flex:0 0 auto}
+.hym.tight .edweek .edwlist>span:nth-child(n+2),.hym.tight .edweek .edwlist .more{display:none!important}
+.hym.tight .edweek .edwlist>span:first-child em{-webkit-line-clamp:1!important;white-space:nowrap!important;display:block!important;overflow:hidden;text-overflow:ellipsis}
+.hym.tight .edweek .edwlist>span:first-child{border-bottom:none!important;padding-bottom:0!important;white-space:nowrap!important}
+/* No "open this" prompts on tiles: every tile opens when tapped, and everyone knows it */
+.edlink,.edchev,.hyx,.edwk,.wklink{display:none!important}
 `;
