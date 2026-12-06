@@ -1794,4 +1794,11 @@ button[disabled]{cursor:not-allowed}
 .tntags span{font-size:12px;padding:2px 9px;border-radius:999px;background:#3A3226;color:#F1D28A}
 .tnwait{color:#CFC6BA!important}
 .phone .tnsheet .shtop h2{font-size:30px}
+
+/* Deliveries: no live map to show, so the tile is only as tall as its rows; the other feature takes the rest */
+.home.hy .hyf>.f-del{flex:0 0 auto!important}
+.home.hy .hyf:has(>.f-del)>.slot:not(.f-del){flex:1 1 0!important;min-height:0}
+.home.hy .hyf>.f-del .ed{gap:6px}
+.home.hy .hyf>.f-del .edh.sm{font-size:30px;line-height:1.08;margin:0}
+.home.hy .hyf>.f-del .edart,.home.hy .hyf>.f-del .edbox{max-height:64px;width:auto}
 `;
