@@ -64,18 +64,31 @@ template:
       - name: "Pik delivery live"
         unique_id: pik_delivery_live
         icon: mdi:moped
+        # The sensor's keys look like "android.title_com.grubhub.android_-961626705" (field_package_id), with
+        # "com.grubhub.android_-961626705_channel_id" / "_post_time" alongside. Grubhub also posts ads
+        # ("Hurry! Order again") on its marketing channel; only order news counts.
         state: >-
           {% set apps = states('input_text.pik_delivery_apps').replace(' ', '').split(',') %}
-          {% set ns = namespace(app='', title='', text='', at=0) %}
+          {% set ns = namespace(best='none', at=0) %}
           {% for s in [states.sensor.apolosign_calendar_active_notification_count, states.sensor.home_assistant_hub_active_notification_count] if s %}
-            {% for k, v in s.attributes.items() %}
-              {% for p in apps if p and k.startswith(p ~ '_') %}
-                {% if k.endswith('android.title') and v %}{% set ns.app = p %}{% set ns.title = v | string %}{% endif %}
-                {% if (k.endswith('android.bigText') or k.endswith('android.text')) and v and p == ns.app %}{% set ns.text = v | string %}{% endif %}
+            {% set a = s.attributes %}
+            {% for k in a.keys() if k.startswith('android.title_') %}
+              {% set rest = k[14:] %}
+              {% for p in apps if p and rest.startswith(p ~ '_') %}
+                {% set title = a[k] | string %}
+                {% set text = (a.get('android.bigText_' ~ rest) or a.get('android.text_' ~ rest) or '') | string %}
+                {% set chan = a.get(rest ~ '_channel_id', '') | string %}
+                {% set posted = a.get(rest ~ '_post_time', 0) | int(0) %}
+                {% set news = (title ~ ' ' ~ text) is search('(?i)on (its|the) way|out for delivery|arriv|deliver|picked up|driver|courier|being (made|prepared)|preparing|confirmed|ETA|minutes? away|nearby|dropped off|enjoy your') %}
+                {% set ad = chan is search('(?i)appboy|braze|promo|market|offer|deal') or (title ~ ' ' ~ text) is search('(?i)order again|no delivery fees|% off|promo code|deal') %}
+                {% if news and not ad and posted >= ns.at %}
+                  {% set ns.at = posted %}
+                  {% set ns.best = (p ~ '|' ~ title ~ '|' ~ text)[:250] %}
+                {% endif %}
               {% endfor %}
             {% endfor %}
           {% endfor %}
-          {{ (ns.app ~ '|' ~ ns.title ~ '|' ~ ns.text)[:250] if ns.app else 'none' }}
+          {{ ns.best }}
 
 automation:
   - id: pik_delivery_live_card
