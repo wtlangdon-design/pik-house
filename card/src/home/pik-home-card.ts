@@ -3327,7 +3327,18 @@ ${rest.length ? html`<div class="edwlist">${rest.slice(0, 7).map((x) => html`<sp
     const nudge = (d: number) => this.setTemp(d);
     return html`<div class=${"ed edinside" + (act === "heating" ? " heat" : act === "cooling" ? " cool" : "")}><span class="edlb">Inside${act === "heating" ? " · heating" : act === "cooling" ? " · cooling" : ""}</span>
 <div class="edctl"><button type="button" class="edbtn" ?disabled=${!isFinite(sp)} aria-label=${isFinite(sp) ? "Cooler: set to " + (sp - 0.5) + "°" : "Cooler (thermostat unavailable)"} @click=${() => nudge(-0.5)}>−</button><button type="button" class="edread num" aria-label=${isFinite(cur) ? "Thermostat: " + Math.round(cur) + "° inside. More controls" : "Thermostat: no reading. More controls"} @click=${() => this.moreInfo(this.C.thermostat!)}>${isFinite(cur) ? Math.round(cur) + "°" : "—"}</button><button type="button" class="edbtn" ?disabled=${!isFinite(sp)} aria-label=${isFinite(sp) ? "Warmer: set to " + (sp + 0.5) + "°" : "Warmer (thermostat unavailable)"} @click=${() => nudge(0.5)}>+</button></div>
-${this.cmds.get("thermo") ? this.cmdNote("thermo", "dark") : html`<span class="eds num">${isFinite(sp) ? (act === "heating" ? "Heating to " : act === "cooling" ? "Cooling to " : "Set to ") + sp + "°" : na ? "Thermostat unavailable" : "Setpoint unavailable"}</span>`}</div>`;
+${this.cmds.get("thermo") ? this.cmdNote("thermo", "dark") : html`<span class="eds num">${isFinite(sp) ? (act === "heating" ? "Heating to " : act === "cooling" ? "Cooling to " : "Set to ") + sp + "°" : na ? "Thermostat unavailable" : "Setpoint unavailable"}</span>`}
+${this.airLine()}</div>`;
+  }
+  /** The kitchen's air (Ecowitt PM2.5 sensor) as the US AQI word and number, with a coloured dot. */
+  private airLine(): TemplateResult | typeof nothing {
+    const id = (this.C as { air?: string }).air || Object.keys(this.H.states).find((e) => /^sensor\..*pm2_5(_\d+)?$/.test(e) && !/average|battery/.test(e));
+    const s = id ? this.S(id) : undefined;
+    const pm = s ? Number(s.state) : NaN;
+    if (!isFinite(pm)) return nothing;
+    const a = pmAqi(pm);
+    const [word, cls] = a <= 50 ? ["Air good", "good"] : a <= 100 ? ["Air moderate", "mod"] : a <= 150 ? ["Air poor", "poor"] : a <= 200 ? ["Air unhealthy", "bad"] : a <= 300 ? ["Air very unhealthy", "vbad"] : ["Air hazardous", "haz"];
+    return html`<button type="button" class=${"edair " + cls} aria-label=${word + ", AQI " + a + " (" + Math.round(pm) + " µg/m³ fine particles). More detail"} @click=${(ev: Event) => { ev.stopPropagation(); this.moreInfo(id!); }}><i aria-hidden="true"></i>${word}<b class="num">${a}</b></button>`;
   }
   private edOutside(): TemplateResult {
     const w = this.S(this.C.weather);
@@ -3962,6 +3973,13 @@ function moon(now: number): { p: number; path: string; name: string } {
 /** A Tonal program workout's name, readable: "SL: Twelve Weeks to Jacked (Joe) - Part 1/Weeks1-4 - WO13 (W4D1)"
  *  becomes "Twelve Weeks to Jacked · week 4, day 1". */
 /** Program workouts per week, from a session name like "... - WO13 (W4D1)": (13 - 1) / (4 - 1) = 4. */
+/** US EPA AQI (2024 breakpoints) from a PM2.5 reading in µg/m³. */
+function pmAqi(pm: number): number {
+  const c = Math.floor(pm * 10) / 10;
+  const bands: Array<[number, number, number, number]> = [[0, 9.0, 0, 50], [9.1, 35.4, 51, 100], [35.5, 55.4, 101, 150], [55.5, 125.4, 151, 200], [125.5, 225.4, 201, 300], [225.5, 325.4, 301, 500]];
+  for (const [lo, hi, alo, ahi] of bands) if (c <= hi) return Math.round(((ahi - alo) / (hi - lo)) * (Math.max(c, lo) - lo) + alo);
+  return 500;
+}
 function tonalPerWeek(n: string): number {
   const m = n.match(/WO(\d+)\s*\(W(\d+)D(\d+)\)/i);
   if (!m) return 0;
