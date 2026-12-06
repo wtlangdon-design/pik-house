@@ -3359,7 +3359,7 @@ ${gs.length ? html`<svg class="edhouse" viewBox=${`-8 0 ${bw + 16} ${bh}`} role=
 <defs><radialGradient id="lwin" cx="50%" cy="45%" r="70%"><stop offset="0" stop-color="#FFF1C9"></stop><stop offset=".55" stop-color="#FFC861"></stop><stop offset="1" stop-color="#E8962F"></stop></radialGradient></defs>
 <path d=${roof} fill="none" stroke="#C9A97F" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></path>
 <rect x="0" y=${top - 6} width=${bw} height=${bh - top + 4} rx="6" fill="#3A2D20" stroke="#5E4A35" stroke-width="1.5"></rect>
-${gs.map((g, i) => { const c = i % cols, r = Math.floor(i / cols); const x = padX + c * (W + G), y = top + 2 + r * (Hh + G);
+${gs.map((g, i) => { const c = i % cols, r = Math.floor(i / cols); const inRow = Math.min(cols, gs.length - r * cols); const x = padX + ((cols - inRow) * (W + G)) / 2 + c * (W + G), y = top + 2 + r * (Hh + G);
   return svg`<g><title>${g.name}: ${g.on ? g.on + (g.on < g.n ? " of " + g.n : "") + " on" : "off"}</title>${g.on ? svg`<rect x=${x - 3} y=${y - 3} width=${W + 6} height=${Hh + 6} rx="6" fill="#FFC861" opacity=".22"></rect>` : nothing}<rect x=${x} y=${y} width=${W} height=${Hh} rx="3.5" fill=${g.on ? "url(#lwin)" : "#251C14"} stroke=${g.on ? "#FFE3A3" : "#4E3E2E"} stroke-width="1"></rect><path d=${`M${x + W / 2} ${y} V${y + Hh} M${x} ${y + Hh / 2} H${x + W}`} stroke=${g.on ? "rgba(140,80,20,.35)" : "rgba(255,255,255,.05)"} stroke-width="1"></path></g>`; })}`}</svg>` : nothing}</div>`;
   }
   /** Music: compact while idle with the cover and a real play button; the full tile only while something plays. */
