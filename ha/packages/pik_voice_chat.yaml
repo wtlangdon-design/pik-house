@@ -41,7 +41,8 @@ automation:
     conditions:
       - "{{ trigger.from_state is not none and trigger.from_state.state not in ['unknown', 'unavailable'] }}"
       - "{{ trigger.to_state.attributes.satellite in ['', 'assist_satellite.kitchen_screen'] }}"
-      - "{{ trigger.to_state.attributes.said | default('', true) | length > 0 }}"
+      # "." is Pik's way of staying silent (TV or people talking to each other): nothing to say out loud
+      - "{{ trigger.to_state.attributes.said | default('', true) | regex_replace('[^A-Za-z0-9]', '') | length > 0 }}"
       - condition: state
         entity_id: input_boolean.pik_voice_on_echo
         state: "on"

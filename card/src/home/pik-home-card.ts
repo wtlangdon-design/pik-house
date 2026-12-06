@@ -692,7 +692,8 @@ export class PikHomeCard extends LitElement {
     const a = e.attributes as Record<string, unknown>;
     if (a.satellite && a.satellite !== v.satellite) return;
     this.q = String(a.heard || "") || this.q || "";
-    this.a = String(a.said || "");
+    // a reply of just "." means Pik decided it wasn't being spoken to: show nothing
+    this.a = /[A-Za-z0-9]/.test(String(a.said || "")) ? String(a.said) : "";
     this.capIdx = 0;
     if (this.talk === "speak") this.startCaps();
     this.requestUpdate();
