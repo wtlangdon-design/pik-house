@@ -101,10 +101,11 @@ template:
             {% set t = urls | select('search', '(?i)track|status|order|delivery') | list %}
             {{ (t or urls) | first | default('') }}
           at: "{{ now().isoformat() }}"
-          subject: "{{ trigger.event.data.subject | default('') | truncate(120) }}"
+          subject: "{{ trigger.event.data.subject | default('') | regex_replace('\\s+', ' ') | truncate(120) }}"
           # Grubhub: "Your food should arrive between 5:55pm – 6:10pm." (also "arrive by 6:10pm")
+          # Instacart: "Delivery time  Today 1:32pm - 3:02pm" (the app says "Arriving between 1:32pm - 3:02pm")
           eta: >-
-            {% set m = trigger.event.data.text | default('', true) | regex_findall('(?i)arrive (?:between|by|around|at)\s+(\d{1,2}:\d{2}\s?[ap]\.?m\.?)(?:\s*(?:[-–—]|and|to)\s*(\d{1,2}:\d{2}\s?[ap]\.?m\.?))?') %}
+            {% set m = trigger.event.data.text | default('', true) | regex_findall('(?i)(?:arriv(?:e|ing)\s+(?:between|by|around|at)|today|tomorrow)\s+(\d{1,2}:\d{2}\s?[ap]\.?m\.?)(?:\s*(?:[-–—]|and|to)\s*(\d{1,2}:\d{2}\s?[ap]\.?m\.?))?') %}
             {% if m %}{% set a = m[0][0] | replace('.', '') | replace(' ', '') | upper %}{% set b = m[0][1] | replace('.', '') | replace(' ', '') | upper %}{{ (a[:-2] ~ '–' ~ b[:-2] ~ ' ' ~ b[-2:]) if b and a[-2:] == b[-2:] else (a[:-2] ~ ' ' ~ a[-2:] ~ ('–' ~ b[:-2] ~ ' ' ~ b[-2:] if b else '')) }}{% endif %}
   - sensor:
       - name: "RNO parking summary"
