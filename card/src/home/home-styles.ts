@@ -1853,4 +1853,5 @@ button[disabled]{cursor:not-allowed}
 /* Opened pages: a clear way home, top right where everyone looks for an ×, big enough to hit from across the kitchen */
 .shome{position:absolute!important;top:18px;right:22px;z-index:30;height:56px!important;padding:0 18px 0 24px!important;font-size:18px!important;gap:10px!important;box-shadow:0 2px 10px rgba(42,34,27,.18)}
 .shome span{font-size:28px!important;margin-top:-3px}
+.amb .story .kicker,.amb .plantstory .pright>.h1{padding-right:190px;box-sizing:border-box}
 `;
