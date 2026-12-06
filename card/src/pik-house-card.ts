@@ -13,6 +13,8 @@ import "./holiday/holiday-card";
 import "./smoke/smoke-card";
 import "./plants/plants-card";
 import "./cellar/cellar-card";
+// "Home ×" on the other Pik pages, so the kitchen screen can always get back
+import "./home-button";
 // The kitchen screen redesign (Home, Ambient stories, Moments): <pik-home-card>.
 import "./home/pik-home-card";
 import { energySheet, plantsSheet, homeSheet } from "./views";
