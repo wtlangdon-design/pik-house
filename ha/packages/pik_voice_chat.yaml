@@ -1,0 +1,20 @@
+# Pik's words in the speech bubble on the kitchen screen.
+#
+# The Voice Satellite card fires a "voice_satellite_chat" event with what it heard (stt_text) and what Pik
+# says back (tts_text). The kitchen screen signs in as a regular (non-admin) user, and Home Assistant
+# doesn't let regular users listen to that event directly, so the bubble stayed empty. This sensor copies
+# each event into its attributes, which every user can read; the home card shows them.
+
+template:
+  - triggers:
+      - trigger: event
+        event_type: voice_satellite_chat
+    sensor:
+      - name: "Pik voice chat"
+        unique_id: pik_voice_chat
+        icon: mdi:message-text
+        state: "{{ now().isoformat() }}"
+        attributes:
+          satellite: "{{ trigger.event.data.entity_id | default('') }}"
+          heard: "{{ trigger.event.data.stt_text | default('') }}"
+          said: "{{ trigger.event.data.tts_text | default('') }}"
