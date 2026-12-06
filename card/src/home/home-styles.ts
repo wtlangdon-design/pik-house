@@ -1835,4 +1835,10 @@ button[disabled]{cursor:not-allowed}
 /* Lights: a little house at night, one window per room, lit where the lights are on */
 .edlights .edhouse{display:block;width:100%;max-width:240px;height:auto;max-height:110px;margin-top:auto;align-self:center}
 .edlights .edrooms,.edlights .edsub{display:none}
+
+/* Plants in the middle column (evenings): one tidy line per group, names never wrap; watering is done from the garden page */
+.hym>.m-plants .edbar{grid-template-columns:minmax(0,1fr) 34% 38px!important;gap:8px}
+.hym>.m-plants .edbar>span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hym>.m-plants .edwbtn{display:none!important}
+.hym>.m-plants .edh{font-size:24px!important;line-height:1.1}
 `;
