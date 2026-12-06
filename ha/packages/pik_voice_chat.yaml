@@ -20,10 +20,16 @@ template:
           said: "{{ trigger.event.data.tts_text | default('') }}"
 
 # Pik's voice through the kitchen Echo Show 5 (Tyler, 2026-12-05: the Bluetooth speaker made it choppy).
-# The screen's own "send TTS to an Alexa device" option is refused for its non-admin user, so Home Assistant
-# speaks the answer itself: whenever the kitchen screen's TTS output is set to the Echo Show 5, each answer
-# Pik gives on the screen is spoken by the Echo (in Alexa's voice, no chime). Set the output back to
-# "Browser" to have the screen speak again.
+# The screen's own "send TTS to an Alexa device" option is refused for its non-admin user (and left the
+# satellite stuck "responding", deaf to "Hey Luna"), so the screen keeps its normal output with its own
+# player at volume 0, and Home Assistant speaks each answer on the Echo (Alexa's voice, no chime) while
+# input_boolean.pik_voice_on_echo is on. Turn it off and raise media_player.kitchen_screen_media_player's
+# volume to have the screen speak again.
+input_boolean:
+  pik_voice_on_echo:
+    name: "Pik speaks through the kitchen Echo"
+    icon: mdi:speaker-message
+
 automation:
   - id: pik_voice_on_echo
     alias: "Pik: answers spoken by the kitchen Echo Show 5"
@@ -36,7 +42,9 @@ automation:
       - "{{ trigger.from_state is not none and trigger.from_state.state not in ['unknown', 'unavailable'] }}"
       - "{{ trigger.to_state.attributes.satellite in ['', 'assist_satellite.kitchen_screen'] }}"
       - "{{ trigger.to_state.attributes.said | default('', true) | length > 0 }}"
-      - "{{ 'Echo Show 5' in states('select.kitchen_screen_tts_output') }}"
+      - condition: state
+        entity_id: input_boolean.pik_voice_on_echo
+        state: "on"
     actions:
       - action: notify.send_message
         target:
