@@ -204,6 +204,7 @@ export class PikHomeCard extends LitElement {
     this.refreshCal();
     this.refreshCook();
     this.syncVoice();
+    this.syncChat();
     this.requestUpdate();
   }
   get hass(): unknown { return this._hass; }
@@ -675,6 +676,23 @@ export class PikHomeCard extends LitElement {
     try { return localStorage.getItem("vs-satellite-entity") === v.satellite ? v : undefined; } catch (_) { return undefined; }
   }
   private get muted(): boolean { const v = this.V; const e = v ? this.S(v.satellite) : undefined; return !!(e && (e.attributes as Record<string, unknown>).muted); }
+  /** What Pik heard and said, from sensor.pik_voice_chat (a copy of the satellite's chat event that a
+   *  non-admin screen user is allowed to read; the event itself is admin-only). */
+  private _chatAt = "";
+  private syncChat(): void {
+    const v = this.V, e = this.S("sensor.pik_voice_chat");
+    if (!v || !e || e.state === this._chatAt) return;
+    const first = this._chatAt === "";
+    this._chatAt = e.state;
+    if (first) return; // don't replay the last conversation when the screen loads
+    const a = e.attributes as Record<string, unknown>;
+    if (a.satellite && a.satellite !== v.satellite) return;
+    this.q = String(a.heard || "") || this.q || "";
+    this.a = String(a.said || "");
+    this.capIdx = 0;
+    if (this.talk === "speak") this.startCaps();
+    this.requestUpdate();
+  }
   private syncVoice(): void {
     const v = this.V;
     const e = v && this.S(v.satellite);
