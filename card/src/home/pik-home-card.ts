@@ -3349,14 +3349,18 @@ ${sunLine ? html`<span class="edsun">${sunLine}</span>` : nothing}</button>`;
     const n = gs.reduce((a, g) => a + g.on, 0), lit = gs.filter((g) => g.on);
     const open = (room: string) => { this.log("inside", "open"); this.lightsRoom = room; this.sheet = "lights"; this.requestUpdate(); };
     const line = !n ? "All lights are off." : lit.length === 1 ? "Just the " + lit[0].name.toLowerCase() + "." : "On in " + lit.length + " rooms.";
-    const mp = this.C.echo && this.S(this.C.echo.media_player);
-    // one room on: the headline already names it, so no list
-    const shown = lit.length < 2 ? [] : lit.slice(0, mp && mp.state === "playing" ? 2 : this.narrow ? 5 : 4);
-    const off = gs.length - lit.length;
-    // the whole tile opens the room controls; it only lists what's on
+    // a little house at night: one window per room, lit where the lights are on (room names in the labels)
+    const cols = Math.min(gs.length, Math.max(3, Math.ceil(Math.sqrt(gs.length * 2.2)))), rows = Math.ceil(gs.length / cols);
+    const W = 26, Hh = 18, G = 7, padX = 12, top = 30;
+    const bw = cols * W + (cols - 1) * G + padX * 2, bh = top + rows * Hh + (rows - 1) * G + 12;
+    const roof = `M${-6} ${top - 4} L${bw / 2} 2 L${bw + 6} ${top - 4}`;
     return html`<div class="ed edlights tap" role="button" tabindex="0" aria-label=${"Lights: " + line + " Open the room controls"} @click=${() => open("")}><span class="edlb">Lights · ${n ? n + " on" : "all off"}</span><b class="edserif">${line}</b>
-${shown.length ? html`<div class="edrooms" role="list">${shown.map((g) => html`<span role="listitem" class="edroom on"><span>${g.name}</span><span class="num"><i aria-hidden="true"></i>${g.on}${g.on < g.n ? " of " + g.n : ""} on</span></span>`)}</div>` : nothing}
-${shown.length && lit.length > shown.length ? html`<span class="edsub">${lit.length - shown.length} more on</span>` : nothing}</div>`;
+${gs.length ? html`<svg class="edhouse" viewBox=${`-8 0 ${bw + 16} ${bh}`} role="img" aria-label=${lit.length ? "Lit: " + lit.map((g) => g.name).join(", ") : "Every room is dark"}>${svg`
+<defs><radialGradient id="lwin" cx="50%" cy="45%" r="70%"><stop offset="0" stop-color="#FFF1C9"></stop><stop offset=".55" stop-color="#FFC861"></stop><stop offset="1" stop-color="#E8962F"></stop></radialGradient></defs>
+<path d=${roof} fill="none" stroke="#C9A97F" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></path>
+<rect x="0" y=${top - 6} width=${bw} height=${bh - top + 4} rx="6" fill="#3A2D20" stroke="#5E4A35" stroke-width="1.5"></rect>
+${gs.map((g, i) => { const c = i % cols, r = Math.floor(i / cols); const inRow = Math.min(cols, gs.length - r * cols); const x = padX + ((cols - inRow) * (W + G)) / 2 + c * (W + G), y = top + 2 + r * (Hh + G);
+  return svg`<g><title>${g.name}: ${g.on ? g.on + (g.on < g.n ? " of " + g.n : "") + " on" : "off"}</title>${g.on ? svg`<rect x=${x - 3} y=${y - 3} width=${W + 6} height=${Hh + 6} rx="6" fill="#FFC861" opacity=".22"></rect>` : nothing}<rect x=${x} y=${y} width=${W} height=${Hh} rx="3.5" fill=${g.on ? "url(#lwin)" : "#251C14"} stroke=${g.on ? "#FFE3A3" : "#4E3E2E"} stroke-width="1"></rect><path d=${`M${x + W / 2} ${y} V${y + Hh} M${x} ${y + Hh / 2} H${x + W}`} stroke=${g.on ? "rgba(140,80,20,.35)" : "rgba(255,255,255,.05)"} stroke-width="1"></path></g>`; })}`}</svg>` : nothing}</div>`;
   }
   /** Music: compact while idle with the cover and a real play button; the full tile only while something plays. */
   private edMusic(): TemplateResult {

@@ -1831,4 +1831,8 @@ button[disabled]{cursor:not-allowed}
 .dhero.dd .dbtn.solid{color:#D91400}.dhero.ic .dbtn.solid{color:#087F23}.dhero.gen .dbtn.solid{color:#6E4A33}
 .dhero .dbtn:disabled{opacity:.6}
 .dhero .cmdn{color:#FFFFFF}
+
+/* Lights: a little house at night, one window per room, lit where the lights are on */
+.edlights .edhouse{display:block;width:100%;max-width:240px;height:auto;max-height:110px;margin-top:auto;align-self:center}
+.edlights .edrooms,.edlights .edsub{display:none}
 `;
