@@ -127,6 +127,8 @@ automation:
         attribute: at
     conditions:
       - "{{ state_attr('sensor.pik_delivery_map_link', 'url') | default('', true) | length > 10 }}"
+      # a reload or restart replays the old email: only a newly arrived one counts
+      - "{{ trigger.from_state is not none and trigger.from_state.state not in ['unavailable', 'unknown'] }}"
     actions:
       - variables:
           app: "{{ states('sensor.pik_delivery_map_link') }}"
@@ -135,7 +137,7 @@ automation:
           id: "delivery-{{ app | slugify }}"
           title: >-
             {% set eta = state_attr('sensor.pik_delivery_map_link', 'eta') | default('', true) %}
-            {{ app }}: {{ 'arriving ' ~ eta if eta else 'order on the way' }}
+            {{ app }}: {{ 'arriving ' ~ eta if eta else 'order placed' }}
           category: door
           label: "{{ app }} · order"
           detail: "{{ state_attr('sensor.pik_delivery_map_link', 'subject') }}"
