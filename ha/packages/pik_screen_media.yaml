@@ -44,11 +44,13 @@ script:
         description: The Prime Video ID of the show or movie (10 characters, starts with B0).
         required: true
         example: B09HGGZD49
-        selector: { text: {} }
+        selector:
+          text:
       title:
         description: The show or movie's name, for the record.
         required: false
-        selector: { text: {} }
+        selector:
+          text:
     sequence:
       - condition: template
         value_template: "{{ asin | default('') | upper | regex_match('^B0[A-Z0-9]{8}$') }}"
