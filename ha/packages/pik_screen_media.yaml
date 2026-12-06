@@ -18,14 +18,17 @@ script:
         then:
           - action: notify.mobile_app_apolosign_calendar
             data: { message: command_media, data: { media_command: pause, media_package_name: com.amazon.mp3 } }
-      - action: notify.mobile_app_apolosign_calendar
+      # the "watch" link starts the next episode (tested on the screen 2026-12-05; the "detail" link opens the show's page)
+      - action: script.turn_on
+        target: { entity_id: script.screen_send_after_pik }
         data:
-          message: command_activity
-          data:
-            intent_action: android.intent.action.VIEW
-            # the "watch" link starts the next episode (tested on the screen 2026-12-05; the "detail" link opens the show's page)
-            intent_uri: "https://watch.amazon.com/watch?asin=B09HGGZD49&territory=US"
-            intent_package_name: com.amazon.avod.thirdpartyclient
+          variables:
+            sends:
+              - message: command_activity
+                data:
+                  intent_action: android.intent.action.VIEW
+                  intent_uri: "https://watch.amazon.com/watch?asin=B09HGGZD49&territory=US"
+                  intent_package_name: com.amazon.avod.thirdpartyclient
 
   screen_watch_prime_video:
     alias: "Kitchen screen: watch something on Prime Video"
@@ -58,14 +61,17 @@ script:
         then:
           - action: notify.mobile_app_apolosign_calendar
             data: { message: command_media, data: { media_command: pause, media_package_name: com.amazon.mp3 } }
-      - action: notify.mobile_app_apolosign_calendar
+      # the "watch" link starts the title (a show's next episode), as tested with Judy Justice
+      - action: script.turn_on
+        target: { entity_id: script.screen_send_after_pik }
         data:
-          message: command_activity
-          data:
-            intent_action: android.intent.action.VIEW
-            # the "watch" link starts the title (a show's next episode), as tested with Judy Justice
-            intent_uri: "https://watch.amazon.com/watch?asin={{ asin | upper }}&territory=US"
-            intent_package_name: com.amazon.avod.thirdpartyclient
+          variables:
+            sends:
+              - message: command_activity
+                data:
+                  intent_action: android.intent.action.VIEW
+                  intent_uri: "https://watch.amazon.com/watch?asin={{ asin | upper }}&territory=US"
+                  intent_package_name: com.amazon.avod.thirdpartyclient
 
   screen_open_prime_video:
     alias: "Kitchen screen: open Prime Video"
@@ -76,11 +82,13 @@ script:
     icon: mdi:television-play
     mode: single
     sequence:
-      - action: notify.mobile_app_apolosign_calendar
+      - action: script.turn_on
+        target: { entity_id: script.screen_send_after_pik }
         data:
-          message: command_launch_app
-          data:
-            package_name: com.amazon.avod.thirdpartyclient
+          variables:
+            sends:
+              - message: command_launch_app
+                data: { package_name: com.amazon.avod.thirdpartyclient }
 
   screen_play_music:
     alias: "Kitchen screen: play music on Amazon Music"
@@ -111,26 +119,32 @@ script:
             data: { message: command_media, data: { media_command: stop, media_package_name: com.amazon.avod.thirdpartyclient } }
       - if: "{{ (url | default('')) is search('^https://music\\.amazon\\.[a-z.]+/(tracks|albums|artists|playlists|user-playlists|stations)/') }}"
         then:
-          # tested on the screen 2026-12-05: ?do=play starts a track, an album or an artist's top songs
-          - action: notify.mobile_app_apolosign_calendar
+          # tested on the screen 2026-12-05: ?do=play starts a track, an album or an artist's top songs;
+          # the music keeps playing in the background, and the dashboard comes back in front so "Hey Luna" hears
+          - action: script.turn_on
+            target: { entity_id: script.screen_send_after_pik }
             data:
-              message: command_activity
-              data:
-                intent_action: android.intent.action.VIEW
-                intent_uri: "{{ url.split('?')[0] }}?do=play"
-                intent_package_name: com.amazon.mp3
-          # the music keeps playing in the background; the dashboard has to be in front for "Hey Luna" to hear
-          - delay: { seconds: 3 }
-          - action: notify.mobile_app_apolosign_calendar
-            data: { message: command_launch_app, data: { package_name: io.homeassistant.companion.android } }
+              variables:
+                sends:
+                  - message: command_activity
+                    data:
+                      intent_action: android.intent.action.VIEW
+                      intent_uri: "{{ url.split('?')[0] }}?do=play"
+                      intent_package_name: com.amazon.mp3
+                  - message: command_launch_app
+                    data: { package_name: io.homeassistant.companion.android }
+                    wait: 3
         else:
-          - action: notify.mobile_app_apolosign_calendar
+          - action: script.turn_on
+            target: { entity_id: script.screen_send_after_pik }
             data:
-              message: command_activity
-              data:
-                intent_action: android.intent.action.VIEW
-                intent_uri: "https://music.amazon.com/search/{{ (query | default('')) | urlencode }}"
-                intent_package_name: com.amazon.mp3
+              variables:
+                sends:
+                  - message: command_activity
+                    data:
+                      intent_action: android.intent.action.VIEW
+                      intent_uri: "https://music.amazon.com/search/{{ (query | default('')) | urlencode }}"
+                      intent_package_name: com.amazon.mp3
 
   screen_media_control:
     alias: "Kitchen screen: pause, resume or skip"
@@ -158,12 +172,51 @@ script:
       # nothing loaded in that app: the screen would show the command as a plain notification instead
       - condition: template
         value_template: "{{ state_attr('sensor.apolosign_calendar_media_session', 'playback_state_' ~ pkg) not in [None, 'null', '', 'None'] }}"
-      - action: notify.mobile_app_apolosign_calendar
-        data:
-          message: command_media
-          data:
-            media_command: "{{ command }}"
-            media_package_name: "{{ pkg }}"
+      # pause right away; play and skip wait until Pik has finished talking, because new music on the
+      # screen takes over the speaker and cut Pik off after one word (2026-12-05)
+      - if: "{{ command == 'pause' }}"
+        then:
+          - action: notify.mobile_app_apolosign_calendar
+            data:
+              message: command_media
+              data: { media_command: pause, media_package_name: "{{ pkg }}" }
+        else:
+          - action: script.turn_on
+            target: { entity_id: script.screen_send_after_pik }
+            data:
+              variables:
+                sends:
+                  - message: command_media
+                    data: { media_command: "{{ command }}", media_package_name: "{{ pkg }}" }
+
+  # Not exposed to Assist. Sends commands to the screen once Pik has finished speaking: anything that starts
+  # music or opens an app takes over the screen's speaker (or covers the dashboard), which cuts Pik's answer
+  # off. Started with script.turn_on so the voice answer isn't held up while it waits.
+  screen_send_after_pik:
+    alias: "Kitchen screen: send commands after Pik finishes talking"
+    icon: mdi:timer-sand
+    mode: queued
+    max: 5
+    fields:
+      sends:
+        description: "List of {message, data, wait (seconds before this one)} for notify.mobile_app_apolosign_calendar"
+        required: true
+        selector:
+          object:
+    sequence:
+      - wait_template: "{{ not is_state('assist_satellite.kitchen_screen', ['processing', 'responding']) }}"
+        timeout: { seconds: 40 }
+      - delay: { milliseconds: 700 }
+      - repeat:
+          for_each: "{{ sends }}"
+          sequence:
+            - if: "{{ (repeat.item.wait | default(0) | float(0)) > 0 }}"
+              then:
+                - delay: { seconds: "{{ repeat.item.wait | float(0) }}" }
+            - action: notify.mobile_app_apolosign_calendar
+              data:
+                message: "{{ repeat.item.message }}"
+                data: "{{ repeat.item.data }}"
 
 automation:
   # While Pik listens after "Hey Luna", the screen's music or show drops to a whisper so it can hear you,
