@@ -1484,7 +1484,7 @@ ${temps.length ? html`<div class="tile smoke" style="border-radius: 26px"><span 
 
   private sfoot(list: Story[], i: number, dark: boolean): TemplateResult {
     return html`<div class="sfoot" style=${"color: " + (dark ? "#C9D3D6" : "#7A6C5E")}>
-<button type="button" class=${"shome" + (dark ? " dk" : "")} @click=${(ev: Event) => { ev.stopPropagation(); this.wake(); }}><span aria-hidden="true">‹</span>Home</button>
+<button type="button" class=${"shome" + (dark ? " dk" : "")} @click=${(ev: Event) => { ev.stopPropagation(); this.wake(); }}>Home<span aria-hidden="true">×</span></button>
 <span style="display: flex; align-items: center; gap: 14px"><span class="sdots">${list.map((_s, k) => html`<i class=${k === i ? "on" : ""}></i>`)}</span>
 ${list.length > 1 ? html`<button type="button" class="skip" @click=${(ev: Event) => { ev.stopPropagation(); this.log(list[i].topic, "skip"); this.advanceStory(); this.requestUpdate(); }}>Next ›</button>` : nothing}</span></div>`;
   }
@@ -3502,9 +3502,11 @@ ${head}
     const w = eta.match(/(\d{1,2}:\d{2})\s*(?:(AM|PM))?(?:\s*[–-]\s*(\d{1,2}:\d{2}))?\s*(AM|PM)?/i);
     const start = w ? at(w[1], w[2] || w[4] || "PM") : NaN, end = w && w[3] ? at(w[3], w[4] || "PM") : start;
     const mins = isFinite(start) ? Math.round((start - this.now) / 60000) : NaN;
-    const big = arrived ? "It's here" : !isFinite(mins) ? "On its way" : mins > 1 ? String(mins) : this.now <= end + 5 * 60000 ? "Any minute" : "Running late";
+    // past the window with no newer time from the app: say so, rather than "any minute" forever
+    const big = arrived ? "It's here" : !isFinite(mins) ? (stage >= 2 ? "On its way" : "Being made") : mins > 1 ? String(mins) : this.now <= end ? "Due now" : "Late";
     const unit = !arrived && isFinite(mins) && mins > 1 ? (mins === 1 ? "min" : "min") : "";
-    const sub = arrived ? (place ? place + " was delivered." : "Your order was delivered.") : eta ? "Arriving " + eta : "Arrival time coming";
+    const late = !arrived && isFinite(end) && this.now > end;
+    const sub = arrived ? (place ? place + " was delivered." : "Your order was delivered.") : late ? "Was due " + eta + " · no newer time yet" : eta ? "Arriving " + eta : "No arrival time yet";
     const steps = ["Ordered", "Being made", "On the way", "Delivered"];
     const clear = (doing: string, ok: string) => { this.log("deliveries", "tap"); this.act(key, doing, ok, "todo", "update_item", { item: f.uid, status: "completed" }, { entity_id: this.C.feed_list }, { fail: "Couldn't update the list", retry: true }); };
     return html`<div class=${"ed eddel dhero " + brand + (arrived ? " in" : "")}>
