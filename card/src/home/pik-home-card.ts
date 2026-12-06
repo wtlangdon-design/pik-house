@@ -3466,7 +3466,7 @@ ${p.reading && p.target ? html`<span class="edtrack" aria-hidden="true"><i style
   /** Delivered, from the app's own words ("delivered", "dropped off", "left at"), never from a promise ("will be delivered"). */
   private isDelivered(f: FeedRow): boolean {
     const t = (f.title + " " + (f.detail || "")).toLowerCase();
-    return /:\s*delivered\b/.test(f.title.toLowerCase()) || (/\b(delivered|dropped off|left at)\b/.test(t) && !/\b(will be|to be|being|should be|expected to be) delivered\b/.test(t));
+    return /:\s*delivered\b/.test(f.title.toLowerCase()) || (/\b(delivered|dropped off|left at|left your order)\b|delivery is complete|order (is )?complete|thanks for using/.test(t) && !/\b(will be|to be|being|should be|expected to be) delivered\b/.test(t));
   }
   /**
    * Deliveries. The eyebrow and headline count the same things. "Got it" is only offered on something that has

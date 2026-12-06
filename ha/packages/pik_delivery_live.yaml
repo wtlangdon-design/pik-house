@@ -120,7 +120,7 @@ automation:
             {% if t %}{{ t[0] | upper }}{% elif m %}{{ (now() + timedelta(minutes=(m[0][0]) | int)).strftime('%-I:%M %p') }}{% endif %}
           # no time in the notification: keep the window from the order email
           eta2: "{{ eta or (state_attr('sensor.pik_delivery_map_link', 'eta') | default('', true) if (states('sensor.pik_delivery_map_link') == app) else '') }}"
-          done: "{{ (title ~ ' ' ~ text) is search('(?i)delivered|dropped off|left at|enjoy your') }}"
+          done: "{{ (title ~ ' ' ~ text) is search('(?i)delivered|dropped off|left (at|your order)|enjoy your|delivery is complete|order (is )?complete|thanks for using|rate your|how was your') }}"
           link: 'sensor.pik_delivery_map_link'
           recent: "{{ states(link) == app and state_attr(link, 'at') and (now() - as_datetime(state_attr(link, 'at'))).total_seconds() < 10800 }}"
       - action: script.feed_post
