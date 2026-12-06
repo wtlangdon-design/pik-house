@@ -1,0 +1,65 @@
+# Indoor air from the Ecowitt PM2.5 sensor (on the kitchen GW1200 gateway, since 2026-12-05).
+#
+# The kitchen screen shows the reading on the Inside tile (US AQI from PM2.5). Here: when the air stays
+# poor for 10 minutes (PM2.5 above 35.4 µg/m³, AQI over 100: unhealthy for sensitive groups), Pik puts a
+# card in the house feed; once it's back to good for 15 minutes, the card goes away. Nothing at night.
+
+automation:
+  - id: pik_air_poor
+    alias: "Pik: the air inside is poor"
+    mode: single
+    triggers:
+      - trigger: numeric_state
+        entity_id: sensor.kitchen_gw1200b_pm2_5_1
+        above: 35.4
+        for: { minutes: 10 }
+    conditions:
+      - condition: time
+        after: "07:00:00"
+        before: "23:00:00"
+    actions:
+      - variables:
+          pm: "{{ states('sensor.kitchen_gw1200b_pm2_5_1') | float(0) }}"
+          aqi: >-
+            {% set c = (pm * 10) | int / 10 %}
+            {% set bands = [[0, 9.0, 0, 50], [9.1, 35.4, 51, 100], [35.5, 55.4, 101, 150], [55.5, 125.4, 151, 200], [125.5, 225.4, 201, 300], [225.5, 325.4, 301, 500]] %}
+            {% set ns = namespace(a=500) %}
+            {% for b in bands %}{% if c >= b[0] and c <= b[1] and ns.a == 500 %}{% set ns.a = ((b[3] - b[2]) / (b[1] - b[0]) * (c - b[0]) + b[2]) | round(0) | int %}{% endif %}{% endfor %}
+            {{ ns.a }}
+          word: "{{ 'unhealthy for sensitive groups' if aqi <= 150 else ('unhealthy' if aqi <= 200 else ('very unhealthy' if aqi <= 300 else 'hazardous')) }}"
+      - action: script.feed_post
+        data:
+          id: air-inside
+          title: "The air inside is {{ word }} (AQI {{ aqi }})"
+          category: air
+          label: "Air · kitchen sensor"
+          detail: >-
+            Fine particles are at {{ pm | round(0) | int }} µg/m³, usually from cooking or smoke. Turn on the
+            range hood or crack a window; I'll clear this once it's back to good.
+          primary_label: Got it
+          expires_hours: 6
+
+  - id: pik_air_back_to_good
+    alias: "Pik: the air inside is good again"
+    mode: single
+    triggers:
+      - trigger: numeric_state
+        entity_id: sensor.kitchen_gw1200b_pm2_5_1
+        below: 12
+        for: { minutes: 15 }
+    actions:
+      - action: todo.get_items
+        target: { entity_id: todo.house_feed }
+        data: { status: needs_action }
+        response_variable: got
+      - repeat:
+          for_each: >-
+            {% set ns = namespace(u=[]) %}
+            {% for it in got['todo.house_feed']['items'] %}
+              {% set d = it.description | default('', true) %}
+              {% if d.startswith('{') and (d | from_json).id | default('') == 'air-inside' %}{% set ns.u = ns.u + [it.uid] %}{% endif %}
+            {% endfor %}{{ ns.u }}
+          sequence:
+            - action: todo.update_item
+              target: { entity_id: todo.house_feed }
+              data: { item: "{{ repeat.item }}", status: completed }

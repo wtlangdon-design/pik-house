@@ -1859,4 +1859,12 @@ button[disabled]{cursor:not-allowed}
 /* (the right column already has its own filler, the weather tile; the small tiles there keep their size) */
 .home.hy .hyf>.slot:last-child,.home.hy .hym>.slot:last-child{flex-grow:1!important;min-height:0}
 .home.hy .hyf>.slot:last-child>.ed,.home.hy .hym>.slot:last-child>.ed{height:100%;box-sizing:border-box}
+
+/* Inside tile: the kitchen's air (PM2.5 as US AQI) under the setpoint */
+.edinside .edair{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:600;color:#EDE5DA;margin-top:4px;align-self:center}
+.edinside .edair i{width:9px;height:9px;border-radius:50%;flex:none;background:#7BC47F}
+.edinside .edair b{font-weight:700;color:#FFFFFF;margin-left:2px}
+.edinside .edair.mod i{background:#E8C547}.edinside .edair.poor i{background:#F0913A}.edinside .edair.bad i{background:#E5534B}
+.edinside .edair.vbad i{background:#A15DBF}.edinside .edair.haz i{background:#8C2F39}
+.edinside .edair.poor,.edinside .edair.bad,.edinside .edair.vbad,.edinside .edair.haz{color:#FFD9B0}
 `;
