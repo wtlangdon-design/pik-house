@@ -1867,4 +1867,9 @@ button[disabled]{cursor:not-allowed}
 .edinside .edair.mod i{background:#E8C547}.edinside .edair.poor i{background:#F0913A}.edinside .edair.bad i{background:#E5534B}
 .edinside .edair.vbad i{background:#A15DBF}.edinside .edair.haz i{background:#8C2F39}
 .edinside .edair.poor,.edinside .edair.bad,.edinside .edair.vbad,.edinside .edair.haz{color:#FFD9B0}
+
+/* Pik's line never gets cut off: the bubble keeps its full height and Up next gives up rows instead */
+.home.hy .bubble{flex:0 0 auto!important;overflow:visible}
+.home.hy .bubble .line{display:block;-webkit-line-clamp:unset}
+.home.hy .panel.now{min-height:0;overflow:hidden}
 `;
