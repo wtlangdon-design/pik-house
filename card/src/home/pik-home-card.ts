@@ -2860,7 +2860,8 @@ ${this.cmdNote("light:" + id, "insheet")}
     // the week tile in the middle column stands in for the small week strip on the left
     this._midWeek = mids.includes("week") || pl.feat.includes("week");
     // a light week leaves room under the calendar: something that changes through the day takes it
-    const flex = mids.includes("week") && !mids.includes("cellar") && this.weekCount() <= 2 && this._noFlex !== this.flexKey() ? this.flexPick() : "";
+    // so does a middle column of just two tiles (plants and energy): a third tile instead of a gap
+    const flex = !mids.includes("cellar") && (mids.includes("week") ? this.weekCount() <= 2 : mids.length <= 2) && this._noFlex !== this.flexKey() ? this.flexPick() : "";
     if (flex) mids.push("flex");
     const mid = (id: string): TemplateResult => {
       if (id === "plants") return this.edWrap(id, lift, this.edPlants(), "m-plants");
