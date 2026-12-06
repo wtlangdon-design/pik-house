@@ -3460,7 +3460,8 @@ ${p.reading && p.target ? html`<span class="edtrack" aria-hidden="true"><i style
       : ds.length === 1 ? ((f) => {
         // name the restaurant from the order email ("Thanks for your Bawarchi Indian Cuisine order") rather than "order on the way"
         const place = (f.detail.match(/your (.{2,60}?) order/i) || [])[1] || "";
-        return this.edH(place ? place + (done.length ? " is here." : " is on the way.") : (done.length ? "Delivered: " : "On the way: ") + f.title.replace(/^[^:]*:\s*/, "").replace(/\.$/, "") + ".", "", "edh sm");
+        const eta = (f.title.match(/arriving (.+?)\.?$/i) || [])[1] || "";
+        return this.edH(place ? place + (done.length ? " is here." : eta ? ", arriving " + eta + "." : " is on the way.") : (done.length ? "Delivered: " : "On the way: ") + f.title.replace(/^[^:]*:\s*/, "").replace(/\.$/, "") + ".", "", "edh sm");
       })(ds[0])
       : done.length && coming.length ? this.edH(num(coming.length) + " on the way,", num(done.length).toLowerCase() + " delivered.", "edh", true)
       : done.length ? this.edH(num(done.length) + " deliveries", "delivered.", "edh", true) : this.edH(num(coming.length) + " deliveries", "on the way.", "edh", true);
