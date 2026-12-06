@@ -138,19 +138,25 @@ automation:
           secondary_label: Dismiss
           expires_hours: 3
 
-  # Spoken alerts only between 7am and 10pm; the cards go up whatever the hour.
+  # Spoken alerts only between 7am and 10pm; the cards go up whatever the hour. These follow each Instacart
+  # notification as it lands (the "last notification" sensors), not the newest-notification summary above:
+  # Instacart keeps re-posting its progress notification ("4 of 7 items shopped"), which hid the one-off
+  # notifications (a shopper's message or photo) from the summary on 2026-12-06.
+  # Instacart's real wording (2026-12-06): "Upcoming order reminder" (before shopping), "0 of 7 items shopped",
+  # "New Shopper Message: Eric D sent a photo", "Heading to you soon", "Your … order is 11 minutes away".
   - id: pik_instacart_shopping
     alias: "Pik: say when the Instacart shopper starts shopping"
     mode: single
     triggers:
       - trigger: state
-        entity_id: sensor.pik_delivery_live
+        entity_id: [sensor.home_assistant_hub_last_notification, sensor.apolosign_calendar_last_notification]
     variables:
-      said: "{{ trigger.to_state.state.split('|')[1:] | join(' ') }}"
+      a: "{{ trigger.to_state.attributes if trigger.to_state else {} }}"
+      said: "{{ (a['android.title'] | default('', true)) ~ ' ' ~ (a['android.bigText'] | default(a['android.text'], true) | default('', true)) }}"
     conditions:
-      - "{{ trigger.from_state is not none and trigger.to_state.state.startswith('com.instacart.client|') and trigger.to_state.state != trigger.from_state.state }}"
-      - "{{ said is search('(?i)(start|began|begun|is now|is|now|has been)\\w*\\s+shopping|shopping for your|shopper (is|has) (start|begun|on)') }}"
-      - "{{ said is not search('(?i)replac|substitut|out of stock|refund|delivered') }}"
+      - "{{ a.package | default('') == 'com.instacart.client' }}"
+      - "{{ said is search('(?i)items? shopped|started shopping|is shopping|now shopping|shopping for your|shopper (is|has) (start|begun|on)') }}"
+      - "{{ said is not search('(?i)before shopping|reminder|replac|substitut|out of stock|refund|delivered') }}"
       # once per order: not again within 3 hours
       - "{{ this.attributes.last_triggered is none or (now() - this.attributes.last_triggered).total_seconds() > 10800 }}"
       - condition: time
@@ -158,48 +164,52 @@ automation:
         before: "22:00:00"
     actions:
       - variables:
-          who: >-
-            {% set m = said | regex_findall('\\b([A-Z][a-z]+) (?:is|has|just) (?:now |just )?(?:started |begun |begin )?shopping') %}
-            {{ m[0] if m and m[0] not in ['Your', 'Instacart', 'Shopper'] else '' }}
+          of: "{{ (said | regex_findall('(?i)of (\\d+) items?'))[0] | default('') }}"
       - action: notify.send_message
         target:
           entity_id: notify.tyler_s_echo_show_5_speak
         data:
-          message: "Heads up: {{ (who ~ ', your Instacart shopper,') if who else 'your Instacart shopper' }} just started shopping."
+          message: "Heads up: your Instacart shopper just started shopping{{ ' your ' ~ of ~ ' items' if of else '' }}."
 
   - id: pik_instacart_replacement
-    alias: "Pik: speak up when the Instacart shopper proposes a replacement"
+    alias: "Pik: speak up when the Instacart shopper proposes a replacement or sends a message"
     mode: queued
     max: 10
     triggers:
       - trigger: state
-        entity_id: sensor.pik_delivery_live
+        entity_id: [sensor.home_assistant_hub_last_notification, sensor.apolosign_calendar_last_notification]
     variables:
-      parts: "{{ trigger.to_state.state.split('|') }}"
-      title: "{{ parts[1] | default('') }}"
-      text: "{{ parts[2:] | join('|') }}"
+      a: "{{ trigger.to_state.attributes if trigger.to_state else {} }}"
+      title: "{{ a['android.title'] | default('', true) }}"
+      text: "{{ a['android.bigText'] | default(a['android.text'], true) | default('', true) }}"
     conditions:
-      - "{{ trigger.from_state is not none and trigger.to_state.state.startswith('com.instacart.client|') and trigger.to_state.state != trigger.from_state.state }}"
-      - "{{ (title ~ ' ' ~ text) is search('(?i)replac|substitut|out of stock|couldn.?t find|refund|new message|sent you a message|messaged you|approve') }}"
+      - "{{ a.package | default('') == 'com.instacart.client' }}"
+      - "{{ (title ~ ' ' ~ text) is search('(?i)replac|substitut|out of stock|couldn.?t find|refund|approve|message|sent (you )?a (photo|picture|message)|messaged you') }}"
+      # the phone and the kitchen screen can both get the same one: say it once
+      - "{{ this.attributes.last_triggered is none or (now() - this.attributes.last_triggered).total_seconds() > 30 }}"
     actions:
       - variables:
           swap: "{{ (title ~ ' ' ~ text) is search('(?i)replac|substitut|out of stock|couldn.?t find|refund|approve') }}"
+          photo: "{{ text is search('(?i)photo|picture') }}"
           link: >-
             {{ state_attr('sensor.pik_delivery_map_link', 'url') if states('sensor.pik_delivery_map_link') == 'Instacart'
                and state_attr('sensor.pik_delivery_map_link', 'url') else 'https://www.instacart.com/store/orders' }}
           words: "{{ (text or title) | regex_replace('[*_#`>~]', '') | regex_replace('\\s+', ' ') | truncate(220) }}"
-      - action: script.feed_post
-        data:
-          id: instacart-review
-          title: "{{ 'Instacart: replacement to review' if swap else 'Instacart: your shopper sent a message' }}"
-          category: door
-          label: "Instacart · {{ title | truncate(60) }}"
-          detail: "{{ words }}"
-          urgent: true
-          primary_label: "Review it"
-          primary_open: "{{ link }}"
-          secondary_label: Done
-          expires_hours: 4
+      # a message already gets its own card from the phone-notice automation; a replacement gets this one
+      - if: "{{ swap }}"
+        then:
+          - action: script.feed_post
+            data:
+              id: instacart-review
+              title: "Instacart: replacement to review"
+              category: door
+              label: "Instacart · {{ title | truncate(60) }}"
+              detail: "{{ words }}"
+              urgent: true
+              primary_label: "Review it"
+              primary_open: "{{ link }}"
+              secondary_label: Done
+              expires_hours: 4
       - if:
           - condition: time
             after: "07:00:00"
@@ -210,4 +220,6 @@ automation:
               entity_id: notify.tyler_s_echo_show_5_speak
             data:
               message: >-
-                {{ ('Your Instacart shopper has a replacement for you to look at. ' if swap else 'Your Instacart shopper sent a message. ') ~ words }}
+                {% if swap %}Your Instacart shopper has a replacement for you to look at. {{ words }}
+                {% elif photo %}Your Instacart shopper sent a photo. It's usually about a replacement; check the Instacart app.
+                {% else %}Your Instacart shopper sent a message. {{ words }}{% endif %}

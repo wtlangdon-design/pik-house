@@ -173,11 +173,13 @@ automation:
                 'com.southwestairlines.mobile': 'Southwest', 'com.united.mobile.android': 'United', 'com.aa.android': 'American',
                 'com.delta.mobile.android': 'Delta', 'com.aeromexico.app': 'Aeroméxico', 'com.volaris.android': 'Volaris'}.get(pkg, pkg.split('.')[1] | title) }}
       - condition: "{{ pkg in deliveries or pkg in airlines or pkg is search('tonal') }}"
+      # a blank one (an app clearing or regrouping its notifications) says nothing: it must not overwrite a card
+      - condition: "{{ (a['android.title'] | default('', true) ~ a['android.text'] | default('', true) ~ a['android.bigText'] | default('', true)) | trim | length > 0 }}"
       - choose:
           # A message from the shopper or driver
           - conditions: >-
               {{ pkg in deliveries and (a.category | default('') == 'msg'
-                 or (title ~ ' ' ~ text) is search('(?i)message|sent you|says|replied|question|reply|chat|text(ed)? you')) }}
+                 or (title ~ ' ' ~ text) is search('(?i)message|sent you|sent a (photo|picture)|says|replied|question|reply|chat|text(ed)? you')) }}
             sequence:
               - action: script.pik_push
                 data:

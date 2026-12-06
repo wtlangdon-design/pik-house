@@ -3513,8 +3513,8 @@ ${head}
     const arrived = this.isDelivered(f), key = "feed:" + f.uid;
     const text = (f.title + " " + f.detail).toLowerCase();
     // groceries: nothing happens until a shopper picks the order up, so it starts at "Ordered"
-    const stage = arrived ? 3 : /on (its|the) way|picked up|heading (to|your)|driver|dasher|out for delivery|almost there|nearby/.test(text) ? 2
-      : !grocery || /shopping|shopper|replac|substitut|out of stock|checking out|checked out/.test(text) ? 1 : 0;
+    const stage = arrived ? 3 : /on (its|the) way|picked up|heading (to|your)|driver|dasher|out for delivery|almost there|nearby|minutes? away/.test(text) ? 2
+      : !grocery || /shopping|shopped|shopper|replac|substitut|out of stock|checking out|checked out/.test(text) ? 1 : 0;
     // "arriving 5:55–6:10 PM" → minutes until the window opens
     const eta = (f.title.match(/arriving (.+?)\.?$/i) || [])[1] || "";
     const at = (hm: string, ap: string): number => { const [h, m] = hm.split(":").map(Number); const d = new Date(this.now); d.setHours((h % 12) + (/p/i.test(ap) ? 12 : 0), m || 0, 0, 0); return d.getTime(); };
