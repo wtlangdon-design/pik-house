@@ -10,6 +10,55 @@
 # Needs: the "Active notification count" sensor on (it is, for the screen and Tyler's phone) and the
 # Home Assistant app's notification access on each device (already granted).
 
+script:
+  delivery_update:
+    alias: "Delivery: update the arrival time or status"
+    description: >-
+      Updates the delivery card on the house screen when someone tells you about an order that's on its way,
+      e.g. "Grubhub says the food's coming at 6:55" or "the driver picked it up" or "the food's here".
+      Pass app (Grubhub, DoorDash or Instacart; default Grubhub), eta as a clock time like "6:55 PM" when
+      they give one, and status: preparing, on_the_way or delivered. Answer in a few words
+      ("Updated: arriving 6:55.").
+    icon: mdi:moped
+    mode: queued
+    fields:
+      app:
+        description: Grubhub, DoorDash or Instacart
+        example: Grubhub
+        selector:
+          text:
+      eta:
+        description: Arrival time, like "6:55 PM" (optional)
+        example: "6:55 PM"
+        selector:
+          text:
+      status:
+        description: preparing, on_the_way or delivered
+        example: on_the_way
+        selector:
+          select:
+            options: [preparing, on_the_way, delivered]
+    sequence:
+      - variables:
+          a: "{{ (app | default('Grubhub', true)) | title }}"
+          st: "{{ status | default('', true) }}"
+          link: sensor.pik_delivery_map_link
+          recent: "{{ states(link) == a and state_attr(link, 'at') and (now() - as_datetime(state_attr(link, 'at'))).total_seconds() < 14400 }}"
+          when: "{{ (eta | default('', true)) | upper | replace('.', '') }}"
+      - action: script.feed_post
+        data:
+          id: "delivery-{{ a | slugify }}"
+          title: >-
+            {{ a }}: {{ 'delivered' if st == 'delivered' else ('arriving ' ~ when if when else ('on the way' if st == 'on_the_way' else 'order placed')) }}
+          category: door
+          label: "{{ a }} · {{ 'on the way' if st == 'on_the_way' else 'update' }}"
+          detail: >-
+            {{ (state_attr(link, 'subject') ~ '. ' if recent else '') ~ ('The driver has it.' if st == 'on_the_way' else '') }}
+          primary_label: Live map
+          primary_open: "{{ state_attr(link, 'url') if recent else '' }}"
+          secondary_label: Dismiss
+          expires_hours: 3
+
 template:
   - sensor:
       - name: "Pik delivery live"
