@@ -1,0 +1,10 @@
+{
+  "domain": "pik_alexa",
+  "name": "Pik through Alexa",
+  "codeowners": [],
+  "dependencies": ["http", "conversation", "script"],
+  "documentation": "https://github.com/wtlangdon-design/pik-house",
+  "iot_class": "cloud_push",
+  "requirements": [],
+  "version": "0.1.0"
+}

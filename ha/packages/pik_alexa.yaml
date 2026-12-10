@@ -1,26 +1,15 @@
 # Pik through Alexa: "Alexa, ask Pick House …" / "Alexa, open Pick House".
 #
-# The "Pick House" Alexa skill (alexa/pik-skill in this repo, hosted by Amazon) passes whatever you said
-# straight to Pik, the Claude conversation agent, so Pik answers, not Alexa, with everything the hub can do
-# (screen, lights, calendar, Prime Video, timers…). The skill starts script.pik_alexa_ask and watches
-# sensor.pik_alexa_reply for its answer. Alexa only waits about 8 seconds: if Pik takes longer, the skill
-# says "Pik's on it" and this script says the answer out loud on the Echo you spoke to when it's ready.
+# The "Pick House" Alexa skill sends each request straight to the hub (custom_components/pik_alexa, at
+# /api/pik_alexa through the Nabu Casa remote address; Amazon's signature is checked on every request).
+# The hub hands the words to Pik, the Claude conversation agent, so Pik answers, not Alexa, with everything
+# the hub can do (screen, lights, calendar, Prime Video, timers…). The skill and its interaction model are
+# in alexa/pik-skill. If Pik needs longer than Alexa's ~8 seconds, the skill says "Pik's on it" and Pik's
+# answer is said on the Echo that heard the request.
 
-template:
-  - triggers:
-      - trigger: event
-        event_type: pik_alexa_reply
-    sensor:
-      - name: "Pik Alexa reply"
-        unique_id: pik_alexa_reply
-        icon: mdi:account-voice
-        # the request id, so the skill knows the answer is for its question
-        state: "{{ trigger.event.data.request_id | default('none', true) }}"
-        attributes:
-          speech: "{{ trigger.event.data.speech | default('') }}"
-          conversation_id: "{{ trigger.event.data.conversation_id | default('') }}"
-          heard: "{{ trigger.event.data.heard | default('') }}"
-          at: "{{ now().isoformat() }}"
+pik_alexa:
+  skill_id: amzn1.ask.skill.9256ceff-ef76-40b4-bbaa-d035a17a2169
+  voice: Matthew
 
 script:
   pik_alexa_ask:
@@ -34,17 +23,12 @@ script:
         description: What was said
         selector:
           text:
-      request_id:
-        description: The skill's id for this question
-        selector:
-          text:
       conversation_id:
         description: Carries a back-and-forth on (optional)
         selector:
           text:
     sequence:
       - variables:
-          t0: "{{ now().timestamp() }}"
           # the Echo that just heard someone (Alexa Devices reports every request); the Echo Dot if none did
           echo: >-
             {% set ns = namespace(best='tyler_s_2nd_echo_dot', t=0) %}
@@ -74,21 +58,12 @@ script:
               agent_id: conversation.claude_conversation
               text: "{{ said }}"
       - variables:
-          speech: >-
-            {% set s = r.response.speech.plain.speech | default('', true) %}
-            {{ s if s | regex_replace('[^A-Za-z0-9]', '') | length > 0 else "Sorry, I didn't catch that." }}
-      - event: pik_alexa_reply
-        event_data:
-          request_id: "{{ request_id }}"
-          speech: "{{ speech }}"
-          conversation_id: "{{ r.conversation_id | default('') }}"
-          heard: "{{ text }}"
-      # the skill gives up after about 6 seconds and says "Pik's on it": then Pik says it here
-      - if: "{{ now().timestamp() - t0 > 5.6 }}"
-        then:
-          - action: notify.send_message
-            target:
-              entity_id: "notify.{{ echo }}_speak"
-            data:
-              message: >-
-                {{ speech | regex_replace('[*_#`>~]', '') | regex_replace('\[([^\]]*)\]\([^)]*\)', '\\1') | truncate(900) }}
+          result:
+            speech: >-
+              {% set s = r.response.speech.plain.speech | default('', true) %}
+              {{ s if s | regex_replace('[^A-Za-z0-9]', '') | length > 0 else "Sorry, I didn't catch that." }}
+            conversation_id: "{{ r.conversation_id | default('') }}"
+            echo: "{{ echo }}"
+            heard: "{{ text }}"
+      - stop: done
+        response_variable: result
