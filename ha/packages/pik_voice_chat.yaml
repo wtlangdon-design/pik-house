@@ -53,3 +53,27 @@ automation:
         data:
           message: >-
             {{ trigger.to_state.attributes.said | regex_replace('[*_#`>~]', '') | regex_replace('\[([^\]]*)\]\([^)]*\)', '\\1') | truncate(900) }}
+
+  # "Hey Luna" while Pik is still talking on the Echo Show cuts him off, so you can ask the next thing.
+  # Only while his last answer could still be playing (about 2.5 words a second, plus a few seconds), so it
+  # never stops music or anything else the Echo Show is doing.
+  - id: pik_voice_interrupt
+    alias: "Pik: Hey Luna cuts Pik off on the Echo Show"
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: assist_satellite.kitchen_screen
+        to: listening
+    conditions:
+      - condition: state
+        entity_id: input_boolean.pik_voice_on_echo
+        state: "on"
+      - >-
+        {% set s = states.sensor.pik_voice_chat %}
+        {% set words = (state_attr('sensor.pik_voice_chat', 'said') | default('', true)).split() | count %}
+        {{ s is not none and words > 0 and (now() - s.last_changed).total_seconds() < words / 2.5 + 4 }}
+    actions:
+      - action: alexa_devices.send_text_command
+        data:
+          device_id: da8b53d41551ac89ca9509e2f54c1efb   # Tyler's Echo Show 5, Pik's voice for the kitchen screen
+          text_command: stop
