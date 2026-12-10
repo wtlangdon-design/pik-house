@@ -164,7 +164,8 @@ script:
     alias: "Kitchen screen: pause, resume or skip"
     description: >-
       Pauses, resumes or skips what's playing on the kitchen screen (Amazon Music, or Prime Video
-      when app is video). Use it for "pause", "stop the music", "resume", "next song", "go back".
+      when app is video; a show Pik put on counts as video). Use it for "pause", "stop the music", "resume",
+      "next song", "next episode", "go back".
       Answer in a few words ("Sent pause to the screen.").
     icon: mdi:play-pause
     mode: single
@@ -182,10 +183,16 @@ script:
             options: [music, video]
     sequence:
       - variables:
-          pkg: "{{ 'com.amazon.avod.thirdpartyclient' if app | default('music') == 'video' else 'com.amazon.mp3' }}"
+          # a show Pik put on is in front: commands go to Prime Video unless music was asked for by name
+          pkg: >-
+            {{ 'com.amazon.avod.thirdpartyclient' if app | default('', true) == 'video'
+               or (app | default('', true) == '' and is_state('input_text.pik_screen_app', 'video')) else 'com.amazon.mp3' }}
       # nothing loaded in that app: the screen would show the command as a plain notification instead
+      # (Prime Video doesn't always report one, and the screen's sensors can lag: send to video anyway)
       - condition: template
-        value_template: "{{ state_attr('sensor.apolosign_calendar_media_session', 'playback_state_' ~ pkg) not in [None, 'null', '', 'None'] }}"
+        value_template: >-
+          {{ app | default('music') == 'video' or is_state('input_text.pik_screen_app', 'video')
+             or state_attr('sensor.apolosign_calendar_media_session', 'playback_state_' ~ pkg) not in [None, 'null', '', 'None'] }}
       # pause right away; play and skip wait until Pik has finished talking, because new music on the
       # screen takes over the speaker and cut Pik off after one word (2026-12-05)
       - if: "{{ command == 'pause' }}"
@@ -231,6 +238,14 @@ script:
               data:
                 message: "{{ repeat.item.message }}"
                 data: "{{ repeat.item.data }}"
+            # remember which app is now covering the hub (screen_show_page brings the hub back)
+            - if: "{{ repeat.item.message in ['command_activity', 'command_launch_app'] }}"
+              then:
+                - action: input_text.set_value
+                  target: { entity_id: input_text.pik_screen_app }
+                  data:
+                    value: >-
+                      {% set d = repeat.item.data | string %}{{ 'video' if 'avod' in d else 'music' if 'mp3' in d or 'music' in d else '' }}
 
 automation:
   # While Pik listens after "Hey Luna", the screen's music or show drops to a whisper so it can hear you,
