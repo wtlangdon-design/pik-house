@@ -1,0 +1,94 @@
+# Pik through Alexa: "Alexa, ask Pick House …" / "Alexa, open Pick House".
+#
+# The "Pick House" Alexa skill (alexa/pik-skill in this repo, hosted by Amazon) passes whatever you said
+# straight to Pik, the Claude conversation agent, so Pik answers, not Alexa, with everything the hub can do
+# (screen, lights, calendar, Prime Video, timers…). The skill starts script.pik_alexa_ask and watches
+# sensor.pik_alexa_reply for its answer. Alexa only waits about 8 seconds: if Pik takes longer, the skill
+# says "Pik's on it" and this script says the answer out loud on the Echo you spoke to when it's ready.
+
+template:
+  - triggers:
+      - trigger: event
+        event_type: pik_alexa_reply
+    sensor:
+      - name: "Pik Alexa reply"
+        unique_id: pik_alexa_reply
+        icon: mdi:account-voice
+        # the request id, so the skill knows the answer is for its question
+        state: "{{ trigger.event.data.request_id | default('none', true) }}"
+        attributes:
+          speech: "{{ trigger.event.data.speech | default('') }}"
+          conversation_id: "{{ trigger.event.data.conversation_id | default('') }}"
+          heard: "{{ trigger.event.data.heard | default('') }}"
+          at: "{{ now().isoformat() }}"
+
+script:
+  pik_alexa_ask:
+    alias: "Pik: answer something asked through Alexa"
+    description: Used by the Pick House Alexa skill. Not for Pik to call.
+    icon: mdi:account-voice
+    mode: parallel
+    max: 5
+    fields:
+      text:
+        description: What was said
+        selector:
+          text:
+      request_id:
+        description: The skill's id for this question
+        selector:
+          text:
+      conversation_id:
+        description: Carries a back-and-forth on (optional)
+        selector:
+          text:
+    sequence:
+      - variables:
+          t0: "{{ now().timestamp() }}"
+          # the Echo that just heard someone (Alexa Devices reports every request); the Echo Dot if none did
+          echo: >-
+            {% set ns = namespace(best='tyler_s_2nd_echo_dot', t=0) %}
+            {% for s in states.event if s.entity_id.endswith('_voice_event') and s.state not in ['unknown', 'unavailable'] %}
+              {% set ts = as_timestamp(s.state, 0) %}
+              {% if ts > ns.t and now().timestamp() - ts < 90 and states('notify.' ~ s.object_id[:-12] ~ '_speak') != 'unavailable' %}
+                {% set ns.t = ts %}{% set ns.best = s.object_id[:-12] %}
+              {% endif %}
+            {% endfor %}{{ ns.best }}
+          who: "{{ state_attr('event.' ~ echo ~ '_voice_event', 'person_first_name') | default('', true) }}"
+          where: "{{ state_attr('media_player.' ~ echo, 'friendly_name') | default('an Echo', true) }}"
+          said: >-
+            [Asked out loud through Alexa on {{ where }}{{ ' by ' ~ who if who else '' }}. This is meant for you: always
+            answer, in a sentence or two of plain spoken words, no lists or formatting.] {{ text }}
+      - if: "{{ conversation_id | default('', true) | length > 0 }}"
+        then:
+          - action: conversation.process
+            response_variable: r
+            data:
+              agent_id: conversation.claude_conversation
+              text: "{{ said }}"
+              conversation_id: "{{ conversation_id }}"
+        else:
+          - action: conversation.process
+            response_variable: r
+            data:
+              agent_id: conversation.claude_conversation
+              text: "{{ said }}"
+      - variables:
+          speech: >-
+            {% set s = r.response.speech.plain.speech | default('', true) %}
+            {{ s if s | regex_replace('[^A-Za-z0-9]', '') | length > 0 else "Sorry, I didn't catch that." }}
+      - event: pik_alexa_reply
+        event_data:
+          request_id: "{{ request_id }}"
+          speech: "{{ speech }}"
+          conversation_id: "{{ r.conversation_id | default('') }}"
+          heard: "{{ text }}"
+      # the skill gives up after about 6 seconds and says "Pik's on it": then Pik says it here
+      - if: "{{ now().timestamp() - t0 > 5.6 }}"
+        then:
+          - action: notify.send_message
+            target:
+              entity_id: "notify.{{ echo }}_speak"
+            data:
+              message: >-
+                {{ speech | regex_replace('[*_#`>~]', '') | regex_replace('\[([^\]]*)\]\([^)]*\)', '\\1') | truncate(900) }}
