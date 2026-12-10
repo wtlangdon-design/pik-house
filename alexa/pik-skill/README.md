@@ -1,6 +1,8 @@
 # Pick House (Alexa skill)
 
-"Alexa, open Pick House" hands everything you say to Pik. The invocation name is "pig house" because that is what Alexa hears when you say "Pik House" (2026-12-09).
+"Alexa, open Pick House" hands everything you say to Pik. Alexa mishears "Pik" (Pig, Pink, "open house"), so the
+reliable way in is an Alexa routine: phrase "talk to the house", custom action "open pick house" (typed, so no mishearing).
+With Alexa+ (2026-12-09) the skill is found by name; renaming the invocation to "pig house" made it unfindable.
 
 - Skill: Alexa developer console, skill "Pick House" (custom model, English US, provision your own).
 - Interaction model: `models/en-US.json` (paste into Build > JSON Editor, then Build).
