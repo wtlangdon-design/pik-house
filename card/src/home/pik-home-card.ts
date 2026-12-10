@@ -205,6 +205,7 @@ export class PikHomeCard extends LitElement {
     this.refreshCook();
     this.syncVoice();
     this.syncChat();
+    this.syncAlexa();
     this.requestUpdate();
   }
   get hass(): unknown { return this._hass; }
@@ -696,6 +697,32 @@ export class PikHomeCard extends LitElement {
     this.a = /[A-Za-z0-9]/.test(String(a.said || "")) ? String(a.said) : "";
     this.capIdx = 0;
     if (this.talk === "speak") this.startCaps();
+    this.requestUpdate();
+  }
+  /** "Alexa, ask Pick House …": Pik on the screen listens, thinks and says the answer along with the Echo
+   *  (sensor.pik_alexa_talk, from custom_components/pik_alexa). */
+  private _alexaAt = "";
+  private _alexaT?: number;
+  private syncAlexa(): void {
+    const e = this.S("sensor.pik_alexa_talk");
+    if (!e || e.state === this._alexaAt) return;
+    const first = this._alexaAt === "";
+    this._alexaAt = e.state;
+    if (first) return; // don't replay the last one when the screen loads
+    const a = e.attributes as Record<string, unknown>;
+    const phase = String(a.phase || ""), heard = String(a.heard || ""), said = String(a.said || "");
+    clearTimeout(this._t3); clearTimeout(this._alexaT); this._t3 = undefined;
+    const rest = () => { this.talk = null; this._t3 = undefined; this.requestUpdate(); };
+    if (phase === "idle") { rest(); return; }
+    this.wake();
+    if (phase === "listening") { this.q = ""; this.a = ""; this.capIdx = 0; this.talk = "listen"; this._alexaT = window.setTimeout(rest, 12000); }
+    else if (phase === "thinking") { this.q = heard; this.a = ""; this.capIdx = 0; this.talk = "think"; this._alexaT = window.setTimeout(rest, 60000); }
+    else if (phase === "answered") {
+      this.q = heard || this.q; this.a = said; this.capIdx = 0; this.talk = "speak"; this.startCaps();
+      // about as long as the Echo takes to say it, then the answer stays up a little while
+      const secs = Math.max(3, said.split(/\s+/).length / 2.6) + 1;
+      this._alexaT = window.setTimeout(() => { this.talk = null; this._t3 = window.setTimeout(rest, 8000); this.requestUpdate(); }, secs * 1000);
+    }
     this.requestUpdate();
   }
   private syncVoice(): void {

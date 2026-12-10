@@ -133,6 +133,10 @@ class PikAlexaView(HomeAssistantView):
             return "wrong skill"
         return None
 
+    # ---- the Pik on the kitchen screen follows along (sensor.pik_alexa_talk, read by the house card)
+    def _show(self, phase: str, heard: str = "", said: str = "") -> None:
+        self.hass.bus.async_fire("pik_alexa_talk", {"phase": phase, "heard": heard, "said": plain(said)[:1200]})
+
     # ---- answers
     def _reply(self, text: str, open_: bool = False, attrs: dict | None = None) -> web.Response:
         t = html.escape(plain(text), quote=True)
@@ -157,6 +161,7 @@ class PikAlexaView(HomeAssistantView):
         attrs = (data.get("session") or {}).get("attributes") or {}
         kind = req.get("type")
         if kind == "LaunchRequest":
+            self._show("listening")
             return self._reply("Pik here. What do you need?", True, {**attrs, "chatting": True})
         if kind == "SessionEndedRequest":
             return web.json_response({"version": "1.0", "response": {}})
@@ -165,6 +170,7 @@ class PikAlexaView(HomeAssistantView):
         intent = req.get("intent") or {}
         name = intent.get("name")
         if name in ("AMAZON.StopIntent", "AMAZON.CancelIntent", "AMAZON.NavigateHomeIntent"):
+            self._show("idle")
             return self._reply("Okay.")
         if name == "AMAZON.HelpIntent":
             return self._reply("Just say what you want, like: put Judy Justice on, or what's on the calendar this week.", True, attrs)
@@ -175,6 +181,7 @@ class PikAlexaView(HomeAssistantView):
 
     async def _ask(self, text: str, attrs: dict) -> web.Response:
         hass = self.hass
+        self._show("thinking", text)
         call = hass.services.async_call(
             "script", "pik_alexa_ask",
             {"text": text, "conversation_id": attrs.get("conversation_id", "")},
@@ -188,16 +195,20 @@ class PikAlexaView(HomeAssistantView):
             return self._reply("Pik's on it.")
         except Exception as err:  # noqa: BLE001
             _LOGGER.warning("Pik couldn't answer: %s", err)
+            self._show("idle")
             return self._reply("Sorry, something went wrong at the house.")
         said = plain((res or {}).get("speech", "")) or "Done."
+        self._show("answered", text, said)
         bye = bool(BYE.match(text))
         open_ = not bye and (said.rstrip().endswith("?") or bool(attrs.get("chatting")))
         return self._reply(said, open_, {**attrs, "conversation_id": (res or {}).get("conversation_id") or attrs.get("conversation_id", "")})
 
     async def _late(self, task: asyncio.Task) -> None:
         if task.cancelled() or task.exception():
+            self._show("idle")
             return
         res = task.result() or {}
+        self._show("answered", res.get("heard", ""), res.get("speech", ""))
         echo = res.get("echo") or DEFAULT_ECHO
         await self.hass.services.async_call(
             "notify", "send_message", {"entity_id": f"notify.{echo}_speak", "message": plain(res.get("speech", ""))[:900]})
