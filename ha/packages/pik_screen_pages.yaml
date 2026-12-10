@@ -12,6 +12,11 @@ input_text:
     name: Kitchen screen app in front
     max: 20
     icon: mdi:application
+  # the Prime Video show Pik last put on (its ASIN), for "next episode"
+  pik_screen_show:
+    name: Kitchen screen show
+    max: 20
+    icon: mdi:television-classic
 
 script:
   screen_show_page:

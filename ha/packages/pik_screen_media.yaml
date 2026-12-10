@@ -26,6 +26,9 @@ script:
         then:
           - action: notify.mobile_app_apolosign_calendar
             data: { message: command_media, data: { media_command: pause, media_package_name: com.amazon.mp3 } }
+      - action: input_text.set_value
+        target: { entity_id: input_text.pik_screen_show }
+        data: { value: B09HGGZD49 }
       # the "watch" link starts the next episode (tested on the screen 2026-12-05; the "detail" link opens the show's page)
       - action: script.turn_on
         target: { entity_id: script.screen_send_after_pik }
@@ -75,6 +78,9 @@ script:
         then:
           - action: notify.mobile_app_apolosign_calendar
             data: { message: command_media, data: { media_command: pause, media_package_name: com.amazon.mp3 } }
+      - action: input_text.set_value
+        target: { entity_id: input_text.pik_screen_show }
+        data: { value: "{{ asin | upper }}" }
       # the "watch" link starts the title (a show's next episode), as tested with Judy Justice
       - action: script.turn_on
         target: { entity_id: script.screen_send_after_pik }
@@ -165,7 +171,9 @@ script:
     description: >-
       Pauses, resumes or skips what's playing on the kitchen screen (Amazon Music, or Prime Video
       when app is video; a show Pik put on counts as video). Use it for "pause", "stop the music", "resume",
-      "next song", "next episode", "go back".
+      "next song", "next episode", "go back". Prime Video can't skip episodes by command: for next or previous
+      on a show it puts the show's episode list up instead, so say "Prime Video won't let me skip, so the
+      episode list is up. Tap the one you want." 
       Answer in a few words ("Sent pause to the screen.").
     icon: mdi:play-pause
     mode: single
@@ -193,6 +201,27 @@ script:
         value_template: >-
           {{ app | default('music') == 'video' or is_state('input_text.pik_screen_app', 'video')
              or state_attr('sensor.apolosign_calendar_media_session', 'playback_state_' ~ pkg) not in [None, 'null', '', 'None'] }}
+      # Prime Video ignores "next" and "previous" (tried 2026-12-09): put the show's episode list up instead
+      - if: "{{ command in ['next', 'previous'] and pkg == 'com.amazon.avod.thirdpartyclient' }}"
+        then:
+          - variables:
+              show: "{{ states('input_text.pik_screen_show') }}"
+          - if: "{{ show is match('^B0[A-Z0-9]{8}$') }}"
+            then:
+              - action: script.turn_on
+                target: { entity_id: script.screen_send_after_pik }
+                data:
+                  variables:
+                    sends:
+                      - message: command_activity
+                        data:
+                          intent_action: android.intent.action.VIEW
+                          intent_uri: "https://watch.amazon.com/detail?asin={{ show }}&territory=US"
+                          intent_package_name: com.amazon.avod.thirdpartyclient
+          - variables:
+              result: "{{ {'did': 'opened the episode list' if show is match('^B0[A-Z0-9]{8}$') else 'nothing: no show on record'} }}"
+          - stop: "Prime Video can't skip episodes by command"
+            response_variable: result
       # pause right away; play and skip wait until Pik has finished talking, because new music on the
       # screen takes over the speaker and cut Pik off after one word (2026-12-05)
       - if: "{{ command == 'pause' }}"
