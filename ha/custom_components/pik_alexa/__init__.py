@@ -306,7 +306,10 @@ class PikAlexaView(HomeAssistantView):
         # keep listening for a follow-up only when Pik asked something, or in a conversation with nothing playing:
         # once music or a show is on (or was just asked for), the Echo would hear it and pass it to Pik
         media = MEDIA.search(text) or any(
-            s.state == "playing" for s in self.hass.states.async_all("media_player"))
+            s.state == "playing" for s in self.hass.states.async_all("media_player")) or any(
+            # the kitchen screen's own apps (Amazon Music to the Bluetooth speaker) show up as its media session
+            s.entity_id.endswith("_media_session") and str(s.state).lower() == "playing"
+            for s in self.hass.states.async_all("sensor"))
         open_ = not bye and (said.rstrip().endswith("?") or (bool(attrs.get("chatting")) and not media))
         return await self._reply(said, open_, {**attrs, "conversation_id": (res or {}).get("conversation_id") or attrs.get("conversation_id", "")}, t0)
 
