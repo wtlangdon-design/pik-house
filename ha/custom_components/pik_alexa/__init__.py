@@ -162,7 +162,7 @@ class PikAlexaView(HomeAssistantView):
         kind = req.get("type")
         if kind == "LaunchRequest":
             self._show("listening")
-            return self._reply("Pik here. What do you need?", True, {**attrs, "chatting": True})
+            return self._reply("Pik here. What do you need? Start with Pik, like: Pik, what should we drink tonight.", True, {**attrs, "chatting": True})
         if kind == "SessionEndedRequest":
             return web.json_response({"version": "1.0", "response": {}})
         if kind != "IntentRequest":
@@ -175,7 +175,7 @@ class PikAlexaView(HomeAssistantView):
         if name == "AMAZON.HelpIntent":
             return self._reply("Just say what you want, like: put Judy Justice on, or what's on the calendar this week.", True, attrs)
         text = (((intent.get("slots") or {}).get("query") or {}).get("value") or "").strip()
-        if name != "AskPikIntent" or not text:
+        if name not in ("AskPikIntent", "AskPikSearchIntent") or not text:
             return self._reply("Sorry, I didn't catch that. Try again?", True, attrs)
         return await self._ask(text, attrs)
 

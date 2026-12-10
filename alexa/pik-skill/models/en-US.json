@@ -16,6 +16,28 @@
           ]
         },
         {
+          "name": "AskPikSearchIntent",
+          "slots": [
+            {
+              "name": "query",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "pik {query}",
+            "pick {query}",
+            "pig {query}",
+            "peek {query}",
+            "ask pik {query}",
+            "tell pik {query}",
+            "hey pik {query}",
+            "pik what {query}",
+            "pik can you {query}",
+            "ask the house {query}",
+            "house {query}"
+          ]
+        },
+        {
           "name": "AMAZON.CancelIntent",
           "samples": []
         },
@@ -243,6 +265,81 @@
             {
               "name": {
                 "value": "how's the brisket doing"
+              }
+            },
+            {
+              "name": {
+                "value": "what should i drink"
+              }
+            },
+            {
+              "name": {
+                "value": "what should we drink tonight"
+              }
+            },
+            {
+              "name": {
+                "value": "recommend a wine from the cellar"
+              }
+            },
+            {
+              "name": {
+                "value": "what's in the cellar"
+              }
+            },
+            {
+              "name": {
+                "value": "which bottle should we open"
+              }
+            },
+            {
+              "name": {
+                "value": "what's on the screen"
+              }
+            },
+            {
+              "name": {
+                "value": "show me the cellar"
+              }
+            },
+            {
+              "name": {
+                "value": "what's the next delivery"
+              }
+            },
+            {
+              "name": {
+                "value": "when is the grocery order coming"
+              }
+            },
+            {
+              "name": {
+                "value": "turn on the lights in the kitchen"
+              }
+            },
+            {
+              "name": {
+                "value": "what do i have going on tomorrow"
+              }
+            },
+            {
+              "name": {
+                "value": "what's for lunch"
+              }
+            },
+            {
+              "name": {
+                "value": "is anyone home"
+              }
+            },
+            {
+              "name": {
+                "value": "how warm is it inside"
+              }
+            },
+            {
+              "name": {
+                "value": "what's playing"
               }
             }
           ]
