@@ -58,8 +58,10 @@ script:
           who: "{{ state_attr('event.' ~ echo ~ '_voice_event', 'person_first_name') | default('', true) }}"
           where: "{{ state_attr('media_player.' ~ echo, 'friendly_name') | default('an Echo', true) }}"
           said: >-
-            [Asked out loud through Alexa on {{ where }}{{ ' by ' ~ who if who else '' }}. This is meant for you: always
-            answer, in a sentence or two of plain spoken words, no lists or formatting.] {{ text }}
+            [Heard through Alexa on {{ where }}{{ ' by ' ~ who if who else '' }}, which keeps listening after you answer,
+            so it can pick up music, TV or people talking to each other. If this is song lyrics, TV or not meant for
+            you, reply with only "." and nothing else. Otherwise answer in a sentence or two of plain spoken words,
+            no lists or formatting.] {{ text }}
       - if: "{{ conversation_id | default('', true) | length > 0 }}"
         then:
           - action: conversation.process
@@ -78,7 +80,8 @@ script:
           result:
             speech: >-
               {% set s = r.response.speech.plain.speech | default('', true) %}
-              {{ s if s | regex_replace('[^A-Za-z0-9]', '') | length > 0 else "Sorry, I didn't catch that." }}
+              {# "." means Pik decided it wasn't for him (music, TV, side talk): say nothing #}
+              {{ s if s | regex_replace('[^A-Za-z0-9]', '') | length > 0 else '' }}
             conversation_id: "{{ r.conversation_id | default('') }}"
             echo: "{{ echo }}"
             heard: "{{ text }}"

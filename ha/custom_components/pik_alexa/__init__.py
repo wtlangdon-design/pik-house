@@ -60,6 +60,7 @@ CONFIG_SCHEMA = vol.Schema(
 
 # "Pik, what should we drink" (Alexa also hears pick / pig / peek): the name is for Alexa, not the question
 LEAD = re.compile(r"^(hey |ask |tell |okay |ok )?(pik|pick|pig|peek|peak|the house|house)\b[\s,]*", re.I)
+MEDIA = re.compile(r"\b(play|music|song|playlist|album|radio|podcast|watch|put on|turn (it )?up|volume|episode|prime video)\b", re.I)
 ALEXA_DEADLINE = 7.2  # Alexa gives up at 8 seconds; leave room for the trip
 BYE = re.compile(r"^(thanks|thank you|never ?mind|that's all|that's it|nothing|no thanks|goodbye|bye)\b", re.I)
 DEFAULT_ECHO = "tyler_s_2nd_echo_dot"
@@ -295,10 +296,18 @@ class PikAlexaView(HomeAssistantView):
             _LOGGER.warning("Pik couldn't answer: %s", err)
             self._show("idle")
             return await self._reply("Sorry, something went wrong at the house.")
-        said = plain((res or {}).get("speech", "")) or "Done."
+        said = plain((res or {}).get("speech", ""))
+        if not said:
+            # Pik heard music, TV or side talk ("."): stop listening quietly
+            self._show("idle")
+            return web.json_response({"version": "1.0", "sessionAttributes": attrs, "response": {"shouldEndSession": True}})
         self._show("answered", text, said)
         bye = bool(BYE.match(text))
-        open_ = not bye and (said.rstrip().endswith("?") or bool(attrs.get("chatting")))
+        # keep listening for a follow-up only when Pik asked something, or in a conversation with nothing playing:
+        # once music or a show is on (or was just asked for), the Echo would hear it and pass it to Pik
+        media = MEDIA.search(text) or any(
+            s.state == "playing" for s in self.hass.states.async_all("media_player"))
+        open_ = not bye and (said.rstrip().endswith("?") or (bool(attrs.get("chatting")) and not media))
         return await self._reply(said, open_, {**attrs, "conversation_id": (res or {}).get("conversation_id") or attrs.get("conversation_id", "")}, t0)
 
     async def _late(self, task: asyncio.Task) -> None:
@@ -306,6 +315,9 @@ class PikAlexaView(HomeAssistantView):
             self._show("idle")
             return
         res = task.result() or {}
+        if not plain(res.get("speech", "")):
+            self._show("idle")
+            return
         self._show("answered", res.get("heard", ""), res.get("speech", ""))
         echo = res.get("echo") or DEFAULT_ECHO
         await self.hass.services.async_call(
