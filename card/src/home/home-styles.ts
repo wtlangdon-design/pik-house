@@ -1867,9 +1867,9 @@ button[disabled]{cursor:not-allowed}
 .home.hy .bubble .line{display:block;-webkit-line-clamp:unset}
 .home.hy .panel.now{min-height:0;overflow:hidden}
 
-/* the air outside, on the weather tile's bottom line (before sunset/sunrise) */
-.edout .edsun{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
-.edout .edsun em{font-style:normal;opacity:.6}
+/* the air outside, on the weather tile right under the conditions (kept when the rail is tight, which
+   hides the hours and the sunset line: 2026-12-09 the kitchen screen showed no air at all) */
+.edout .edairrow{display:flex;font-size:12px;margin-top:5px}
 .edout .edair{cursor:pointer;display:inline-flex;align-items:center;gap:6px;font-weight:600;color:inherit}
 .edout .edair i{width:8px;height:8px;border-radius:50%;flex:none;background:#5FAF63}
 .edout .edair b{font-weight:700;margin-left:1px}
