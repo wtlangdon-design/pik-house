@@ -7,6 +7,21 @@
 # in alexa/pik-skill. If Pik needs longer than Alexa's ~8 seconds, the skill says "Pik's on it" and Pik's
 # answer is said on the Echo that heard the request.
 
+# the Pik on the kitchen screen listens, thinks and talks along with an Alexa request (the house card reads this)
+template:
+  - triggers:
+      - trigger: event
+        event_type: pik_alexa_talk
+    sensor:
+      - name: "Pik Alexa talk"
+        unique_id: pik_alexa_talk
+        icon: mdi:account-voice
+        state: "{{ trigger.event.data.phase }}@{{ now().timestamp() | round(1) }}"
+        attributes:
+          phase: "{{ trigger.event.data.phase }}"
+          heard: "{{ trigger.event.data.heard | default('') }}"
+          said: "{{ trigger.event.data.said | default('') }}"
+
 pik_alexa:
   skill_id: amzn1.ask.skill.9256ceff-ef76-40b4-bbaa-d035a17a2169
   voice: Matthew
