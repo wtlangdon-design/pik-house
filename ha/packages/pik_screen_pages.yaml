@@ -7,6 +7,11 @@ input_text:
     name: Kitchen screen page
     max: 60
     icon: mdi:monitor-dashboard
+  # which app Pik last put in front of the dashboard (video / music), so a page request brings the hub back
+  pik_screen_app:
+    name: Kitchen screen app in front
+    max: 20
+    icon: mdi:application
 
 script:
   screen_show_page:
@@ -16,7 +21,8 @@ script:
     description: >-
       Shows a page on the kitchen screen: the wine cellar, the plants, the hikes, solar and energy, today's
       calendar, the week ahead, an upcoming trip, what's playing, today's Tonal workout (tonal), the lights,
-      or Pik's notes; or "home" to go back to the home screen. "The solar tile" is energy.
+      or Pik's notes; or "home" to go back to the home screen (also from Prime Video or Amazon Music: a show is
+      paused, music keeps playing). "The solar tile" is energy.
       Use it whenever someone asks to open, show, pull up or go to one of these on the screen. After calling it,
       say briefly what you put up ("Here's the cellar."). The page goes back home by itself after two minutes.
     fields:
@@ -28,6 +34,24 @@ script:
           select:
             options: [home, cellar, plants, hikes, energy, today, week, trip, music, tonal, lights, notes]
     sequence:
+      # Prime Video or Amazon Music covers the hub: pause the show (music keeps playing), bring the hub back,
+      # and give the page a few seconds to load before asking it to open the page
+      - if: "{{ states('input_text.pik_screen_app') in ['video', 'music'] }}"
+        then:
+          - if: "{{ is_state('input_text.pik_screen_app', 'video') }}"
+            then:
+              - action: notify.mobile_app_apolosign_calendar
+                data:
+                  message: command_media
+                  data: { media_command: pause, media_package_name: com.amazon.avod.thirdpartyclient }
+          - action: notify.mobile_app_apolosign_calendar
+            data:
+              message: command_webview
+              data: { command: /dashboard-house/0 }
+          - action: input_text.set_value
+            target: { entity_id: input_text.pik_screen_app }
+            data: { value: "" }
+          - delay: { seconds: 6 }
       - action: input_text.set_value
         target: { entity_id: input_text.pik_screen_page }
         data:
