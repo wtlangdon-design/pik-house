@@ -652,6 +652,9 @@ export class PikHomeCard extends LitElement {
     const k = (pg || "").toLowerCase().trim();
     const MAP: Record<string, string> = { cellar: "cellar", wine: "cellar", plants: "plants", garden: "plants", hikes: "hikes", trails: "hikes", energy: "energy", solar: "energy", power: "energy", today: "day", calendar: "day", day: "day", week: "week", trip: "trip", music: "nowplaying", nowplaying: "nowplaying" };
     if (!k || k === "home") { this.sheet = ""; this.wake(); return; }
+    // the pull-up sheets: today's Tonal workout, the lights, Pik's notes
+    const SHEETS: Record<string, "tonal" | "lights" | "notes"> = { tonal: "tonal", workout: "tonal", lights: "lights", notes: "notes" };
+    if (SHEETS[k]) { this.wake(); this.sheet = SHEETS[k]; this.requestUpdate(); return; }
     const id = MAP[k] || k;
     this.sheet = "";
     if (!this.stories(true).some((x) => x.id === id)) { this.wake(); this.flash("Nothing to show for " + k + " right now."); return; }
