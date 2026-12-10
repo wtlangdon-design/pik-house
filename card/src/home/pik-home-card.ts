@@ -3361,9 +3361,10 @@ ${rest.length ? html`<div class="edwlist">${rest.slice(0, 7).map((x) => html`<sp
     return html`<div class=${"ed edinside" + (act === "heating" ? " heat" : act === "cooling" ? " cool" : "")}><span class="edlb">Inside${act === "heating" ? " · heating" : act === "cooling" ? " · cooling" : ""}</span>
 <div class="edctl"><button type="button" class="edbtn" ?disabled=${!isFinite(sp)} aria-label=${isFinite(sp) ? "Cooler: set to " + (sp - 0.5) + "°" : "Cooler (thermostat unavailable)"} @click=${() => nudge(-0.5)}>−</button><button type="button" class="edread num" aria-label=${isFinite(cur) ? "Thermostat: " + Math.round(cur) + "° inside. More controls" : "Thermostat: no reading. More controls"} @click=${() => this.moreInfo(this.C.thermostat!)}>${isFinite(cur) ? Math.round(cur) + "°" : "—"}</button><button type="button" class="edbtn" ?disabled=${!isFinite(sp)} aria-label=${isFinite(sp) ? "Warmer: set to " + (sp + 0.5) + "°" : "Warmer (thermostat unavailable)"} @click=${() => nudge(0.5)}>+</button></div>
 ${this.cmds.get("thermo") ? this.cmdNote("thermo", "dark") : html`<span class="eds num">${isFinite(sp) ? (act === "heating" ? "Heating to " : act === "cooling" ? "Cooling to " : "Set to ") + sp + "°" : na ? "Thermostat unavailable" : "Setpoint unavailable"}</span>`}
-${this.airLine()}</div>`;
+</div>`;
   }
-  /** The kitchen's air (Ecowitt PM2.5 sensor) as the US AQI word and number, with a coloured dot. */
+  /** The air outside (Ecowitt PM2.5 sensor, moved outdoors 2026-12-09) as the US AQI word and number with a
+   *  coloured dot, on the weather tile. A span: the weather tile is already a button. */
   private airLine(): TemplateResult | typeof nothing {
     const id = (this.C as { air?: string }).air || Object.keys(this.H.states).find((e) => /^sensor\..*pm2_5(_\d+)?$/.test(e) && !/average|battery/.test(e));
     const s = id ? this.S(id) : undefined;
@@ -3371,7 +3372,7 @@ ${this.airLine()}</div>`;
     if (!isFinite(pm)) return nothing;
     const a = pmAqi(pm);
     const [word, cls] = a <= 50 ? ["Air good", "good"] : a <= 100 ? ["Air moderate", "mod"] : a <= 150 ? ["Air poor", "poor"] : a <= 200 ? ["Air unhealthy", "bad"] : a <= 300 ? ["Air very unhealthy", "vbad"] : ["Air hazardous", "haz"];
-    return html`<button type="button" class=${"edair " + cls} aria-label=${word + ", AQI " + a + " (" + Math.round(pm) + " µg/m³ fine particles). More detail"} @click=${(ev: Event) => { ev.stopPropagation(); this.moreInfo(id!); }}><i aria-hidden="true"></i>${word}<b class="num">${a}</b></button>`;
+    return html`<span class=${"edair " + cls} role="button" tabindex="0" aria-label=${word + " outside, AQI " + a + " (" + Math.round(pm) + " µg/m³ fine particles). More detail"} @click=${(ev: Event) => { ev.stopPropagation(); this.moreInfo(id!); }}><i aria-hidden="true"></i>${word}<b class="num">${a}</b></span>`;
   }
   private edOutside(): TemplateResult {
     const w = this.S(this.C.weather);
@@ -3384,12 +3385,13 @@ ${this.airLine()}</div>`;
     const sa = (this.S(this.C.sun)?.attributes || {}) as Record<string, unknown>;
     const set = Date.parse(String(sa.next_setting || "")), rise = Date.parse(String(sa.next_rising || ""));
     const mo = moon(this.now);
+    const air = this.airLine();
     const sunLine = night ? [isFinite(rise) ? "Sunrise " + hmA(new Date(rise)) : "", mo.name].filter(Boolean).join(" · ") : isFinite(set) ? "Sunset " + hmA(new Date(set)) : "";
     return html`<button type="button" class=${"ed edout " + (night ? "night" : kind) + (alert ? " warn" : "")} aria-label="Weather: open the forecast" @click=${() => w && this.moreInfo(this.C.weather!)}><span class="edlb">${night ? "Tonight" : "Outside"}${alert ? " · " + alert.eb : ""}</span>
 <div class="edrow"><b class="edread num">${this.outTemp()}</b><svg class="edcloud" viewBox="0 0 90 60" aria-hidden="true">${night && (kind === "night" || kind === "sun") ? svg`<circle cx="52" cy="28" r="15" fill="#3B4766"></circle><path d=${mo.path} fill="#F3E7C8"></path>` : kind === "sun" && !night ? svg`<circle cx="52" cy="28" r="15" fill="#F7D79C"></circle><circle cx="52" cy="28" r="24" fill="#F7D79C" opacity=".25"></circle>` : kind === "night" || (night && kind === "sun") ? svg`<path d="M58 10 a18 18 0 1 0 12 30 a14 14 0 1 1 -12 -30z" fill="#F3E7C6"></path>` : svg`<ellipse cx="39" cy="36" rx="31" ry="15" fill=${night ? "#9FB0C4" : "#e4ebed"}></ellipse><ellipse cx="59" cy="26" rx="28" ry="17" fill=${night ? "#C3CFDC" : "#f7faf6"}></ellipse><ellipse cx="37" cy="29" rx="17" ry="18" fill=${night ? "#B3C1D1" : "#eff3ee"}></ellipse>${kind === "rain" ? svg`<path d="M30 52l-3 6M46 52l-3 6M62 52l-3 6" stroke="#7E9CB4" stroke-width="2" stroke-linecap="round"></path>` : kind === "snow" ? svg`<circle cx="30" cy="55" r="2" fill="#fff"></circle><circle cx="46" cy="57" r="2" fill="#fff"></circle><circle cx="62" cy="55" r="2" fill="#fff"></circle>` : nothing}`}</svg></div>
 <span class="eds">${alert ? html`<b class="edwarn">${alert.big}</b>` : html`${night && /^(sunny|clear-night)$/.test(st) ? "Clear" : condWord(st)}${this.hi !== null ? " · H " + this.hi + "°" : ""}${this.low !== null ? " / L " + this.low + "°" : ""}`}</span>
 ${hrs.length ? html`<div class="edhrs">${hrs.map((x) => html`<span>${new Date(x.t).toLocaleTimeString([], { hour: "numeric" })}<b class="num">${x.temp}°</b></span>`)}</div>` : nothing}
-${sunLine ? html`<span class="edsun">${sunLine}</span>` : nothing}</button>`;
+${sunLine || air !== nothing ? html`<span class="edsun">${air}${air !== nothing && sunLine ? html`<em aria-hidden="true">·</em>` : nothing}${sunLine}</span>` : nothing}</button>`;
   }
   /** Lights: a summary of the rooms that are on and one clear way into every control. */
   private edLights(): TemplateResult {

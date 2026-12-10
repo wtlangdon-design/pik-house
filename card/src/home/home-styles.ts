@@ -1861,15 +1861,20 @@ button[disabled]{cursor:not-allowed}
 .home.hy .hyf>.slot:last-child>.ed,.home.hy .hym>.slot:last-child>.ed{height:100%;box-sizing:border-box}
 
 /* Inside tile: the kitchen's air (PM2.5 as US AQI) under the setpoint */
-.edinside .edair{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:600;color:#EDE5DA;margin-top:4px;align-self:center}
-.edinside .edair i{width:9px;height:9px;border-radius:50%;flex:none;background:#7BC47F}
-.edinside .edair b{font-weight:700;color:#FFFFFF;margin-left:2px}
-.edinside .edair.mod i{background:#E8C547}.edinside .edair.poor i{background:#F0913A}.edinside .edair.bad i{background:#E5534B}
-.edinside .edair.vbad i{background:#A15DBF}.edinside .edair.haz i{background:#8C2F39}
-.edinside .edair.poor,.edinside .edair.bad,.edinside .edair.vbad,.edinside .edair.haz{color:#FFD9B0}
 
 /* Pik's line never gets cut off: the bubble keeps its full height and Up next gives up rows instead */
 .home.hy .bubble{flex:0 0 auto!important;overflow:visible}
 .home.hy .bubble .line{display:block;-webkit-line-clamp:unset}
 .home.hy .panel.now{min-height:0;overflow:hidden}
+
+/* the air outside, on the weather tile's bottom line (before sunset/sunrise) */
+.edout .edsun{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.edout .edsun em{font-style:normal;opacity:.6}
+.edout .edair{cursor:pointer;display:inline-flex;align-items:center;gap:6px;font-weight:600;color:inherit}
+.edout .edair i{width:8px;height:8px;border-radius:50%;flex:none;background:#5FAF63}
+.edout .edair b{font-weight:700;margin-left:1px}
+.edout .edair.mod i{background:#E0B83A}.edout .edair.poor i{background:#F0913A}.edout .edair.bad i{background:#E5534B}
+.edout .edair.vbad i{background:#A15DBF}.edout .edair.haz i{background:#8C2F39}
+.edout .edair.poor,.edout .edair.bad,.edout .edair.vbad,.edout .edair.haz{color:#C2410C}
+.edout.night .edair.poor,.edout.night .edair.bad,.edout.night .edair.vbad,.edout.night .edair.haz{color:#FFD9B0}
 `;
