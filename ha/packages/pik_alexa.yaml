@@ -24,7 +24,9 @@ template:
 
 pik_alexa:
   skill_id: amzn1.ask.skill.9256ceff-ef76-40b4-bbaa-d035a17a2169
-  voice: Matthew
+  voice: Matthew            # only if Pik's own voice isn't ready in time
+  tts_engine: tts.home_assistant_cloud
+  tts_voice: AndrewNeural   # Pik's voice on the kitchen screen
 
 script:
   pik_alexa_ask:
