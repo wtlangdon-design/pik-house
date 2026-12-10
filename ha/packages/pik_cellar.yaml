@@ -1,7 +1,8 @@
 # The wine cellar. Bottles live in the "Wine cellar" Local To-do list (todo.wine_cellar), one item per
 # bottle; the Cellar dashboard (custom:pik-cellar-card) shows them with a picture and what they're worth.
 # Pik adds bottles from a photo with script.wine_add, and can update a wine's value with
-# script.wine_set_value. "We drank it" and the stars are on the Cellar screen.
+# script.wine_set_value. "We drank it" and the stars are on the Cellar screen, and Pik can do the same by voice
+# with script.wine_drank.
 # Each wine also carries its drinking window ("Drink: 2026-2041 · Decanter"), looked up when it's added (or set later
 # with script.wine_set_window); the house screen's "drink first" is the ready bottle whose window closes soonest.
 
@@ -159,6 +160,84 @@ script:
                 item: "{{ repeat.item.uid }}"
                 description: >-
                   {{ (kept + ['Value: ' ~ (value | float | round(0) | int), 'Valued: ' ~ now().strftime('%Y-%m-%d') ~ ' · ' ~ value_source | default('web price', true)]) | join('\n') }}
+
+  wine_drank:
+    alias: "Cellar: we drank a bottle"
+    description: >-
+      Marks bottles from the wine cellar as drunk, the same as "We drank it" on the Cellar screen: they move to
+      the "We drank" list with today's date and, if given, stars and a tasting note. Use it when Tyler or Charlie
+      says they opened, drank or finished a bottle. name can be the wine's full name or enough of it to pick it
+      out ("the Killer Cab", "Ridge"); if several different wines match, the result lists them: ask which one.
+      rating is 1 to 5 stars, only if they gave one. Answer in a few words ("Done. Two Killer Cabs left.").
+    mode: queued
+    fields:
+      name:
+        description: "The wine, or enough of its name to pick it out"
+        required: true
+        selector:
+          text:
+      bottles:
+        description: "How many bottles (default 1)"
+        selector:
+          number: { min: 1, max: 12, mode: box }
+      rating:
+        description: "Stars, 1 to 5 (optional)"
+        selector:
+          number: { min: 1, max: 5, mode: box }
+      tasting:
+        description: "A tasting note, in their words (optional)"
+        selector:
+          text:
+    sequence:
+      - action: todo.get_items
+        target: { entity_id: todo.wine_cellar }
+        data: { status: needs_action }
+        response_variable: got
+      - variables:
+          items: "{{ got['todo.wine_cellar']['items'] }}"
+          q: "{{ name | lower | regex_replace('[^a-z0-9 ]', ' ') | regex_replace('\\\\b(the|a|bottle|of|wine)\\\\b', ' ') | trim }}"
+          exact: >-
+            {% set ns = namespace(m=[]) %}
+            {% for it in items if it.summary | lower | trim == name | lower | trim %}{% set ns.m = ns.m + [it] %}{% endfor %}{{ ns.m }}
+          words: "{{ q.split() | reject('equalto', '') | list }}"
+          fuzzy: >-
+            {% set ns = namespace(m=[]) %}
+            {% for it in items %}{% set s = (it.summary ~ ' ' ~ (it.description | default('', true))) | lower %}
+              {% if words and words | select('in', s) | list | count == words | count %}{% set ns.m = ns.m + [it] %}{% endif %}
+            {% endfor %}{{ ns.m }}
+          matches: "{{ exact if exact | count else fuzzy }}"
+          wines: "{{ matches | map(attribute='summary') | unique | list }}"
+      - if: "{{ matches | count == 0 }}"
+        then:
+          - stop: "No wine like that is in the cellar."
+            error: true
+      - if: "{{ wines | count > 1 }}"
+        then:
+          - variables:
+              result: "{{ {'which': wines} }}"
+          - stop: "More than one wine matches; ask which."
+            response_variable: result
+      - variables:
+          n: "{{ [bottles | default(1, true) | int(1), matches | count] | min }}"
+          extra: >-
+            {{ ['Drank: ' ~ now().strftime('%Y-%m-%d'),
+                ('Rating: ' ~ (rating | int)) if rating is defined and rating | int(0) > 0 else '',
+                ('Tasting: ' ~ tasting) if tasting | default('', true) else ''] | select | list }}
+      - repeat:
+          for_each: "{{ matches[:n] }}"
+          sequence:
+            - variables:
+                kept: "{{ (repeat.item.description | default('', true)).split('\n') | reject('search', '^(Drank|Rating|Tasting):') | list }}"
+            - action: todo.update_item
+              target: { entity_id: todo.wine_cellar }
+              data:
+                item: "{{ repeat.item.uid }}"
+                status: completed
+                description: "{{ (kept + extra) | select | join('\n') }}"
+      - variables:
+          result: "{{ {'wine': wines[0], 'drank': n, 'left': matches | count - n} }}"
+      - stop: "Done"
+        response_variable: result
 
   wine_set_window:
     alias: "Cellar: set a wine's drinking window"
