@@ -1,0 +1,253 @@
+{
+  "interactionModel": {
+    "languageModel": {
+      "invocationName": "pick house",
+      "intents": [
+        {
+          "name": "AskPikIntent",
+          "slots": [
+            {
+              "name": "query",
+              "type": "PIK_ANYTHING"
+            }
+          ],
+          "samples": [
+            "{query}"
+          ]
+        },
+        {
+          "name": "AMAZON.CancelIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.HelpIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.StopIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.NavigateHomeIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.FallbackIntent",
+          "samples": []
+        }
+      ],
+      "types": [
+        {
+          "name": "PIK_ANYTHING",
+          "values": [
+            {
+              "name": {
+                "value": "put judy justice on"
+              }
+            },
+            {
+              "name": {
+                "value": "play the next episode"
+              }
+            },
+            {
+              "name": {
+                "value": "what's on the calendar this week"
+              }
+            },
+            {
+              "name": {
+                "value": "turn off the kitchen lights"
+              }
+            },
+            {
+              "name": {
+                "value": "set a timer for twenty minutes"
+              }
+            },
+            {
+              "name": {
+                "value": "how long until the groceries get here"
+              }
+            },
+            {
+              "name": {
+                "value": "what's the weather tomorrow"
+              }
+            },
+            {
+              "name": {
+                "value": "is the garage door open"
+              }
+            },
+            {
+              "name": {
+                "value": "show me the plants"
+              }
+            },
+            {
+              "name": {
+                "value": "which wine should we open tonight"
+              }
+            },
+            {
+              "name": {
+                "value": "what's my workout today"
+              }
+            },
+            {
+              "name": {
+                "value": "pause the music"
+              }
+            },
+            {
+              "name": {
+                "value": "turn the volume down"
+              }
+            },
+            {
+              "name": {
+                "value": "add milk to the shopping list"
+              }
+            },
+            {
+              "name": {
+                "value": "when do we need to leave for the airport"
+              }
+            },
+            {
+              "name": {
+                "value": "what's for dinner tonight"
+              }
+            },
+            {
+              "name": {
+                "value": "how much solar did we make today"
+              }
+            },
+            {
+              "name": {
+                "value": "show the week on the screen"
+              }
+            },
+            {
+              "name": {
+                "value": "is the air okay inside"
+              }
+            },
+            {
+              "name": {
+                "value": "remind me to water the cactus at six"
+              }
+            },
+            {
+              "name": {
+                "value": "what time is it in mexico city"
+              }
+            },
+            {
+              "name": {
+                "value": "play some jazz"
+              }
+            },
+            {
+              "name": {
+                "value": "go back to the home screen"
+              }
+            },
+            {
+              "name": {
+                "value": "what's next on my calendar"
+              }
+            },
+            {
+              "name": {
+                "value": "did charlie's package arrive"
+              }
+            },
+            {
+              "name": {
+                "value": "turn on the bedroom lights at half brightness"
+              }
+            },
+            {
+              "name": {
+                "value": "what should i watch"
+              }
+            },
+            {
+              "name": {
+                "value": "open prime video"
+              }
+            },
+            {
+              "name": {
+                "value": "tell me a joke"
+              }
+            },
+            {
+              "name": {
+                "value": "yes"
+              }
+            },
+            {
+              "name": {
+                "value": "no"
+              }
+            },
+            {
+              "name": {
+                "value": "the second one"
+              }
+            },
+            {
+              "name": {
+                "value": "never mind"
+              }
+            },
+            {
+              "name": {
+                "value": "thanks"
+              }
+            },
+            {
+              "name": {
+                "value": "what can you do"
+              }
+            },
+            {
+              "name": {
+                "value": "how many steps did i take today"
+              }
+            },
+            {
+              "name": {
+                "value": "set the thermostat to sixty eight"
+              }
+            },
+            {
+              "name": {
+                "value": "read me the news"
+              }
+            },
+            {
+              "name": {
+                "value": "what does tomorrow look like"
+              }
+            },
+            {
+              "name": {
+                "value": "start the smoker timer"
+              }
+            },
+            {
+              "name": {
+                "value": "how's the brisket doing"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
