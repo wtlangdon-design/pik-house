@@ -1,7 +1,7 @@
 {
   "interactionModel": {
     "languageModel": {
-      "invocationName": "pig house",
+      "invocationName": "pick house",
       "intents": [
         {
           "name": "AskPikIntent",
