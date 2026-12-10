@@ -25,6 +25,9 @@ import time
 from urllib.parse import urlparse
 import posixpath
 
+import hashlib
+import os
+
 import certifi
 import voluptuous as vol
 from aiohttp import ClientTimeout, web
@@ -37,6 +40,7 @@ from homeassistant.components.http import HomeAssistantView
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.network import NoURLAvailableError, get_url
 
 _LOGGER = logging.getLogger(__name__)
 DOMAIN = "pik_alexa"
@@ -44,19 +48,39 @@ DOMAIN = "pik_alexa"
 CONFIG_SCHEMA = vol.Schema(
     {DOMAIN: vol.Schema({
         vol.Required("skill_id"): cv.string,
-        vol.Optional("voice", default="Matthew"): cv.string,
-        vol.Optional("budget", default=6.0): vol.Coerce(float),
+        vol.Optional("voice", default="Matthew"): cv.string,          # Amazon's voice, only if Pik's own fails
+        vol.Optional("budget", default=5.0): vol.Coerce(float),       # seconds to wait for Pik's words
+        # Pik's own voice (the kitchen screen's "Pik" assistant): made here, played by the Echo
+        vol.Optional("tts_engine", default="tts.home_assistant_cloud"): cv.string,
+        vol.Optional("tts_voice", default="AndrewNeural"): cv.string,
+        vol.Optional("tts_language", default="en-US"): cv.string,
     })},
     extra=vol.ALLOW_EXTRA,
 )
 
+# "Pik, what should we drink" (Alexa also hears pick / pig / peek): the name is for Alexa, not the question
+LEAD = re.compile(r"^(hey |ask |tell |okay |ok )?(pik|pick|pig|peek|peak|the house|house)\b[\s,]*", re.I)
+ALEXA_DEADLINE = 7.2  # Alexa gives up at 8 seconds; leave room for the trip
 BYE = re.compile(r"^(thanks|thank you|never ?mind|that's all|that's it|nothing|no thanks|goodbye|bye)\b", re.I)
 DEFAULT_ECHO = "tyler_s_2nd_echo_dot"
+GREETING = "Pik here. What do you need?"
+FIXED = [GREETING, "Anything else?", "Okay.", "Pik's on it.", "Sorry, I didn't catch that. Try again?",
+         "Sorry, I didn't catch that.", "Sorry, something went wrong at the house."]
 
 
 async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     conf = config[DOMAIN]
-    hass.http.register_view(PikAlexaView(hass, conf))
+    view = PikAlexaView(hass, conf)
+    hass.http.register_view(view)
+
+    async def _warm(_event=None) -> None:
+        await view.warm()
+    from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
+    from homeassistant.core import CoreState
+    if hass.state is CoreState.running:
+        hass.async_create_background_task(_warm(), "pik_alexa_warm")
+    else:
+        hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED, _warm)
     return True
 
 
@@ -78,6 +102,8 @@ class PikAlexaView(HomeAssistantView):
         self.skill_id = conf["skill_id"]
         self.voice = conf["voice"]
         self.budget = conf["budget"]
+        self.tts = (conf["tts_engine"], conf["tts_voice"], conf["tts_language"])
+        self._audio: dict[str, str] = {}  # text -> public URL of Pik saying it
         self._certs: dict[str, tuple[float, list[x509.Certificate]]] = {}
         self._roots: Store | None = None
 
@@ -138,15 +164,86 @@ class PikAlexaView(HomeAssistantView):
         self.hass.bus.async_fire("pik_alexa_talk", {"phase": phase, "heard": heard, "said": plain(said)[:1200]})
 
     # ---- answers
-    def _reply(self, text: str, open_: bool = False, attrs: dict | None = None) -> web.Response:
+    # ---- Pik's voice: Home Assistant Cloud's neural voice, cut to the MP3 Alexa plays
+    #      (MPEG, 48 kbps, 24 kHz: https://developer.amazon.com/docs/alexa/custom-skills/speech-synthesis-markup-language-ssml-reference.html#audio)
+    async def _voice(self, text: str) -> str | None:
+        text = plain(text)
+        if not text:
+            return None
+        if text in self._audio:
+            return self._audio[text]
+        from homeassistant.components import tts
+        from homeassistant.components.ffmpeg import get_ffmpeg_manager
+        engine, voice, lang = self.tts
+        media_id = tts.generate_media_source_id(self.hass, text, engine=engine, language=lang, options={"voice": voice})
+        _ext, data = await tts.async_get_media_source_audio(self.hass, media_id)
+        proc = await asyncio.create_subprocess_exec(
+            get_ffmpeg_manager(self.hass).binary, "-hide_banner", "-loglevel", "error", "-i", "pipe:0",
+            "-ac", "2", "-codec:a", "libmp3lame", "-b:a", "48k", "-ar", "24000", "-write_xing", "0", "-f", "mp3", "pipe:1",
+            stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+        mp3, err = await proc.communicate(data)
+        if proc.returncode or not mp3:
+            raise RuntimeError("ffmpeg: " + err.decode(errors="ignore")[:200])
+        name = hashlib.sha1(f"{voice}|{text}".encode()).hexdigest()[:20] + ".mp3"
+        folder = self.hass.config.path("www", "pik_alexa")
+
+        def write() -> None:
+            os.makedirs(folder, exist_ok=True)
+            now = time.time()
+            for f in os.listdir(folder):  # yesterday's answers aren't needed
+                fp = os.path.join(folder, f)
+                if now - os.path.getmtime(fp) > 86400 and f not in self._keep:
+                    os.remove(fp)
+            with open(os.path.join(folder, name), "wb") as fh:
+                fh.write(mp3)
+        await self.hass.async_add_executor_job(write)
+        base = get_url(self.hass, allow_internal=False, allow_ip=False, require_ssl=True, prefer_cloud=True)
+        url = f"{base}/local/pik_alexa/{name}"
+        if len(self._audio) > 300:
+            self._audio.clear()
+        self._audio[text] = url
+        return url
+
+    _keep: set[str] = set()
+
+    async def _speech(self, text: str, deadline: float) -> dict:
+        """outputSpeech in Pik's own voice when it's ready in time, else Amazon's voice reading the words."""
+        try:
+            left = max(0.3, deadline - time.monotonic())
+            url = await asyncio.wait_for(self._voice(text), left)
+            if url:
+                return {"type": "SSML", "ssml": f'<speak><audio src="{html.escape(url, quote=True)}"/></speak>'}
+        except (asyncio.TimeoutError, NoURLAvailableError) as err:
+            _LOGGER.info("Pik's voice not ready in time (%s); Alexa reads it", type(err).__name__)
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.warning("Pik's voice failed: %s", err)
         t = html.escape(plain(text), quote=True)
-        wrap = (lambda s: f'<speak><voice name="{self.voice}">{s}</voice></speak>') if self.voice else (lambda s: f"<speak>{s}</speak>")
-        resp: dict = {"outputSpeech": {"type": "SSML", "ssml": wrap(t)}, "shouldEndSession": not open_}
+        return {"type": "SSML", "ssml": f'<speak><voice name="{self.voice}">{t}</voice></speak>' if self.voice else f"<speak>{t}</speak>"}
+
+    async def _reply(self, text: str, open_: bool = False, attrs: dict | None = None, t0: float | None = None) -> web.Response:
+        deadline = (t0 or time.monotonic()) + ALEXA_DEADLINE
+        speech = self._speech(text, deadline)
         if open_:
-            resp["reprompt"] = {"outputSpeech": {"type": "SSML", "ssml": wrap("Anything else?")}}
+            out, again = await asyncio.gather(speech, self._speech("Anything else?", deadline))
+        else:
+            out, again = await speech, None
+        resp: dict = {"outputSpeech": out, "shouldEndSession": not open_}
+        if again:
+            resp["reprompt"] = {"outputSpeech": again}
         return web.json_response({"version": "1.0", "sessionAttributes": attrs or {}, "response": resp})
 
+    async def warm(self) -> None:
+        """Make Pik's fixed lines ahead of time, so they never wait."""
+        for line in FIXED:
+            try:
+                url = await self._voice(line)
+                if url:
+                    self._keep.add(url.rsplit("/", 1)[-1])
+            except Exception as err:  # noqa: BLE001
+                _LOGGER.info("Couldn't pre-make %r: %s", line, err)
+
     async def post(self, request: web.Request) -> web.Response:
+        t0 = time.monotonic()
         body = await request.read()
         try:
             data = json.loads(body)
@@ -162,24 +259,25 @@ class PikAlexaView(HomeAssistantView):
         kind = req.get("type")
         if kind == "LaunchRequest":
             self._show("listening")
-            return self._reply("Pik here. What do you need? Start with Pik, like: Pik, what should we drink tonight.", True, {**attrs, "chatting": True})
+            return await self._reply(GREETING, True, {**attrs, "chatting": True})
         if kind == "SessionEndedRequest":
             return web.json_response({"version": "1.0", "response": {}})
         if kind != "IntentRequest":
-            return self._reply("Sorry, I didn't catch that.")
+            return await self._reply("Sorry, I didn't catch that.")
         intent = req.get("intent") or {}
         name = intent.get("name")
         if name in ("AMAZON.StopIntent", "AMAZON.CancelIntent", "AMAZON.NavigateHomeIntent"):
             self._show("idle")
-            return self._reply("Okay.")
+            return await self._reply("Okay.")
         if name == "AMAZON.HelpIntent":
-            return self._reply("Just say what you want, like: put Judy Justice on, or what's on the calendar this week.", True, attrs)
+            return await self._reply("Just say what you want, like: put Judy Justice on, or what's on the calendar this week.", True, attrs)
         text = (((intent.get("slots") or {}).get("query") or {}).get("value") or "").strip()
         if name not in ("AskPikIntent", "AskPikSearchIntent") or not text:
-            return self._reply("Sorry, I didn't catch that. Try again?", True, attrs)
-        return await self._ask(text, attrs)
+            return await self._reply("Sorry, I didn't catch that. Try again?", True, attrs)
+        text = LEAD.sub("", text).strip() or text
+        return await self._ask(text, attrs, t0)
 
-    async def _ask(self, text: str, attrs: dict) -> web.Response:
+    async def _ask(self, text: str, attrs: dict, t0: float) -> web.Response:
         hass = self.hass
         self._show("thinking", text)
         call = hass.services.async_call(
@@ -188,20 +286,20 @@ class PikAlexaView(HomeAssistantView):
             blocking=True, return_response=True)
         task = hass.async_create_background_task(call, "pik_alexa_ask")
         try:
-            res = await asyncio.wait_for(asyncio.shield(task), self.budget)
+            res = await asyncio.wait_for(asyncio.shield(task), max(0.5, t0 + self.budget - time.monotonic()))
         except asyncio.TimeoutError:
             # too slow for Alexa: say it on the Echo once it's ready
             task.add_done_callback(lambda t: hass.async_create_task(self._late(t)))
-            return self._reply("Pik's on it.")
+            return await self._reply("Pik's on it.")
         except Exception as err:  # noqa: BLE001
             _LOGGER.warning("Pik couldn't answer: %s", err)
             self._show("idle")
-            return self._reply("Sorry, something went wrong at the house.")
+            return await self._reply("Sorry, something went wrong at the house.")
         said = plain((res or {}).get("speech", "")) or "Done."
         self._show("answered", text, said)
         bye = bool(BYE.match(text))
         open_ = not bye and (said.rstrip().endswith("?") or bool(attrs.get("chatting")))
-        return self._reply(said, open_, {**attrs, "conversation_id": (res or {}).get("conversation_id") or attrs.get("conversation_id", "")})
+        return await self._reply(said, open_, {**attrs, "conversation_id": (res or {}).get("conversation_id") or attrs.get("conversation_id", "")}, t0)
 
     async def _late(self, task: asyncio.Task) -> None:
         if task.cancelled() or task.exception():
