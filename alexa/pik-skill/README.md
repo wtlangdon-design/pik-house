@@ -1,6 +1,6 @@
 # Pick House (Alexa skill)
 
-"Alexa, ask Pick House …" / "Alexa, open Pick House" hands everything you say to Pik.
+"Alexa, open Pick House" hands everything you say to Pik. The invocation name is "pig house" because that is what Alexa hears when you say "Pik House" (2026-12-09).
 
 - Skill: Alexa developer console, skill "Pick House" (custom model, English US, provision your own).
 - Interaction model: `models/en-US.json` (paste into Build > JSON Editor, then Build).
