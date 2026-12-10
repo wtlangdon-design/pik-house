@@ -1,7 +1,0 @@
-{
-  "name": "pick-house",
-  "version": "1.0.0",
-  "description": "Hands everything to Pik, the Pik House hub",
-  "main": "index.js",
-  "dependencies": {}
-}
