@@ -167,7 +167,8 @@ script:
       Marks bottles from the wine cellar as drunk, the same as "We drank it" on the Cellar screen: they move to
       the "We drank" list with today's date and, if given, stars and a tasting note. Use it when Tyler or Charlie
       says they opened, drank or finished a bottle. name can be the wine's full name or enough of it to pick it
-      out ("the Killer Cab", "Ridge"); if several different wines match, the result lists them: ask which one.
+      out ("the Killer Cab", "Ridge"), never just a style like "a red": if they only said a style, or several
+      different wines match, the result lists the wines: ask which one before marking anything.
       rating is 1 to 5 stars, only if they gave one. Answer in a few words ("Done. Two Killer Cabs left.").
     mode: queued
     fields:
@@ -207,6 +208,13 @@ script:
             {% endfor %}{{ ns.m }}
           matches: "{{ exact if exact | count else fuzzy }}"
           wines: "{{ matches | map(attribute='summary') | unique | list }}"
+      # "a red", "the white", "a bottle of bubbly": a style, not a wine (and "red" would match Red Car Rosé)
+      - if: "{{ exact | count == 0 and words | count > 0 and words | reject('in', ['red', 'white', 'rose', 'sparkling', 'bubbly', 'one', 'some', 'our', 'that', 'last']) | list | count == 0 }}"
+        then:
+          - variables:
+              result: "{{ {'which': items | map(attribute='summary') | unique | list} }}"
+          - stop: "That's a style, not a wine; ask which bottle."
+            response_variable: result
       - if: "{{ matches | count == 0 }}"
         then:
           - stop: "No wine like that is in the cellar."
