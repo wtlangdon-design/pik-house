@@ -1,0 +1,206 @@
+# Pik keeps the hub itself healthy (added 2026-12-12, after Nabu Casa cut remote access to Home Assistant
+# 2026.12.0/12.1 over a security hole until the 2026.12.2 fix was installed; nobody knew for two days).
+#
+# - Bug-fix updates install themselves overnight (with a backup first): Home Assistant Core within the same
+#   month's release (2026.12.0 -> 2026.12.2) and Home Assistant OS within the same major version. One a night,
+#   because installing Core restarts the hub. After the restart, Tyler gets a note that it happened.
+# - Big releases (a new month of Core, a new OS major, the kitchen screen's voice add-on, B-hyve) wait for
+#   Tyler's OK: a card on the kitchen screen and a push to his phone. Claude installs them when asked.
+# - Remote access down for 15 minutes, or a new item under Settings > Repairs (security alerts land there):
+#   a push to Tyler's phone and a card, cleared when remote access is back.
+# Pushes go to Tyler's phone only (mobile_app_home_assistant_hub), not Charlie's or the kitchen screen.
+
+input_text:
+  pik_hub_version:
+    name: "Upkeep: Home Assistant version last seen"
+    max: 40
+    icon: mdi:home-assistant
+
+automation:
+  - id: pik_upkeep_patch_install
+    alias: "Upkeep: install bug-fix updates overnight"
+    mode: single
+    triggers:
+      - trigger: time
+        at: "03:17:00"
+    variables:
+      next_up: >-
+        {% set ns = namespace(l=[]) %}
+        {% for e in ['update.home_assistant_core_update', 'update.home_assistant_operating_system_update'] %}
+          {% set s = states[e] %}
+          {% if s is not none and s.state == 'on' and not s.attributes.in_progress %}
+            {% set a = (s.attributes.installed_version | string).split('.') %}
+            {% set b = (s.attributes.latest_version | string).split('.') %}
+            {% set same = (a[:2] == b[:2]) if e.endswith('core_update') else (a[:1] == b[:1]) %}
+            {% if same and (s.attributes.latest_version | string) is not search('[a-z]') %}{% set ns.l = ns.l + [e] %}{% endif %}
+          {% endif %}
+        {% endfor %}{{ ns.l[0] if ns.l else '' }}
+    conditions:
+      - "{{ next_up != '' }}"
+    actions:
+      - action: logbook.log
+        data:
+          name: Upkeep
+          message: >-
+            installing {{ state_attr(next_up, 'title') or next_up }} {{ state_attr(next_up, 'installed_version') }}
+            -> {{ state_attr(next_up, 'latest_version') }} (bug-fix update, backup first)
+          entity_id: "{{ next_up }}"
+      - action: update.install
+        target:
+          entity_id: "{{ next_up }}"
+        data:
+          backup: true
+
+  - id: pik_upkeep_after_update
+    alias: "Upkeep: say when Home Assistant updated itself"
+    mode: single
+    triggers:
+      - trigger: homeassistant
+        event: start
+    actions:
+      - delay: { minutes: 3 }
+      - variables:
+          now_v: "{{ state_attr('update.home_assistant_core_update', 'installed_version') | default('', true) }}"
+          was_v: "{{ states('input_text.pik_hub_version') }}"
+      - if: "{{ now_v and was_v not in ['', 'unknown', 'unavailable'] and now_v != was_v }}"
+        then:
+          - action: notify.mobile_app_home_assistant_hub
+            data:
+              title: Home Assistant updated
+              message: "The hub updated itself from {{ was_v }} to {{ now_v }} and is back up. A backup was made first."
+          - action: script.feed_post
+            data:
+              id: hub-updated
+              title: "Home Assistant updated to {{ now_v }}"
+              category: reminder
+              label: "Hub · upkeep"
+              detail: "Updated from {{ was_v }}, with a backup first. Everything came back up."
+              primary_label: Got it
+              expires_hours: 24
+      - if: "{{ now_v }}"
+        then:
+          - action: input_text.set_value
+            target: { entity_id: input_text.pik_hub_version }
+            data: { value: "{{ now_v }}" }
+
+  - id: pik_upkeep_big_update
+    alias: "Upkeep: a big update waits for Tyler's OK"
+    mode: queued
+    max: 5
+    triggers:
+      - trigger: state
+        entity_id:
+          - update.home_assistant_core_update
+          - update.home_assistant_operating_system_update
+          - update.voice_satellite
+          - update.orbit_bhyve
+    variables:
+      e: "{{ trigger.entity_id }}"
+      a: "{{ (state_attr(e, 'installed_version') | string).split('.') }}"
+      b: "{{ (state_attr(e, 'latest_version') | string).split('.') }}"
+      name: "{{ state_attr(e, 'title') or state_attr(e, 'friendly_name') }}"
+      big: >-
+        {% if e == 'update.home_assistant_core_update' %}{{ a[:2] != b[:2] }}
+        {% elif e == 'update.home_assistant_operating_system_update' %}{{ a[:1] != b[:1] }}
+        {% else %}true{% endif %}
+    conditions:
+      # once per new version: it just became available, or a newer one replaced it
+      - >-
+        {{ trigger.to_state.state == 'on' and (trigger.from_state is none or trigger.from_state.state != 'on'
+           or trigger.from_state.attributes.latest_version != trigger.to_state.attributes.latest_version) }}
+      - "{{ big | bool and (state_attr(e, 'latest_version') | string) is not search('[a-z]') }}"
+    actions:
+      - action: notify.mobile_app_home_assistant_hub
+        data:
+          title: "{{ name }} {{ state_attr(e, 'latest_version') }} is ready"
+          message: >-
+            A bigger update that waits for your OK (it can change how add-ons behave). Ask Claude to install it,
+            or tap Settings > Updates on the hub.
+      - action: script.feed_post
+        data:
+          id: "hub-update-{{ e.split('.')[1] }}"
+          title: "{{ name }} {{ state_attr(e, 'latest_version') }} is ready"
+          category: reminder
+          label: "Hub · upkeep"
+          detail: "From {{ state_attr(e, 'installed_version') }}. Waiting for your OK: ask Claude to install it."
+          primary_label: Got it
+          expires_hours: 72
+
+  - id: pik_upkeep_remote_down
+    alias: "Upkeep: remote access is down"
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.remote_ui
+        to: "off"
+        for: { minutes: 15 }
+    actions:
+      - action: notify.mobile_app_home_assistant_hub
+        data:
+          title: Hub remote access is down
+          message: >-
+            The hub can't be reached from outside the house (the Alexa skill and Claude's connection need it).
+            Check Settings > Home Assistant Link, or ask Claude to look.
+      - action: script.feed_post
+        data:
+          id: hub-remote
+          title: "The hub's remote access is down"
+          category: reminder
+          label: "Hub · upkeep"
+          detail: "Alexa's Pick House and Claude can't reach the hub until it's back. Ask Claude to look."
+          urgent: true
+          primary_label: Got it
+          expires_hours: 48
+
+  - id: pik_upkeep_remote_back
+    alias: "Upkeep: remote access is back"
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.remote_ui
+        from: "off"
+        to: "on"
+    actions:
+      - action: todo.get_items
+        target: { entity_id: todo.house_feed }
+        data: { status: needs_action }
+        response_variable: got
+      - repeat:
+          for_each: >-
+            {% set ns = namespace(u=[]) %}
+            {% for it in got['todo.house_feed']['items'] %}
+              {% set d = it.description | default('', true) %}
+              {% if d.startswith('{') and (d | from_json).id | default('') == 'hub-remote' %}{% set ns.u = ns.u + [it.uid] %}{% endif %}
+            {% endfor %}{{ ns.u }}
+          sequence:
+            - action: todo.update_item
+              target: { entity_id: todo.house_feed }
+              data: { item: "{{ repeat.item }}", status: completed }
+
+  - id: pik_upkeep_repair
+    alias: "Upkeep: a new item under Repairs"
+    mode: queued
+    max: 10
+    triggers:
+      - trigger: event
+        event_type: repairs_issue_registry_updated
+        event_data: { action: create }
+    variables:
+      dom: "{{ trigger.event.data.domain | default('') }}"
+      what: "{{ (trigger.event.data.issue_id | default('') | replace('_', ' ')) }}"
+      security: "{{ dom == 'homeassistant_alerts' or what is search('(?i)secur|vulnerab|cve') }}"
+    actions:
+      - action: notify.mobile_app_home_assistant_hub
+        data:
+          title: "{{ 'Hub security alert' if security else 'The hub flagged a problem' }}"
+          message: "{{ dom | replace('_', ' ') }}: {{ what }}. See Settings > Repairs, or ask Claude to fix it."
+      - action: script.feed_post
+        data:
+          id: "hub-repair-{{ (dom ~ '-' ~ trigger.event.data.issue_id | default('')) | slugify }}"
+          title: "{{ 'Security alert for the hub' if security else 'The hub flagged a problem' }}"
+          category: reminder
+          label: "Hub · {{ dom | replace('_', ' ') }}"
+          detail: "{{ what | capitalize }}. Ask Claude to fix it."
+          urgent: "{{ security | bool }}"
+          primary_label: Got it
+          expires_hours: 72
