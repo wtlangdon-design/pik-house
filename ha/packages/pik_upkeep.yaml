@@ -204,3 +204,38 @@ automation:
           urgent: "{{ security | bool }}"
           primary_label: Got it
           expires_hours: 72
+
+# A one-line health summary of the hub, exposed to Assist so Pik (and Claude's weekly check-up, through the
+# Pik House connector) can read it: updates waiting, remote access, low batteries.
+template:
+  - triggers:
+      - trigger: time_pattern
+        minutes: "/15"
+      - trigger: homeassistant
+        event: start
+      - trigger: state
+        entity_id: binary_sensor.remote_ui
+    sensor:
+      - name: "Hub health"
+        unique_id: pik_hub_health
+        icon: mdi:home-heart
+        state: >-
+          {% set ups = states.update | selectattr('state', 'eq', 'on') | list | count %}
+          {% set ns = namespace(low=0) %}
+          {% for b in states.sensor | selectattr('attributes.device_class', 'defined') | selectattr('attributes.device_class', 'eq', 'battery') %}
+            {% if b.state | is_number and b.state | float < 15 %}{% set ns.low = ns.low + 1 %}{% endif %}
+          {% endfor %}
+          {{ 'needs a look' if ups or ns.low or not is_state('binary_sensor.remote_ui', 'on') else 'ok' }}
+        attributes:
+          version: "{{ state_attr('update.home_assistant_core_update', 'installed_version') }}"
+          remote_access: "{{ 'on' if is_state('binary_sensor.remote_ui', 'on') else 'DOWN' }}"
+          updates_waiting: >-
+            {% set ns = namespace(l=[]) %}
+            {% for s in states.update | selectattr('state', 'eq', 'on') %}
+              {% set ns.l = ns.l + [(s.attributes.title or s.name) ~ ' ' ~ s.attributes.installed_version ~ ' -> ' ~ s.attributes.latest_version] %}
+            {% endfor %}{{ ns.l }}
+          low_batteries: >-
+            {% set ns = namespace(l=[]) %}
+            {% for s in states.sensor | selectattr('attributes.device_class', 'defined') | selectattr('attributes.device_class', 'eq', 'battery') %}
+              {% if s.state | is_number and s.state | float < 15 %}{% set ns.l = ns.l + [s.name ~ ' ' ~ s.state | float | round(0) | int ~ '%'] %}{% endif %}
+            {% endfor %}{{ ns.l }}
