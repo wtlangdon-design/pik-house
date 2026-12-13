@@ -2300,10 +2300,13 @@ ${this.cmdNote("video", "dark")}
   }
 
   /** The kitchen screen's music in the side column: cover, song, and the controls (or Play for the last song). */
-  /** The kitchen Echo Dot's music, live from Alexa Media Player (since 2026-12-13): shown while the Dot is playing,
-   *  or paused within the last 3 hours, whoever started it ("Alexa, play…" or Pik). Without a live reading it falls
-   *  back to what Pik last asked the Dot for (input_text.pik_dot_music). Unless the screen is playing something newer. */
-  private static DOT = "media_player.tyler_s_2nd_echo_dot_2";
+  /** The kitchen Echo Dot's music, live: shown while the Dot is playing, or paused within the last 3 hours, whoever
+   *  started it ("Alexa, play…" or Pik). The state and track come from Home Assistant's own Alexa Devices player,
+   *  which follows playing / paused / idle correctly; Alexa Media Player's copy (DOT_AMP) stuck on "paused"
+   *  (2026-12-13), so it only lends album art when the other has none. Without a live reading it falls back to
+   *  what Pik last asked the Dot for (input_text.pik_dot_music). Unless the screen is playing something newer. */
+  private static DOT = "media_player.tyler_s_2nd_echo_dot";
+  private static DOT_AMP = "media_player.tyler_s_2nd_echo_dot_2";
   private dotMusic(): { title: string; artist: string; art: string; state: string; live: boolean } | null {
     const scr = this.S(SCREEN_MEDIA);
     const newer = (t: number) => !!scr && scr.state === "playing" && Date.parse(scr.last_changed) > t;
@@ -2311,7 +2314,9 @@ ${this.cmdNote("video", "dark")}
     if (m && m.attributes.media_title && (m.state === "playing" || (m.state === "paused" && this.now - Date.parse(m.last_changed) < 3 * 3600e3))) {
       if (!newer(Date.parse(m.last_changed))) {
         const a = m.attributes;
-        return { title: String(a.media_title).replace(/\s*\[explicit\]/i, ""), artist: String(a.media_artist || ""), art: String(a.entity_picture || ""), state: m.state, live: true };
+        const amp = this.S(PikHomeCard.DOT_AMP);
+        const art = String(a.entity_picture || (amp && amp.attributes.media_title === a.media_title ? amp.attributes.entity_picture || "" : ""));
+        return { title: String(a.media_title).replace(/\s*\[explicit\]/i, ""), artist: String(a.media_artist || ""), art, state: m.state, live: true };
       }
     }
     if (this.S("input_text.pik_screen_app")?.state !== "dot") return null;
@@ -2326,10 +2331,8 @@ ${this.cmdNote("video", "dark")}
     const playing = d.state === "playing";
     let hue = 280; for (const ch of d.title + d.artist) hue = (hue * 31 + ch.charCodeAt(0)) % 360;
     const P = (p: string, z = 16) => html`<svg width=${z} height=${z} viewBox="0 0 14 14" aria-hidden="true">${svg`<path d=${p} fill="currentColor"></path>`}</svg>`;
-    // live: the Dot's own media controls; otherwise through Pik's script (Alexa text commands)
-    const go = (command: "play" | "pause" | "next" | "previous") => d.live
-      ? this.mediaCmd(({ play: "media_play", pause: "media_pause", next: "media_next_track", previous: "media_previous_track" } as const)[command], PikHomeCard.DOT)
-      : this.act("music", command === "pause" ? "Pausing the Dot" : command === "play" ? "Playing on the Dot" : "Skipping on the Dot", "Sent to the Echo Dot", "script", "screen_media_control", { command, app: "music" }, undefined, { timeout: 20000 });
+    // through Pik's script: Alexa text commands to the Dot (its Home Assistant player can't pause or skip)
+    const go = (command: "play" | "pause" | "next" | "previous") => this.act("music", command === "pause" ? "Pausing the Dot" : command === "play" ? "Playing on the Dot" : "Skipping on the Dot", "Sent to the Echo Dot", "script", "screen_media_control", { command, app: "music" }, undefined, { timeout: 20000 });
     const m = d.live ? this.S(PikHomeCard.DOT) : undefined;
     const ma = (m?.attributes || {}) as Record<string, unknown>;
     const dur = Number(ma.media_duration), pos = Number(ma.media_position), upd = Date.parse(String(ma.media_position_updated_at || ""));
