@@ -329,7 +329,7 @@ export class PikHomeCard extends LitElement {
       if (!el) return;
       const hk = (k + "H") as "midH" | "railH" | "featH";
       if (el.clientHeight !== this._tight[hk]) { this._tight[hk] = el.clientHeight; if (this._tight[k]) { this._tight[k] = false; changed = true; return; } }
-      const over = [...el.children].some((c) => { const r = (c as HTMLElement).getBoundingClientRect(), b = el.getBoundingClientRect(); return r.bottom > b.bottom + 2; }) || [...el.querySelectorAll(".ed, .tile")].some((e) => this.spills(e as HTMLElement));
+      const over = [...el.children].some((c) => { const r = (c as HTMLElement).getBoundingClientRect(), b = el.getBoundingClientRect(); return r.bottom > b.bottom + 2; }) || [...el.querySelectorAll(".ed, .tile")].some((e) => !(e as HTMLElement).closest(".f-pair") && this.spills(e as HTMLElement));
       // the flex slot only stays if it fits: it never squeezes the calendar
       if (over && k === "mid" && el.querySelector(".m-flex")) { this._noFlex = this.flexKey(); changed = true; return; }
       if (over && !this._tight[k]) { this._tight[k] = true; this._tightAt = Date.now(); changed = true; }
@@ -2929,7 +2929,7 @@ ${this.cmdNote("light:" + id, "insheet")}
       if (id === "energy" && e) {
         // energy alone in the feature column stretches its chart over a mostly empty tile: it shares the
         // space with a second changing tile instead (Spanish, unless the middle slot already has it) (2026-12-13)
-        const pair = this._tight.feat ? "" : flex !== "phrase" ? "phrase" : this.tonalPeople().length ? "tonal" : this.groceryItems.some((i) => i.status !== "completed") ? "grocery" : "";
+        const pair = flex !== "phrase" ? "phrase" : this.tonalPeople().length ? "tonal" : this.groceryItems.some((i) => i.status !== "completed") ? "grocery" : "";
         const en = this.edWrap(id, lift, this.edEnergy(e), "f-energy m-energy");
         if (!pair) return en;
         return html`<div class="hypair">${en}${this.edWrap(pair, lift, pair === "grocery" ? this.groceryTile() : pair === "tonal" ? this.tonalTile() : this.spanishTile(), "f-pair")}</div>`;
@@ -3128,6 +3128,15 @@ ${open.length > shown.length ? html`<span class="grom">and ${open.length - shown
   private _phAudio = new Map<string, string>();
   private _phPlaying = "";
   private async phSpeak(text: string, slow: boolean): Promise<void> {
+    // on the kitchen Echo Dot when the hub has the script (2026-12-13); the screen's own speaker otherwise
+    if (this.H.states["script.sofia_say"]) {
+      try {
+        this._phPlaying = slow ? "slow" : "normal"; this.requestUpdate();
+        await this.H.callService("script", "sofia_say", { text, slow });
+        window.setTimeout(() => { this._phPlaying = ""; this.requestUpdate(); }, Math.min(9000, 1800 + text.length * (slow ? 110 : 75)));
+        return;
+      } catch (_) { /* fall back to the screen */ }
+    }
     try {
       this._phPlaying = slow ? "slow" : "normal"; this.requestUpdate();
       let url = this._phAudio.get(text);

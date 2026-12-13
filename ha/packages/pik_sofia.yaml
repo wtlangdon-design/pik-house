@@ -13,6 +13,33 @@ input_text:
     initial: ""
 
 script:
+  sofia_say:
+    alias: "Sofía: say Spanish on the kitchen Echo Dot"
+    description: >-
+      Says a Spanish phrase out loud on the kitchen Echo Dot with Spanish (Mexico) pronunciation. The kitchen
+      screen's Spanish tile calls this for "Escuchar" and "Despacio" (slow).
+    mode: restart
+    fields:
+      text:
+        description: The Spanish to say.
+        required: true
+        selector:
+          text:
+      slow:
+        description: Say it slowly.
+        default: false
+        selector:
+          boolean:
+    sequence:
+      - variables:
+          safe: "{{ (text | default('') | string)[:300] | replace('&','&amp;') | replace('<','&lt;') | replace('>','&gt;') }}"
+      - action: notify.alexa_media_tyler_s_2nd_echo_dot_2
+        data:
+          message: >-
+            <lang xml:lang="es-MX"><prosody rate="{{ '70%' if slow | default(false) | bool else '95%' }}">{{ safe }}</prosody></lang>
+          data:
+            type: tts
+
   sofia_set_module:
     alias: "Sofía: set the module for the kitchen review"
     description: >-
