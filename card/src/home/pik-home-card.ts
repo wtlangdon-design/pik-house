@@ -3072,6 +3072,27 @@ ${b.moves.map((m) => html`<div class="tnmv"><div class="tnmn">${m.name}${m.acc ?
 <b class="tnhead">${head}</b>${sub ? html`<span class="tnsub">${sub}</span>` : nothing}
 <div class="tndays">${["M", "T", "W", "T", "F", "S", "S"].map((d, i) => { const x = plan(i); const did = p.days.includes(i); const cls = did ? "on" : i >= wd && x && x.prog ? "plan" : i > wd ? "later" : ""; return html`<span class=${cls + (i === wd ? " now" : "")} title=${x && x.prog ? x.prog.title : "Rest"}><i>${d}</i></span>`; })}</div>
 ${nextLine ? html`<span class="tnlast">${nextLine}</span>` : nothing}
+${this.tonalMore(p, next ? next.x!.prog as { title: string; workout_id?: string } : today && today.prog && !done ? today.prog as { title: string; workout_id?: string } : null, next && !(today && today.prog && !done) ? (next.d.getTime() - d0.getTime() === 864e5 ? "Tomorrow" : next.d.toLocaleDateString([], { weekday: "long" })) : "Today")}
+</div>`;
+  }
+  /** The rest of a big Tonal tile (2026-12-13): the week in numbers, strength by body area, how recovered each
+   *  muscle is, and the first moves of the next workout. Sections that don't fit the tile's height wrap out of
+   *  view whole (a column-wrapping box clipped at its edge), so a small tile shows only the top of the original. */
+  private tonalMore(p: ReturnType<PikHomeCard["tonalPeople"]>[number], nx: { title: string; workout_id?: string } | null, when: string): TemplateResult {
+    const idOf = (suffix: string) => Object.keys(this.H.states).find((e) => new RegExp("^sensor\\.(?:.*_)?tonal(?:_.*)?_" + suffix + "$").test(e));
+    const sc = this.S(idOf("strength_score") || ""), rd = this.S(idOf("muscle_readiness") || ""), tw = this.S(idOf("today_s_workout") || ""), wk = this.S(idOf("workouts_this_week") || "");
+    const sa = (sc ? sc.attributes : {}) as Record<string, number>;
+    const muscles = Object.entries(((rd ? (rd.attributes as Record<string, unknown>).muscles : null) || {}) as Record<string, number>).sort((a, b) => b[1] - a[1]);
+    const vol = Number((wk ? (wk.attributes as Record<string, unknown>).volume : 0) || 0);
+    type Mv = { name: string; sets: number; amount: string; timed: boolean };
+    const wo = nx && nx.workout_id && tw ? (((tw.attributes as Record<string, unknown>).workouts || {}) as Record<string, { minutes: number; target: string; blocks: Array<{ moves: Mv[] }> }>)[nx.workout_id] : undefined;
+    const moves = wo ? wo.blocks.flatMap((b) => b.moves) : [];
+    const amt = (m: Mv) => (m.sets > 1 ? m.sets + " × " : "") + (m.amount || "");
+    const lvl = (v: number) => (v >= 75 ? "hi" : v >= 45 ? "mid" : "lo");
+    return html`<div class="tnmore">
+<div class="tnstats"><span><b>${p.week}</b><i>${p.week === 1 ? "workout" : "workouts"} · ${p.mins} min</i></span>${p.score != null ? html`<span><b>${p.score}</b><i>Strength${sa.upper ? html` · U ${sa.upper} L ${sa.lower} C ${sa.core}` : nothing}</i></span>` : nothing}${vol ? html`<span><b>${vol >= 1000 ? (vol / 1000).toFixed(1) + "k" : vol}</b><i>lb lifted this week</i></span>` : html`<span><b>${p.best || p.streak || 0}</b><i>best streak, weeks</i></span>`}</div>
+${muscles.length ? html`<div class="tnrd"><span class="tnsec">Muscle readiness${rd ? " · " + rd.state + "%" : ""}</span><div class="tnbars">${muscles.map(([m, v]) => html`<span class="tnbar"><i>${m}</i><em><u class=${lvl(v)} style=${"width:" + Math.max(4, Math.min(100, v)) + "%"}></u></em><b>${v}</b></span>`)}</div></div>` : nothing}
+${moves.length ? html`<div class="tnup"><span class="tnsec">${when} · ${wo!.target}${wo!.minutes ? " · " + wo!.minutes + " min" : ""}</span>${moves.slice(0, 5).map((m) => html`<span class="tnmove"><i>${m.name}</i><b>${amt(m)}</b></span>`)}${moves.length > 5 ? html`<span class="tnmoremv">+ ${moves.length - 5} more · tap for the whole workout</span>` : nothing}</div>` : nothing}
 </div>`;
   }
 
