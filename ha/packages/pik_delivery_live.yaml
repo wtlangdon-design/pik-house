@@ -10,7 +10,7 @@
 # Needs: the "Active notification count" sensor on (it is, for the screen and Tyler's phone) and the
 # Home Assistant app's notification access on each device (already granted).
 #
-# Instacart: when the shopper starts shopping, Pik says so on the Echo Show; when the shopper proposes a
+# Instacart: when the shopper starts shopping, Pik says so on the kitchen Echo Dot; when the shopper proposes a
 # replacement (or something's out of stock, or they send a message), an urgent card goes on the house screen
 # and Pik says what it is. Instacart's texts count too, as long as they mention Instacart.
 
@@ -167,7 +167,7 @@ automation:
           of: "{{ (said | regex_findall('(?i)of (\\d+) items?'))[0] | default('') }}"
       - action: notify.send_message
         target:
-          entity_id: notify.tyler_s_echo_show_5_speak
+          entity_id: notify.tyler_s_2nd_echo_dot_speak
         data:
           message: "Heads up: your Instacart shopper just started shopping{{ ' your ' ~ of ~ ' items' if of else '' }}."
 
@@ -217,7 +217,7 @@ automation:
         then:
           - action: notify.send_message
             target:
-              entity_id: notify.tyler_s_echo_show_5_speak
+              entity_id: notify.tyler_s_2nd_echo_dot_speak
             data:
               message: >-
                 {% if swap %}Your Instacart shopper has a replacement for you to look at. {{ words }}

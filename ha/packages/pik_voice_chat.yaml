@@ -19,7 +19,8 @@ template:
           heard: "{{ trigger.event.data.stt_text | default('') }}"
           said: "{{ trigger.event.data.tts_text | default('') }}"
 
-# Pik's voice through the kitchen Echo Show 5 (Tyler, 2026-12-05: the Bluetooth speaker made it choppy).
+# Pik's voice through the kitchen Echo Dot (Tyler, 2026-12-05: the Bluetooth speaker made it choppy, so it
+# went to the Echo Show 5; 2026-12-13: the Echo Shows are gone, so it's the Echo Dot now).
 # The screen's own "send TTS to an Alexa device" option is refused for its non-admin user (and left the
 # satellite stuck "responding", deaf to "Hey Luna"), so the screen keeps its normal output with its own
 # player at volume 0, and Home Assistant speaks each answer on the Echo (Alexa's voice, no chime) while
@@ -32,7 +33,7 @@ input_boolean:
 
 automation:
   - id: pik_voice_on_echo
-    alias: "Pik: answers spoken by the kitchen Echo Show 5"
+    alias: "Pik: answers spoken by the kitchen Echo Dot"
     mode: queued
     max: 3
     triggers:
@@ -49,16 +50,16 @@ automation:
     actions:
       - action: notify.send_message
         target:
-          entity_id: notify.tyler_s_echo_show_5_speak
+          entity_id: notify.tyler_s_2nd_echo_dot_speak
         data:
           message: >-
             {{ trigger.to_state.attributes.said | regex_replace('[*_#`>~]', '') | regex_replace('\[([^\]]*)\]\([^)]*\)', '\\1') | truncate(900) }}
 
-  # "Hey Luna" while Pik is still talking on the Echo Show cuts him off, so you can ask the next thing.
-  # Only while his last answer could still be playing (about 2.5 words a second, plus a few seconds), so it
-  # never stops music or anything else the Echo Show is doing.
+  # "Hey Luna" while Pik is still talking on the Echo Dot cuts him off, so you can ask the next thing.
+  # Only while his last answer could still be playing (about 2.5 words a second, plus a few seconds), and
+  # never while the Dot is playing music (a "stop" then would end the music, not just Pik).
   - id: pik_voice_interrupt
-    alias: "Pik: Hey Luna cuts Pik off on the Echo Show"
+    alias: "Pik: Hey Luna cuts Pik off on the Echo Dot"
     mode: single
     triggers:
       - trigger: state
@@ -72,8 +73,12 @@ automation:
         {% set s = states.sensor.pik_voice_chat %}
         {% set words = (state_attr('sensor.pik_voice_chat', 'said') | default('', true)).split() | count %}
         {{ s is not none and words > 0 and (now() - s.last_changed).total_seconds() < words / 2.5 + 4 }}
+      # music on the Dot has a title; Pik's own speech doesn't
+      - >-
+        {{ not (is_state('media_player.tyler_s_2nd_echo_dot', 'playing')
+                and state_attr('media_player.tyler_s_2nd_echo_dot', 'media_title')) }}
     actions:
       - action: alexa_devices.send_text_command
         data:
-          device_id: da8b53d41551ac89ca9509e2f54c1efb   # Tyler's Echo Show 5, Pik's voice for the kitchen screen
+          device_id: 92852106cb47253f24a0ce841d3d2b31   # Tyler's 2nd Echo Dot, in the kitchen: Pik's voice for the kitchen screen
           text_command: stop
