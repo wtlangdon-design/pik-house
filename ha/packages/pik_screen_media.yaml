@@ -158,7 +158,7 @@ script:
         data:
           device_id: 92852106cb47253f24a0ce841d3d2b31   # Tyler's 2nd Echo Dot, in the kitchen
           text_command: >-
-            {{ ('play ' ~ ask) if ask is not search('(?i)^(play|shuffle|put on)\\b') else ask }}{{ '' if ask is search('(?i)amazon music|spotify|pandora|apple music|radio') else ' on Amazon Music' }}
+            {{ ('play ' ~ ask) if ask is not search('(?i)^(play|shuffle|put on) ') else ask }}{{ '' if ask is search('(?i)amazon music|spotify|pandora|apple music|radio') else ' on Amazon Music' }}
 
   screen_media_control:
     alias: "Kitchen screen: pause, resume or skip"
