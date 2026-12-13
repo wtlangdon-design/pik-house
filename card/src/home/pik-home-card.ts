@@ -2877,6 +2877,9 @@ ${this.cmdNote("light:" + id, "insheet")}
     // the middle column: plants and energy, unless plants moved up; whatever's left becomes a recognisable strip
     // a lone feature on a quiet day: energy moves up beside it, so neither column is left half empty
     if (mode === "quiet" && feat.length === 1 && e) feat.push("energy");
+    // nothing to do and nothing to browse (plants fine, no trip, before wine time): the feature column was left
+    // empty. The week goes up top with energy (and the Spanish tile beside it) below. (2026-12-13)
+    if (mode === "quiet" && !feat.length) feat = [this.week() || this.calEvents.length ? "week" : this.tripAhead() ? "ahead" : "", e ? "energy" : ""].filter(Boolean);
     const mid = [!feat.includes("plants") && this.groups().length ? "plants" : "", e && !feat.includes("energy") ? "energy" : ""].filter(Boolean);
     // a busy day: the week at a glance fills the middle column under energy
     if (mode === "busy" && mid.length < 2 && this.calEvents.length) mid.push("week");
