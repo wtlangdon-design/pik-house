@@ -3295,7 +3295,7 @@ ${this._phShow ? html`<span class="phen">${en}</span><span class="phwhen">${when
     const again = (slow: boolean) => (ev: Event) => { stop(ev); this.touched = Date.now(); void this.phSpeak(choices[right][0], slow); if (this._soPick >= 0) this.soSchedule(Math.max(this._soWait, 6000)); };
     const where = `${mod.level} · ${mod.title}`;
     const tally = this.soDay(), GOAL = PikHomeCard.SO_GOAL;
-    const count = html`<span class=${"socount" + (tally.n >= GOAL ? " met" : "")}>${tally.n >= GOAL ? "✓ " : ""}${tally.n}/${GOAL}</span>`;
+    const count = html`<span class=${"socount" + (tally.n >= GOAL ? " met" : "")}>${tally.n}/${GOAL}</span>`;
     const tab = html`<button type="button" class="sotab" @click=${(ev: Event) => { stop(ev); this.touched = Date.now(); this._soMode = "frase"; this.requestUpdate(); }}>Frase</button>`;
     // the goal met and no question open: done for the day, unless Tyler asks for more
     if (tally.n >= GOAL && picked < 0 && !this._soMore) {
