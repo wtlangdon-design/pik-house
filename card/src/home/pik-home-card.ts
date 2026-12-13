@@ -2926,7 +2926,14 @@ ${this.cmdNote("light:" + id, "insheet")}
       const hero = pl.mode === "priority";
       if (id === "trip") return this.edWrap(id, lift, this.edTrip(hero), "f-trip" + (hero ? " hero" : ""));
       if (id === "plants") return this.edWrap(id, lift, this.edPlants(true, pl.mode === "busy"), "f-plants");
-      if (id === "energy" && e) return this.edWrap(id, lift, this.edEnergy(e), "f-energy m-energy");
+      if (id === "energy" && e) {
+        // energy alone in the feature column stretches its chart over a mostly empty tile: it shares the
+        // space with a second changing tile instead (Spanish, unless the middle slot already has it) (2026-12-13)
+        const pair = this._tight.feat ? "" : flex !== "phrase" ? "phrase" : this.tonalPeople().length ? "tonal" : this.groceryItems.some((i) => i.status !== "completed") ? "grocery" : "";
+        const en = this.edWrap(id, lift, this.edEnergy(e), "f-energy m-energy");
+        if (!pair) return en;
+        return html`<div class="hypair">${en}${this.edWrap(pair, lift, pair === "grocery" ? this.groceryTile() : pair === "tonal" ? this.tonalTile() : this.spanishTile(), "f-pair")}</div>`;
+      }
       // the richer cards from the classic home: trail notes, drive and leave-by on dark cards
       if (id === "hikes") return this.edWrap(id, lift, this.hikesTile(true), "f-hikes c-hikes");
       if (id === "cellar") return this.edWrap(id, lift, this.cellarTile(), "f-cellar c-cellar");
