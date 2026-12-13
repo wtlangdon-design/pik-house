@@ -1940,4 +1940,13 @@ button[disabled]{cursor:not-allowed}
 .f-pair .edsofia{gap:6px}
 .sonext{display:block;height:3px;border-radius:2px;background:rgba(251,237,228,.85);transform-origin:left;animation:sonext linear forwards}
 @keyframes sonext{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+.somod{display:flex;align-items:center;gap:8px}
+.somod .sodots{margin-left:auto;gap:3px}
+.somod .sodots i{width:7px;height:7px}
+.soans{display:flex;flex-direction:column;gap:6px;margin-top:4px}
+.soverdict{font-size:12px;letter-spacing:.12em;text-transform:uppercase;font-weight:700;color:#F6CBB5}
+.sochoice.ok.on{box-shadow:0 0 0 3px rgba(251,237,228,.35)}
+.solinks{display:flex;justify-content:flex-end;gap:18px}
+.solink{all:unset;cursor:pointer;font-size:14px;font-weight:600;color:#FBEDE4;padding:4px 0}
+.edsofia .sofoot{gap:12px}
 `;

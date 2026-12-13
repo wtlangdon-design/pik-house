@@ -3249,15 +3249,18 @@ ${this._phShow ? html`<span class="phen">${en}</span><span class="phwhen">${when
     const next = (ev: Event) => { stop(ev); this.touched = Date.now(); window.clearTimeout(this._soTimer); this._soOff++; this._soPick = -1; this.requestUpdate(); };
     const again = (slow: boolean) => (ev: Event) => { stop(ev); this.touched = Date.now(); void this.phSpeak(choices[right][0], slow); if (this._soPick >= 0) this.soSchedule(Math.max(this._soWait, 6000)); };
     const where = `${mod.level} · ${mod.title}`;
+    const dots = this._soLog.length ? html`<span class="sodots" title=${"Today: " + this._soLog.filter(Boolean).length + " of " + this._soLog.length}>${this._soLog.slice(-8).map((ok) => html`<i class=${ok ? "ok" : ""}></i>`)}</span>` : nothing;
+    // answered: the question, the right answer (tap to hear it again), Sofía's line, the countdown; nothing else
+    const body = picked < 0
+      ? html`<span class="sochoices">${order.map((i) => html`<button type="button" class="sochoice" @click=${(ev: Event) => pick(ev, i)}>${choices[i][0]}</button>`)}</span>
+<span class="sofoot"><span class="solinks"><button type="button" class="solink" @click=${next}>Skip →</button></span></span>`
+      : html`<span class="soans"><span class="soverdict">${picked === right ? "¡Eso!" : "Era:"}</span><button type="button" class=${"sochoice ok" + (this._phPlaying ? " on" : "")} aria-label=${"Hear it: " + choices[right][0]} @click=${again(false)}>${choices[right][0]}</button></span>
+<span class="sofb">${this.soSegs(choices[picked][2])}</span>
+<span class="sofoot">${keyed(this._soTick, html`<span class="sonext" style=${"animation-duration:" + this._soWait + "ms"}></span>`)}<span class="solinks"><button type="button" class="solink" @click=${again(true)}>Despacio</button><button type="button" class="solink" @click=${next}>Otra →</button></span></span>`;
     return html`<div class="ed edphrase edsofia"><span class="edeb sohead"><span>Sofía · Repaso</span><button type="button" class="sotab" @click=${(ev: Event) => { stop(ev); this.touched = Date.now(); this._soMode = "frase"; this.requestUpdate(); }}>Frase</button></span>
-<span class="somod">${fromEarlier ? "From earlier · " : ""}${where}</span>
+<span class="somod">${fromEarlier ? "From earlier · " : ""}${where}${dots}</span>
 <span class="soprompt">${this.soSegs(prompt)}</span>
-<span class="sochoices">${order.map((i) => {
-      const cls = picked < 0 ? "" : i === right ? " ok" : i === picked ? " no" : " dim";
-      return html`<button type="button" class=${"sochoice" + cls} @click=${(ev: Event) => pick(ev, i)}>${choices[i][0]}</button>`;
-    })}</span>
-${picked >= 0 ? html`<span class=${"sofb" + (picked === right ? " ok" : "")}>${this.soSegs(choices[picked][2])}</span>` : ""}
-<span class="sofoot">${picked >= 0 ? keyed(this._soTick, html`<span class="sonext" style=${"animation-duration:" + this._soWait + "ms"}></span>`) : nothing}${this._soLog.length ? html`<span class="sotally"><span class="sodots">${this._soLog.slice(-12).map((ok) => html`<i class=${ok ? "ok" : ""}></i>`)}</span>Hoy · ${this._soLog.filter(Boolean).length} de ${this._soLog.length}</span>` : nothing}<span class="phbtns">${picked >= 0 ? html`<button type="button" class="phb" ?aria-pressed=${this._phPlaying === "normal"} @click=${again(false)}>Escuchar</button><button type="button" class="phb" ?aria-pressed=${this._phPlaying === "slow"} @click=${again(true)}>Despacio</button>` : ""}<button type="button" class="phb" @click=${next}>${picked >= 0 ? "Otra →" : "Skip →"}</button></span></span></div>`;
+${body}</div>`;
   }
   /** The week at a glance: seven days, the flight and plans marked, Pik's week headline. Tap for the full week. */
   private weekMini(): TemplateResult {
