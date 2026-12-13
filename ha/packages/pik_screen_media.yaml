@@ -313,10 +313,13 @@ automation:
       title: "{{ a.media_title | default('', true) }}"
       artist: "{{ a.media_artist | default('', true) }}"
       # where the song was when last reported, plus the time since: at (or within a few seconds of) its end
+      # the Dot doesn't always report the position, so also: it played about the song's whole length
+      # (2026-12-13: 1:37:31 -> 1:40:59 for a 213-second song, with no position reported)
       done: >-
         {% set d = a.media_duration | default(0) | float(0) %}
-        {% set p = trigger.to_state.attributes.media_position | default(a.media_position, true) | default(0) | float(0) %}
-        {{ d > 0 and p >= d - 6 }}
+        {% set p = (trigger.to_state.attributes.media_position or a.media_position or 0) | float(0) %}
+        {% set ran = (trigger.to_state.last_changed - trigger.from_state.last_changed).total_seconds() %}
+        {{ d > 0 and (p >= d - 6 or ran >= d - 15) }}
     conditions:
       - "{{ title != '' and done | bool }}"
       - condition: time
