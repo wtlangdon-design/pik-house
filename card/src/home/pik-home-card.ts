@@ -3203,22 +3203,52 @@ ${this._phShow ? html`<span class="phen">${en}</span><span class="phwhen">${when
       .catch(() => undefined)
       .finally(() => { C._soLoading = false; });
   }
-  private sofiaCard(data: SofiaData, day: number): { item: SofiaItem; mod: SofiaModule; fromEarlier: boolean; cur?: SofiaModule } {
+  /** Fresh questions first (2026-12-13): the screen remembers every question it has shown (localStorage on the
+   *  kitchen screen, keyed by module and prompt so a rebuilt course keeps the history). It picks one never seen,
+   *  from Tyler's module, then earlier modules (every third card, when there are some), never later ones; once all
+   *  of those are seen, the missed or skipped ones come back first, then the longest-ago. */
+  private static _soSeen: Record<string, [number, number]> | null = null;
+  private _soKey = "";
+  private _soFor = "";
+  private soSeen(): Record<string, [number, number]> {
+    const C = PikHomeCard;
+    if (!C._soSeen) { try { C._soSeen = JSON.parse(localStorage.getItem("pikSofiaSeen:v1") || "{}") || {}; } catch (_) { C._soSeen = {}; } }
+    return C._soSeen!;
+  }
+  private soMark(key: string, ok: boolean): void {
+    const seen = this.soSeen(); seen[key] = [Date.now(), ok ? 1 : 0];
+    try { localStorage.setItem("pikSofiaSeen:v1", JSON.stringify(seen)); } catch (_) { /* storage can be unavailable */ }
+  }
+  private soKeyOf(data: SofiaData, it: SofiaItem): string {
+    return data.modules[it[0]].id + "|" + it[1].map((x) => x[1]).join("").slice(0, 80);
+  }
+  private sofiaCard(data: SofiaData): { item: SofiaItem; key: string; mod: SofiaModule; fromEarlier: boolean } {
     const mods = data.modules;
     const want = String(this.H.states["input_text.sofia_module"]?.state || "").trim();
     const ci = mods.findIndex((m) => m.id === want);
     const a2 = mods.findIndex((m) => m.level === "A2");
     let cur: SofiaItem[]; let earlier: SofiaItem[];
     if (ci < 0) { cur = data.items.filter((it) => a2 < 0 || it[0] < a2); earlier = []; }
-    else {
-      cur = data.items.filter((it) => it[0] === ci); earlier = data.items.filter((it) => it[0] < ci);
-      if (!cur.length) { cur = earlier; earlier = []; }
+    else { cur = data.items.filter((it) => it[0] === ci); earlier = data.items.filter((it) => it[0] < ci); }
+    const forKey = want + "#" + this._soOff;
+    const keep = this._soKey && this._soFor === forKey ? [...cur, ...earlier].find((it) => this.soKeyOf(data, it) === this._soKey) : undefined;
+    let item = keep;
+    if (!item) {
+      const seen = this.soSeen();
+      const unseen = (xs: SofiaItem[]) => xs.filter((it) => !seen[this.soKeyOf(data, it)]);
+      const any = (xs: SofiaItem[]) => xs[Math.floor(Math.random() * xs.length)];
+      const uc = unseen(cur), ue = unseen(earlier);
+      if (ue.length && (this._soOff % 3 === 2 || !uc.length)) item = any(ue);
+      else if (uc.length) item = any(uc);
+      else {
+        // everything at this level has been seen: misses and skips first, then the longest ago
+        const all = [...cur, ...earlier].map((it) => ({ it, s: seen[this.soKeyOf(data, it)] || [0, 0] }));
+        all.sort((x, y) => (x.s[1] - y.s[1]) || (x.s[0] - y.s[0]));
+        item = all.length ? all[Math.floor(Math.random() * Math.min(5, all.length))].it : data.items[0];
+      }
+      this._soKey = this.soKeyOf(data, item); this._soFor = forKey;
     }
-    if (!cur.length) cur = data.items;
-    const k = day * 5 + this._soOff;
-    const useEarlier = earlier.length > 0 && this._soOff % 3 === 2;
-    const item = useEarlier ? earlier[((k * 2654435761) >>> 0) % earlier.length] : cur[k % cur.length];
-    return { item, mod: mods[item[0]], fromEarlier: ci >= 0 && item[0] !== ci, cur: ci >= 0 ? mods[ci] : undefined };
+    return { item, key: this._soKey, mod: mods[item[0]], fromEarlier: ci >= 0 && item[0] !== ci };
   }
   private soSegs(segs: SofiaSeg[]): TemplateResult {
     return html`${segs.map(([lang, t]) => lang === "es" ? html`<i class="soes">${t}</i>` : html`${t}`)}`;
@@ -3230,7 +3260,7 @@ ${this._phShow ? html`<span class="phen">${en}</span><span class="phwhen">${when
     const d = new Date(this.now);
     const day = Math.floor((d.getTime() - d.getTimezoneOffset() * 60e3) / 864e5);
     if (day !== this._soDay) { this._soDay = day; this._soOff = 0; this._soPick = -1; this._soLog = []; }
-    const { item, mod, fromEarlier } = this.sofiaCard(data, day);
+    const { item, key, mod, fromEarlier } = this.sofiaCard(data);
     const [, prompt, choices] = item;
     const seed = data.items.indexOf(item) + 1;
     const order = choices.map((_, i) => i).sort((a, b) => (((seed * 31 + a) * 2654435761) >>> 0) % 997 - (((seed * 31 + b) * 2654435761) >>> 0) % 997);
@@ -3240,13 +3270,14 @@ ${this._phShow ? html`<span class="phen">${en}</span><span class="phwhen">${when
     const pick = (ev: Event, i: number) => {
       stop(ev); this.touched = Date.now();
       if (this._soPick < 0) {
-        this._soPick = i; this._soLog.push(choices[i][1] === 1);
+        this._soPick = i; this._soLog.push(choices[i][1] === 1); this.soMark(key, choices[i][1] === 1);
         const fb = choices[i][2].map((x) => x[1]).join("");
         this.soSchedule(Math.max(6000, Math.min(12000, 3500 + fb.length * 55 + (choices[i][1] === 1 ? 0 : 1500))));
       }
       this.requestUpdate(); void this.phSpeak(choices[i][0], false);
     };
-    const next = (ev: Event) => { stop(ev); this.touched = Date.now(); window.clearTimeout(this._soTimer); this._soOff++; this._soPick = -1; this.requestUpdate(); };
+    // a skip counts as seen but not got right, so it comes back before the ones answered correctly
+    const next = (ev: Event) => { stop(ev); this.touched = Date.now(); window.clearTimeout(this._soTimer); if (this._soPick < 0) this.soMark(key, false); this._soOff++; this._soPick = -1; this.requestUpdate(); };
     const again = (slow: boolean) => (ev: Event) => { stop(ev); this.touched = Date.now(); void this.phSpeak(choices[right][0], slow); if (this._soPick >= 0) this.soSchedule(Math.max(this._soWait, 6000)); };
     const where = `${mod.level} · ${mod.title}`;
     const dots = this._soLog.length ? html`<span class="sodots" title=${"Today: " + this._soLog.filter(Boolean).length + " of " + this._soLog.length}>${this._soLog.slice(-8).map((ok) => html`<i class=${ok ? "ok" : ""}></i>`)}</span>` : nothing;
