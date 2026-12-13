@@ -297,6 +297,43 @@ script:
                       {% set d = repeat.item.data | string %}{{ 'video' if 'avod' in d else 'music' if 'mp3' in d or 'music' in d else '' }}
 
 automation:
+  # Amazon Music on the kitchen Dot keeps going after a song Alexa was asked for, the way the app would: when the
+  # Dot's queue runs out at the end of a track (not stopped partway), ask for songs like the last one.
+  # Added 2026-12-13: "Alexa, play Funeral by Ashe" played the one song and went quiet.
+  - id: pik_dot_keep_playing
+    alias: "Kitchen Dot: keep the music going after the last song"
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: media_player.tyler_s_2nd_echo_dot
+        from: playing
+        to: idle
+    variables:
+      a: "{{ trigger.from_state.attributes }}"
+      title: "{{ a.media_title | default('', true) }}"
+      artist: "{{ a.media_artist | default('', true) }}"
+      # where the song was when last reported, plus the time since: at (or within a few seconds of) its end
+      done: >-
+        {% set d = a.media_duration | default(0) | float(0) %}
+        {% set p = trigger.to_state.attributes.media_position | default(a.media_position, true) | default(0) | float(0) %}
+        {{ d > 0 and p >= d - 6 }}
+    conditions:
+      - "{{ title != '' and done | bool }}"
+      - condition: time
+        after: "07:00:00"
+        before: "23:00:00"
+      # not again within 10 minutes (a station that ends on its own is left alone)
+      - "{{ this.attributes.last_triggered is none or (now() - this.attributes.last_triggered).total_seconds() > 600 }}"
+    actions:
+      - action: input_text.set_value
+        target: { entity_id: input_text.pik_dot_music }
+        data:
+          value: "{{ {'what': ('songs like ' ~ title)[:150], 'state': 'playing', 'at': now().timestamp() | int} | to_json }}"
+      - action: alexa_devices.send_text_command
+        data:
+          device_id: 92852106cb47253f24a0ce841d3d2b31   # Tyler's 2nd Echo Dot, in the kitchen
+          text_command: "play songs like {{ title }}{{ ' by ' ~ artist if artist else '' }} on Amazon Music"
+
   # While Pik listens after "Hey Luna", the screen's music or show drops to a whisper so it can hear you,
   # and comes back up the moment you stop talking (before Pik answers, so its voice isn't quiet).
   # Needs Do Not Disturb access for the Home Assistant app on the screen (Android asks the first time).

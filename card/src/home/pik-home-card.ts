@@ -2323,6 +2323,10 @@ ${this.cmdNote("video", "dark")}
     let v: { what?: string; state?: string; at?: number } = {};
     try { v = JSON.parse(this.S("input_text.pik_dot_music")?.state || "{}"); } catch { return null; }
     if (!v.what || !v.at || this.now - v.at * 1000 > 3 * 3600e3 || newer(v.at * 1000)) return null;
+    // the Dot has reported since the request (it played and stopped, or finished): trust it, nothing is on.
+    // Only while a request is still on its way (Alexa takes a few seconds) does the request stand in.
+    if (m && Date.parse(m.last_changed) > v.at * 1000 + 2000) return null;
+    if (this.now - v.at * 1000 > 90 * 1000) return null;
     const t = v.what.replace(/\s+on amazon music$/i, "").replace(/^\w/, (c) => c.toUpperCase());
     return { title: t, artist: "Amazon Music", art: "", state: v.state || "playing", live: false };
   }
