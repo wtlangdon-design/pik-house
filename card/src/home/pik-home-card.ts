@@ -2311,7 +2311,8 @@ ${this.cmdNote("video", "dark")}
     const scr = this.S(SCREEN_MEDIA);
     const newer = (t: number) => !!scr && scr.state === "playing" && Date.parse(scr.last_changed) > t;
     const m = this.S(PikHomeCard.DOT);
-    if (m && m.attributes.media_title && (m.state === "playing" || (m.state === "paused" && this.now - Date.parse(m.last_changed) < 3 * 3600e3))) {
+    // playing; paused in the last 3 hours; or finished in the last 3 hours ("Last played", unless the screen played since)
+    if (m && m.attributes.media_title && (m.state === "playing" || (["paused", "idle"].includes(m.state) && this.now - Date.parse(m.last_changed) < 3 * 3600e3)) && !(m.state === "idle" && scr && ["playing", "paused"].includes(scr.state))) {
       if (!newer(Date.parse(m.last_changed))) {
         const a = m.attributes;
         const amp = this.S(PikHomeCard.DOT_AMP);
@@ -2332,7 +2333,7 @@ ${this.cmdNote("video", "dark")}
   }
   private dotMusicTile(): TemplateResult {
     const d = this.dotMusic()!;
-    const playing = d.state === "playing";
+    const playing = d.state === "playing", ended = d.state === "idle";
     let hue = 280; for (const ch of d.title + d.artist) hue = (hue * 31 + ch.charCodeAt(0)) % 360;
     const P = (p: string, z = 16) => html`<svg width=${z} height=${z} viewBox="0 0 14 14" aria-hidden="true">${svg`<path d=${p} fill="currentColor"></path>`}</svg>`;
     // through Pik's script: Alexa text commands to the Dot (its Home Assistant player can't pause or skip)
@@ -2342,14 +2343,14 @@ ${this.cmdNote("video", "dark")}
     const dur = Number(ma.media_duration), pos = Number(ma.media_position), upd = Date.parse(String(ma.media_position_updated_at || ""));
     const at = isFinite(pos) ? pos + (playing && isFinite(upd) ? (this.now - upd) / 1000 : 0) : NaN;
     const frac = isFinite(dur) && dur > 0 && isFinite(at) ? Math.min(1, at / dur) : 0;
-    return html`<div class=${"tile rmus dot " + (playing ? "playing" : "paused")}>
+    return html`<div class=${"tile rmus dot " + (playing ? "playing" : ended ? "idle" : "paused")}>
 <div class="rmmeta"><span class="rmtop"><span class="rmart" style=${"background: hsl(" + hue + " 30% 26%)"}>${d.art ? html`<img src=${d.art} alt="" referrerpolicy="no-referrer">` : html`<svg viewBox="0 0 100 100" aria-hidden="true">${svg`<circle cx="50" cy="50" r="30" fill="#120F18"></circle><circle cx="50" cy="50" r="30" fill="none" stroke=${"hsl(" + hue + " 55% 60%)"} stroke-width="3"></circle><circle cx="50" cy="50" r="5" fill=${"hsl(" + hue + " 55% 60%)"}></circle>`}</svg>`}</span>
-<span class="rmside"><span class="rmeb"><span class="eb">${playing ? "Echo Dot" : "Paused · Echo Dot"}</span>${playing ? html`<span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>` : nothing}</span><span class="rmby">${d.artist}</span></span></span>
+<span class="rmside"><span class="rmeb"><span class="eb">${playing ? "Echo Dot" : ended ? "Last played · Echo Dot" : "Paused · Echo Dot"}</span>${playing ? html`<span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>` : nothing}</span><span class="rmby">${d.artist}</span></span></span>
 <b class="rmtitle">${d.title}</b></div>
-${frac ? html`<div class="rmbar"><i style=${"width: " + frac * 100 + "%"}></i></div>` : nothing}
-<div class="rmctl"><button type="button" class="rmb" aria-label="Previous" @click=${() => go("previous")}>${P("M12 1 L4 7 L12 13 Z M1.5 1 h2 v12 h-2 Z", 14)}</button>
+${frac && !ended ? html`<div class="rmbar"><i style=${"width: " + frac * 100 + "%"}></i></div>` : nothing}
+${ended ? html`<button type="button" class="rmplay" @click=${() => this.act("music", "Asking the Dot", "Playing on the Echo Dot", "script", "screen_play_music", { what: d.title + (d.artist ? " by " + d.artist : "") }, undefined, { timeout: 30000 })}>${P("M3 1 L12 7 L3 13 Z", 13)}Play</button>` : html`<div class="rmctl"><button type="button" class="rmb" aria-label="Previous" @click=${() => go("previous")}>${P("M12 1 L4 7 L12 13 Z M1.5 1 h2 v12 h-2 Z", 14)}</button>
 <button type="button" class="rmb big" aria-label=${playing ? "Pause" : "Play"} aria-busy=${this.cmds.busy("music") ? "true" : "false"} @click=${() => go(playing ? "pause" : "play")}>${playing ? P("M2 1 h3.5 v12 h-3.5 Z M8.5 1 h3.5 v12 h-3.5 Z") : P("M3 1 L12 7 L3 13 Z")}</button>
-<button type="button" class="rmb" aria-label="Next" @click=${() => go("next")}>${P("M2 1 L10 7 L2 13 Z M10.5 1 h2 v12 h-2 Z", 14)}</button></div>
+<button type="button" class="rmb" aria-label="Next" @click=${() => go("next")}>${P("M2 1 L10 7 L2 13 Z M10.5 1 h2 v12 h-2 Z", 14)}</button></div>`}
 ${this.cmdNote("music", "dark mus")}
 </div>`;
   }
