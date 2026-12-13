@@ -150,6 +150,10 @@ script:
       - action: input_text.set_value
         target: { entity_id: input_text.pik_screen_app }
         data: { value: dot }
+      - action: input_text.set_value
+        target: { entity_id: input_text.pik_dot_music }
+        data:
+          value: "{{ {'what': ask[:150], 'state': 'playing', 'at': now().timestamp() | int} | to_json }}"
       # wait until Pik has said his answer (on the Dot itself when asked through Alexa), then ask Alexa to play
       - wait_template: "{{ not is_state('assist_satellite.kitchen_screen', ['processing', 'responding']) }}"
         timeout: { seconds: 40 }
@@ -194,6 +198,14 @@ script:
             data:
               device_id: 92852106cb47253f24a0ce841d3d2b31
               text_command: "{{ {'play': 'resume', 'pause': 'pause', 'next': 'next song', 'previous': 'previous song'}[command] }}"
+          - variables:
+              was: "{{ states('input_text.pik_dot_music') | from_json(default={}) }}"
+          - if: "{{ was.what is defined and command in ['play', 'pause'] }}"
+            then:
+              - action: input_text.set_value
+                target: { entity_id: input_text.pik_dot_music }
+                data:
+                  value: "{{ dict(was, state=('paused' if command == 'pause' else 'playing'), at=now().timestamp() | int) | to_json }}"
           - stop: "Sent to the Echo Dot"
       - variables:
           # a show Pik put on is in front: commands go to Prime Video unless music was asked for by name

@@ -12,6 +12,12 @@ input_text:
     name: Kitchen screen app in front
     max: 20
     icon: mdi:application
+  # what Pik last asked the Echo Dot to play, for the music tile: {"what", "state": playing/paused, "at"}
+  # (Alexa Devices doesn't report what an Echo is playing, so this is what was asked, not a live reading)
+  pik_dot_music:
+    name: Kitchen Echo Dot music
+    max: 255
+    icon: mdi:speaker
   # the Prime Video show Pik last put on (its ASIN), for "next episode"
   pik_screen_show:
     name: Kitchen screen show

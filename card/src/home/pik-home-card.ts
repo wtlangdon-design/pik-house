@@ -2300,6 +2300,35 @@ ${this.cmdNote("video", "dark")}
   }
 
   /** The kitchen screen's music in the side column: cover, song, and the controls (or Play for the last song). */
+  /** Music Pik put on the kitchen Echo Dot (input_text.pik_dot_music), for 3 hours after it was asked for, unless
+   *  the screen itself is playing something newer. Alexa doesn't tell the hub what the Dot is playing, so the tile
+   *  shows what was asked for ("Dinner jazz") and its buttons send pause / play / next to the Dot through Pik's script. */
+  private dotMusic(): { what: string; state: string; at: number } | null {
+    if (this.S("input_text.pik_screen_app")?.state !== "dot") return null;
+    let v: { what?: string; state?: string; at?: number } = {};
+    try { v = JSON.parse(this.S("input_text.pik_dot_music")?.state || "{}"); } catch { return null; }
+    if (!v.what || !v.at || this.now - v.at * 1000 > 3 * 3600e3) return null;
+    const scr = this.S(SCREEN_MEDIA);
+    if (scr && scr.state === "playing" && Date.parse(scr.last_changed) > v.at * 1000) return null;
+    return { what: v.what, state: v.state || "playing", at: v.at };
+  }
+  private dotMusicTile(): TemplateResult {
+    const d = this.dotMusic()!;
+    const playing = d.state === "playing";
+    const title = d.what.replace(/\s+on amazon music$/i, "").replace(/^\w/, (c) => c.toUpperCase());
+    let hue = 280; for (const ch of title) hue = (hue * 31 + ch.charCodeAt(0)) % 360;
+    const P = (p: string, z = 16) => html`<svg width=${z} height=${z} viewBox="0 0 14 14" aria-hidden="true">${svg`<path d=${p} fill="currentColor"></path>`}</svg>`;
+    const go = (command: "play" | "pause" | "next" | "previous") => this.act("music", command === "pause" ? "Pausing the Dot" : command === "play" ? "Playing on the Dot" : "Skipping on the Dot", "Sent to the Echo Dot", "script", "screen_media_control", { command, app: "music" }, undefined, { timeout: 20000 });
+    return html`<div class=${"tile rmus dot " + (playing ? "playing" : "paused")}>
+<div class="rmmeta"><span class="rmtop"><span class="rmart" style=${"background: hsl(" + hue + " 30% 26%)"}><svg viewBox="0 0 100 100" aria-hidden="true">${svg`<circle cx="50" cy="50" r="30" fill="#120F18"></circle><circle cx="50" cy="50" r="30" fill="none" stroke=${"hsl(" + hue + " 55% 60%)"} stroke-width="3"></circle><circle cx="50" cy="50" r="5" fill=${"hsl(" + hue + " 55% 60%)"}></circle>`}</svg></span>
+<span class="rmside"><span class="rmeb"><span class="eb">${playing ? "On the Echo Dot" : "Paused · Echo Dot"}</span>${playing ? html`<span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>` : nothing}</span><span class="rmby">Amazon Music</span></span></span>
+<b class="rmtitle">${title}</b></div>
+<div class="rmctl"><button type="button" class="rmb" aria-label="Previous" @click=${() => go("previous")}>${P("M12 1 L4 7 L12 13 Z M1.5 1 h2 v12 h-2 Z", 14)}</button>
+<button type="button" class="rmb big" aria-label=${playing ? "Pause" : "Play"} aria-busy=${this.cmds.busy("music") ? "true" : "false"} @click=${() => go(playing ? "pause" : "play")}>${playing ? P("M2 1 h3.5 v12 h-3.5 Z M8.5 1 h3.5 v12 h-3.5 Z") : P("M3 1 L12 7 L3 13 Z")}</button>
+<button type="button" class="rmb" aria-label="Next" @click=${() => go("next")}>${P("M2 1 L10 7 L2 13 Z M10.5 1 h2 v12 h-2 Z", 14)}</button></div>
+${this.cmdNote("music", "dark mus")}
+</div>`;
+  }
   private railMusic(): TemplateResult {
     const m = this.S(SCREEN_MEDIA)!, c = this.C.screen_media!;
     const a = m.attributes, playing = m.state === "playing", on = playing || m.state === "paused";
@@ -2914,7 +2943,7 @@ ${this.cmdNote("light:" + id, "insheet")}
 <div class=${"hyr" + (this._tight.rail ? " tight" : "") + (bigMusic ? " bigmus" : "")}>${this.S(this.C.thermostat) ? this.edWrap("inside", lift, this.edInside(), "r-inside") : nothing}
 ${this.S(this.C.weather) && !bigMusic ? this.edWrap("weather", lift, this.edOutside(), "r-out") : nothing}
 ${(this.C.lights || []).length ? this.edWrap("lights", lift, this.edLights(), "r-lights") : nothing}
-${mp ? this.edWrap("music", lift, this.C.screen_media && this.C.echo && this.C.echo.media_player === SCREEN_MEDIA ? this.railMusic() : this.musicTile(), "r-music c-music") : nothing}
+${mp ? this.edWrap("music", lift, this.dotMusic() ? this.dotMusicTile() : this.C.screen_media && this.C.echo && this.C.echo.media_player === SCREEN_MEDIA ? this.railMusic() : this.musicTile(), "r-music c-music") : nothing}
 ${this.C.screen_media && !bigMusic ? this.edWrap("video", lift, this.videoTile(), "r-video c-video") : nothing}</div>
 </div>`;
   }
