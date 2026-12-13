@@ -12,6 +12,7 @@
 import { Commands, type Cmd } from "./cmd";
 import { LitElement, html, nothing, svg, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
+import { keyed } from "lit/directives/keyed.js";
 import { homeStyles } from "./home-styles";
 import { onTrailGeo, trailGeo, trailMap, type LL, type MapTrail } from "./trailmap";
 import { city, destWx, legs, onDay, onDestWx, rough, stops, stopDates, stopsFrom, wxWord as wmoWord, type Leg, type Stop, tzAbbr } from "./destwx";
@@ -3181,6 +3182,16 @@ ${this._phShow ? html`<span class="phen">${en}</span><span class="phwhen">${when
   private _soDay = -1;
   private _soMode: "sofia" | "frase" = "sofia";
   private _soLog: boolean[] = [];
+  /** After an answer the tile moves on by itself once there's been time to hear it and read Sofía's line
+   *  (a bar counts down); Escuchar/Despacio restart the wait, Otra goes at once. (2026-12-13) */
+  private _soTimer = 0;
+  private _soWait = 0;
+  private _soTick = 0;
+  private soSchedule(ms: number): void {
+    window.clearTimeout(this._soTimer);
+    this._soWait = ms; this._soTick++;
+    this._soTimer = window.setTimeout(() => { if (this._soPick >= 0) { this._soOff++; this._soPick = -1; this.requestUpdate(); } }, ms);
+  }
   private loadSofia(): void {
     const C = PikHomeCard;
     if (C._soLoading || Date.now() - C._soAt < (C._so ? 6 * 3600e3 : 10 * 60e3)) return;
@@ -3228,10 +3239,15 @@ ${this._phShow ? html`<span class="phen">${en}</span><span class="phwhen">${when
     const stop = (ev: Event) => ev.stopPropagation();
     const pick = (ev: Event, i: number) => {
       stop(ev); this.touched = Date.now();
-      if (this._soPick < 0) { this._soPick = i; this._soLog.push(choices[i][1] === 1); }
+      if (this._soPick < 0) {
+        this._soPick = i; this._soLog.push(choices[i][1] === 1);
+        const fb = choices[i][2].map((x) => x[1]).join("");
+        this.soSchedule(Math.max(6000, Math.min(12000, 3500 + fb.length * 55 + (choices[i][1] === 1 ? 0 : 1500))));
+      }
       this.requestUpdate(); void this.phSpeak(choices[i][0], false);
     };
-    const next = (ev: Event) => { stop(ev); this.touched = Date.now(); this._soOff++; this._soPick = -1; this.requestUpdate(); };
+    const next = (ev: Event) => { stop(ev); this.touched = Date.now(); window.clearTimeout(this._soTimer); this._soOff++; this._soPick = -1; this.requestUpdate(); };
+    const again = (slow: boolean) => (ev: Event) => { stop(ev); this.touched = Date.now(); void this.phSpeak(choices[right][0], slow); if (this._soPick >= 0) this.soSchedule(Math.max(this._soWait, 6000)); };
     const where = `${mod.level} · ${mod.title}`;
     return html`<div class="ed edphrase edsofia"><span class="edeb sohead"><span>Sofía · Repaso</span><button type="button" class="sotab" @click=${(ev: Event) => { stop(ev); this.touched = Date.now(); this._soMode = "frase"; this.requestUpdate(); }}>Frase</button></span>
 <span class="somod">${fromEarlier ? "From earlier · " : ""}${where}</span>
@@ -3241,7 +3257,7 @@ ${this._phShow ? html`<span class="phen">${en}</span><span class="phwhen">${when
       return html`<button type="button" class=${"sochoice" + cls} @click=${(ev: Event) => pick(ev, i)}>${choices[i][0]}</button>`;
     })}</span>
 ${picked >= 0 ? html`<span class=${"sofb" + (picked === right ? " ok" : "")}>${this.soSegs(choices[picked][2])}</span>` : ""}
-<span class="sofoot">${this._soLog.length ? html`<span class="sotally"><span class="sodots">${this._soLog.slice(-12).map((ok) => html`<i class=${ok ? "ok" : ""}></i>`)}</span>Hoy · ${this._soLog.filter(Boolean).length} de ${this._soLog.length}</span>` : nothing}<span class="phbtns">${picked >= 0 ? html`<button type="button" class="phb" ?aria-pressed=${this._phPlaying === "normal"} @click=${(ev: Event) => { stop(ev); this.touched = Date.now(); void this.phSpeak(choices[right][0], false); }}>Escuchar</button><button type="button" class="phb" ?aria-pressed=${this._phPlaying === "slow"} @click=${(ev: Event) => { stop(ev); this.touched = Date.now(); void this.phSpeak(choices[right][0], true); }}>Despacio</button>` : ""}<button type="button" class="phb" @click=${next}>${picked >= 0 ? "Otra →" : "Skip →"}</button></span></span></div>`;
+<span class="sofoot">${picked >= 0 ? keyed(this._soTick, html`<span class="sonext" style=${"animation-duration:" + this._soWait + "ms"}></span>`) : nothing}${this._soLog.length ? html`<span class="sotally"><span class="sodots">${this._soLog.slice(-12).map((ok) => html`<i class=${ok ? "ok" : ""}></i>`)}</span>Hoy · ${this._soLog.filter(Boolean).length} de ${this._soLog.length}</span>` : nothing}<span class="phbtns">${picked >= 0 ? html`<button type="button" class="phb" ?aria-pressed=${this._phPlaying === "normal"} @click=${again(false)}>Escuchar</button><button type="button" class="phb" ?aria-pressed=${this._phPlaying === "slow"} @click=${again(true)}>Despacio</button>` : ""}<button type="button" class="phb" @click=${next}>${picked >= 0 ? "Otra →" : "Skip →"}</button></span></span></div>`;
   }
   /** The week at a glance: seven days, the flight and plans marked, Pik's week headline. Tap for the full week. */
   private weekMini(): TemplateResult {

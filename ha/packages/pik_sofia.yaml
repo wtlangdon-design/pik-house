@@ -16,7 +16,7 @@ script:
   sofia_say:
     alias: "Sofía: say Spanish on the kitchen Echo Dot"
     description: >-
-      Says a Spanish phrase out loud on the kitchen Echo Dot with Spanish (Mexico) pronunciation. The kitchen
+      Says a Spanish phrase out loud on the kitchen Echo Dot in Alexa's Mexican Spanish voice (Mia). The kitchen
       screen's Spanish tile calls this for "Escuchar" and "Despacio" (slow).
     mode: restart
     fields:
@@ -36,7 +36,7 @@ script:
       - action: notify.alexa_media_tyler_s_2nd_echo_dot_2
         data:
           message: >-
-            <lang xml:lang="es-MX"><prosody rate="{{ '70%' if slow | default(false) | bool else '95%' }}">{{ safe }}</prosody></lang>
+            <voice name="Mia"><lang xml:lang="es-MX"><prosody rate="{{ '75%' if slow | default(false) | bool else '100%' }}">{{ safe }}</prosody></lang></voice>
           data:
             type: tts
 

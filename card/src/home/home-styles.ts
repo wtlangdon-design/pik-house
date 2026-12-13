@@ -1938,4 +1938,6 @@ button[disabled]{cursor:not-allowed}
 .f-pair .sochoices{gap:6px}
 .f-pair .sofb{font-size:14.5px}
 .f-pair .edsofia{gap:6px}
+.sonext{display:block;height:3px;border-radius:2px;background:rgba(251,237,228,.85);transform-origin:left;animation:sonext linear forwards}
+@keyframes sonext{from{transform:scaleX(1)}to{transform:scaleX(0)}}
 `;
