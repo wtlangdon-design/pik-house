@@ -1889,4 +1889,19 @@ button[disabled]{cursor:not-allowed}
 .phbtns{display:flex;gap:6px;margin-top:auto;padding-top:6px;flex-wrap:wrap}
 .phb{all:unset;cursor:pointer;font-size:12.5px;font-weight:600;color:#7A3A22;background:#FBEDE4;border-radius:999px;padding:6px 12px}
 .phb[aria-pressed]{background:#FFF6EF;box-shadow:0 0 0 2px #FFF6EF inset}
+.ed.edphrase .sohead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.sotab{all:unset;cursor:pointer;font-size:11px;letter-spacing:.6px;text-transform:uppercase;font-weight:600;color:#FBEDE4;border:1px solid rgba(251,237,228,.45);border-radius:999px;padding:2px 9px}
+.ed.edsofia{gap:7px}
+.somod{font-size:12px;color:#F1C2AC;margin-top:-3px}
+.soprompt{font-size:16.5px;line-height:1.3;color:#FFF6EF}
+.soes{font-family:var(--serif);font-style:italic}
+.sochoices{display:flex;flex-direction:column;gap:6px;margin-top:2px}
+.sochoice{all:unset;cursor:pointer;font-family:var(--serif);font-style:italic;font-size:19px;line-height:1.2;color:#FFF6EF;background:rgba(255,246,239,.1);border:1px solid rgba(251,237,228,.35);border-radius:12px;padding:7px 12px}
+.sochoice.ok{background:#FBEDE4;color:#5E2C18;border-color:#FBEDE4}
+.sochoice.no{border-style:dashed;color:#F6CBB5;background:transparent}
+.sochoice.dim{opacity:.45}
+.sofb{font-size:14.5px;line-height:1.3;color:#FBEDE4}
+.sofb.ok{color:#FFF6EF}
+.hym>.m-flex .soprompt{font-size:15px}
+.hym>.m-flex .sochoice{font-size:17px;padding:6px 11px}
 `;
