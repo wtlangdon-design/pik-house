@@ -1,0 +1,10 @@
+{
+  "domain": "pik_sofia",
+  "name": "Sofía review on the kitchen screen",
+  "codeowners": [],
+  "dependencies": ["http"],
+  "documentation": "https://github.com/wtlangdon-design/pik-house",
+  "iot_class": "local_polling",
+  "requirements": [],
+  "version": "0.1.0"
+}

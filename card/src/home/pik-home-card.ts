@@ -2956,7 +2956,7 @@ ${this.cmdNote("light:" + id, "insheet")}
       if (id === "week") return this.edWrap(id, lift, this.edWeek(), "m-week");
       if (id === "ahead") return this.edWrap(id, lift, this.edAhead(), "m-ahead");
       if (id === "cellar") return this.edWrap(id, lift, this.cellarTile(), "m-cellar c-cellar");
-      if (id === "flex") return this.edWrap(flex, lift, flex === "grocery" ? this.groceryTile() : flex === "tonal" ? this.tonalTile() : this.phraseTile(), "m-flex");
+      if (id === "flex") return this.edWrap(flex, lift, flex === "grocery" ? this.groceryTile() : flex === "tonal" ? this.tonalTile() : this.spanishTile(), "m-flex");
       return html``;
     };
     const strips = pl.mode === "busy" ? pl.strips.filter((x) => x !== "ahead").slice(0, 1) : [];
@@ -3124,12 +3124,86 @@ ${open.length > shown.length ? html`<span class="grom">and ${open.length - shown
     const [es, say, en, when] = PHRASES[(day + this._phOff) % PHRASES.length];
     const stop = (ev: Event) => ev.stopPropagation();
     const spk = (ev: Event, slow: boolean) => { stop(ev); this.touched = Date.now(); void this.phSpeak(es, slow); };
-    return html`<div class="ed edphrase"><span class="edeb">${this._phOff ? "Otra frase" : "Frase del día"}</span>
+    return html`<div class="ed edphrase"><span class="edeb sohead"><span>${this._phOff ? "Otra frase" : "Frase del día"}</span>${PikHomeCard._so ? html`<button type="button" class="sotab" @click=${(ev: Event) => { stop(ev); this.touched = Date.now(); this._soMode = "sofia"; this.requestUpdate(); }}>Sofía</button>` : ""}</span>
 <button type="button" class=${"phes" + (this._phPlaying ? " on" : "")} aria-label=${"Hear it: " + es} @click=${(ev: Event) => spk(ev, false)}>${es}<svg class="phspk" viewBox="0 0 24 24" aria-hidden="true">${svg`<path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"></path><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"></path>`}</svg></button>
 <span class="phsay">${say}</span>
 ${this._phShow ? html`<span class="phen">${en}</span><span class="phwhen">${when}</span>`
       : html`<button type="button" class="phreveal" @click=${(ev: Event) => { stop(ev); this.touched = Date.now(); this._phShow = true; this.requestUpdate(); }}>¿Qué significa? <b>Tap to see</b></button>`}
 <span class="phbtns"><button type="button" class="phb" ?aria-pressed=${this._phPlaying === "normal"} @click=${(ev: Event) => spk(ev, false)}>Escuchar</button><button type="button" class="phb" ?aria-pressed=${this._phPlaying === "slow"} @click=${(ev: Event) => spk(ev, true)}>Despacio</button><button type="button" class="phb" @click=${(ev: Event) => { stop(ev); this.touched = Date.now(); this._phOff++; this._phShow = false; this.requestUpdate(); }}>Otra →</button></span></div>`;
+  }
+  /** Sofía on the kitchen screen (2026-12-13): the Spanish tile reviews Tyler's own Sofía course. The review
+   *  moments (a barrio situation, Spanish answers, Sofía's feedback) come from the hub's pik_sofia endpoint,
+   *  behind login, because the course is private. It draws from the module in input_text.sofia_module (Pik sets
+   *  it: "I'm on A1 module 3") and mixes in earlier modules every third card; with no module set it mixes A0–A1.
+   *  "Frase" switches back to the phrase of the day; if the review file can't load, the tile is the phrase. */
+  private static _so: SofiaData | null = null;
+  private static _soAt = 0;
+  private static _soLoading = false;
+  private _soOff = 0;
+  private _soPick = -1;
+  private _soDay = -1;
+  private _soMode: "sofia" | "frase" = "sofia";
+  private loadSofia(): void {
+    const C = PikHomeCard;
+    if (C._soLoading || Date.now() - C._soAt < (C._so ? 6 * 3600e3 : 10 * 60e3)) return;
+    const api = (this.H as unknown as { callApi?: <T>(m: string, p: string) => Promise<T> }).callApi;
+    if (!api) return;
+    C._soLoading = true; C._soAt = Date.now();
+    api.call(this.H, "GET", "pik_sofia/review")
+      .then((d) => { const x = d as SofiaData; if (x && Array.isArray(x.items) && x.items.length) { C._so = x; this.requestUpdate(); } })
+      .catch(() => undefined)
+      .finally(() => { C._soLoading = false; });
+  }
+  private sofiaCard(data: SofiaData, day: number): { item: SofiaItem; mod: SofiaModule; fromEarlier: boolean; cur?: SofiaModule } {
+    const mods = data.modules;
+    const want = String(this.H.states["input_text.sofia_module"]?.state || "").trim();
+    const ci = mods.findIndex((m) => m.id === want);
+    const a2 = mods.findIndex((m) => m.level === "A2");
+    let cur: SofiaItem[]; let earlier: SofiaItem[];
+    if (ci < 0) { cur = data.items.filter((it) => a2 < 0 || it[0] < a2); earlier = []; }
+    else {
+      cur = data.items.filter((it) => it[0] === ci); earlier = data.items.filter((it) => it[0] < ci);
+      if (!cur.length) { cur = earlier; earlier = []; }
+    }
+    if (!cur.length) cur = data.items;
+    const k = day * 5 + this._soOff;
+    const useEarlier = earlier.length > 0 && this._soOff % 3 === 2;
+    const item = useEarlier ? earlier[((k * 2654435761) >>> 0) % earlier.length] : cur[k % cur.length];
+    return { item, mod: mods[item[0]], fromEarlier: ci >= 0 && item[0] !== ci, cur: ci >= 0 ? mods[ci] : undefined };
+  }
+  private soSegs(segs: SofiaSeg[]): TemplateResult {
+    return html`${segs.map(([lang, t]) => lang === "es" ? html`<i class="soes">${t}</i>` : html`${t}`)}`;
+  }
+  private spanishTile(): TemplateResult {
+    this.loadSofia();
+    const data = PikHomeCard._so;
+    if (!data || this._soMode === "frase") return this.phraseTile();
+    const d = new Date(this.now);
+    const day = Math.floor((d.getTime() - d.getTimezoneOffset() * 60e3) / 864e5);
+    if (day !== this._soDay) { this._soDay = day; this._soOff = 0; this._soPick = -1; }
+    const { item, mod, fromEarlier } = this.sofiaCard(data, day);
+    const [, prompt, choices] = item;
+    const seed = data.items.indexOf(item) + 1;
+    const order = choices.map((_, i) => i).sort((a, b) => (((seed * 31 + a) * 2654435761) >>> 0) % 997 - (((seed * 31 + b) * 2654435761) >>> 0) % 997);
+    const right = choices.findIndex((c) => c[1] === 1);
+    const picked = this._soPick;
+    const stop = (ev: Event) => ev.stopPropagation();
+    const pick = (ev: Event, i: number) => {
+      stop(ev); this.touched = Date.now();
+      if (this._soPick < 0) this._soPick = i;
+      this.requestUpdate(); void this.phSpeak(choices[i][0], false);
+    };
+    const next = (ev: Event) => { stop(ev); this.touched = Date.now(); this._soOff++; this._soPick = -1; this.requestUpdate(); };
+    const where = `${mod.level} · ${mod.title}`;
+    return html`<div class="ed edphrase edsofia"><span class="edeb sohead"><span>Sofía · Repaso</span><button type="button" class="sotab" @click=${(ev: Event) => { stop(ev); this.touched = Date.now(); this._soMode = "frase"; this.requestUpdate(); }}>Frase</button></span>
+<span class="somod">${fromEarlier ? "From earlier · " : ""}${where}</span>
+<span class="soprompt">${this.soSegs(prompt)}</span>
+<span class="sochoices">${order.map((i) => {
+      const cls = picked < 0 ? "" : i === right ? " ok" : i === picked ? " no" : " dim";
+      return html`<button type="button" class=${"sochoice" + cls} @click=${(ev: Event) => pick(ev, i)}>${choices[i][0]}</button>`;
+    })}</span>
+${picked >= 0 ? html`<span class=${"sofb" + (picked === right ? " ok" : "")}>${this.soSegs(choices[picked][2])}</span>` : ""}
+<span class="phbtns">${picked >= 0 ? html`<button type="button" class="phb" ?aria-pressed=${this._phPlaying === "normal"} @click=${(ev: Event) => { stop(ev); this.touched = Date.now(); void this.phSpeak(choices[right][0], false); }}>Escuchar</button><button type="button" class="phb" ?aria-pressed=${this._phPlaying === "slow"} @click=${(ev: Event) => { stop(ev); this.touched = Date.now(); void this.phSpeak(choices[right][0], true); }}>Despacio</button>` : ""}<button type="button" class="phb" @click=${next}>${picked >= 0 ? "Otra →" : "Skip →"}</button></span></div>`;
   }
   /** The week at a glance: seven days, the flight and plans marked, Pik's week headline. Tap for the full week. */
   private weekMini(): TemplateResult {
@@ -4052,6 +4126,11 @@ if (!customElements.get("pik-home-card")) {
 }
 
 /** Spanish phrases worth having at hand: Spanish, how it sounds, English, when you'd use it. */
+type SofiaSeg = [string, string];
+type SofiaItem = [number, SofiaSeg[], Array<[string, number, SofiaSeg[]]>];
+interface SofiaModule { id: string; level: string; num: number; title: string; n: number }
+interface SofiaData { v: number; version: string; modules: SofiaModule[]; items: SofiaItem[] }
+
 const PHRASES: Array<[string, string, string, string]> = [
   ["¿Qué se te antoja?", "keh seh teh ahn-TOH-hah", "What are you in the mood for?", "Deciding on dinner"],
   ["Ya casi llegamos", "yah KAH-see yeh-GAH-mohs", "We're almost there", "In the car"],

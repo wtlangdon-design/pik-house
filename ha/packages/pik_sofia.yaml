@@ -1,0 +1,108 @@
+# Sofía on the kitchen screen: the Spanish tile reviews Sofía's own course.
+# The review moments are served by custom_components/pik_sofia from
+# /config/pik_sofia/review.json (built with tools/sofia_review.py; the course is
+# private and never committed here). This package holds which module Tyler is on.
+
+pik_sofia:
+
+input_text:
+  sofia_module:
+    name: Sofía module
+    icon: mdi:translate
+    max: 12
+    initial: ""
+
+script:
+  sofia_set_module:
+    alias: "Sofía: set the module for the kitchen review"
+    description: >-
+      Sets which Sofía Spanish module the kitchen screen's Spanish tile reviews (it mixes in
+      earlier modules too). Use when Tyler says which Sofía module or lesson he is on, e.g.
+      "I'm on A1 module 3", "I started Home and Location", "A2 M10". Say "mix" to review
+      everything from A0 and A1. Tell Tyler the module name it set.
+    mode: queued
+    fields:
+      module:
+        description: The module as Tyler said it, e.g. "A1 module 3", "a2 m10", "Home + Location", or "mix".
+        required: true
+        example: A1 module 3
+        selector:
+          text:
+    sequence:
+      - variables:
+          mods:
+          - ["a0_m1", "A0 module 1", "Social Basics"]
+          - ["a0_m2", "A0 module 2", "Meeting People"]
+          - ["a0_m3", "A0 module 3", "What You Want + What You Need"]
+          - ["a0_m4", "A0 module 4", "Finding Your Way"]
+          - ["a0_m5", "A0 module 5", "Numbers, Cost & Time"]
+          - ["a0_m6", "A0 module 6", "Your First Spanish Toolkit"]
+          - ["a1_m1", "A1 module 1", "Going Places"]
+          - ["a1_m2", "A1 module 2", "People & Family"]
+          - ["a1_m3", "A1 module 3", "Home + Location"]
+          - ["a1_m4", "A1 module 4", "Daily Actions"]
+          - ["a1_m5", "A1 module 5", "Time + Plans"]
+          - ["a1_m6", "A1 module 6", "Basic Questions"]
+          - ["a1_m7", "A1 module 7", "First Mission"]
+          - ["a1_m8", "A1 module 8", "Directions + Transport"]
+          - ["a1_m9", "A1 module 9", "Shopping + Prices"]
+          - ["a1_m10", "A1 module 10", "Hotel + Services"]
+          - ["a1_m11", "A1 module 11", "Health + Problems"]
+          - ["a1_m12", "A1 module 12", "Preferences"]
+          - ["a1_m13", "A1 module 13", "Past Exposure"]
+          - ["a1_m14", "A1 module 14", "Survival Mission"]
+          - ["a2_m1", "A2 module 1", "Your Day, In Spanish"]
+          - ["a2_m2", "A2 module 2", "Helper Verbs: ir / querer / poder"]
+          - ["a2_m3", "A2 module 3", "Stem Change: e → ie"]
+          - ["a2_m4", "A2 module 4", "Stem Change: o → ue"]
+          - ["a2_m5", "A2 module 5", "Stem Change: e → i"]
+          - ["a2_m6", "A2 module 6", "Mission: Taller Luz Open Day"]
+          - ["a2_m7", "A2 module 7", "Reflexive Verbs: me levanto"]
+          - ["a2_m8", "A2 module 8", "The Past: what you did"]
+          - ["a2_m9", "A2 module 9", "Back Then: how it used to be"]
+          - ["a2_m10", "A2 module 10", "Two Pasts: story night"]
+          - ["a2_m11", "A2 module 11", "Plans: what we are going to do"]
+          - ["a2_m12", "A2 module 12", "Opinions: which is better"]
+          - ["a2_m13", "A2 module 13", "Commands: show the way"]
+          - ["a2_m14", "A2 module 14", "Por and Para: the gift"]
+          - ["a2_m15", "A2 module 15", "Mission: Café Brisa turns thirty"]
+          q: "{{ (module | default('') | string | lower | trim) | replace('á','a') | replace('ó','o') }}"
+          lvl: >-
+            {{ (q | regex_findall('(?:^|[^a-z])(a ?[012])(?![0-9])') | first | default('')) | replace(' ','') }}
+          num: >-
+            {{ q | regex_findall('(?:module|modulo|mod|m|#)\\s*(\\d+)') | first | default(
+                 q | regex_replace('a ?[012]', '') | regex_findall('(\\d+)') | first | default('')) }}
+          picked: >-
+            {% set ns = namespace(id='') %}
+            {% if q in ['mix','everything','all','reset','clear','none',''] %}{% set ns.id = 'mix' %}
+            {% elif lvl and num %}
+              {% for m in mods if m[0] == lvl ~ '_m' ~ (num | int) %}{% set ns.id = m[0] %}{% endfor %}
+            {% endif %}
+            {% if not ns.id %}
+              {% for m in mods if not ns.id and (q in (m[2] | lower) or (m[2] | lower | replace(' + ',' and ')) in q
+                   or (m[2] | lower) in q) and q | length > 3 %}{% set ns.id = m[0] %}{% endfor %}
+            {% endif %}
+            {{ ns.id }}
+      - if:
+          - condition: template
+            value_template: "{{ picked == '' }}"
+        then:
+          - variables:
+              nomatch:
+                ok: false
+                heard: "{{ q }}"
+                note: Ask which level and module number, e.g. A1 module 3.
+          - stop: No match
+            response_variable: nomatch
+      - action: input_text.set_value
+        target:
+          entity_id: input_text.sofia_module
+        data:
+          value: "{{ '' if picked == 'mix' else picked }}"
+      - variables:
+          result:
+            ok: true
+            module: >-
+              {% if picked == 'mix' %}A mix of A0 and A1{% else %}{% for m in mods if m[0] == picked %}{{ m[1] | upper | replace('MODULE','module') }}: {{ m[2] }}{% endfor %}{% endif %}
+      - stop: Set
+        response_variable: result
