@@ -111,66 +111,60 @@ script:
                 data: { package_name: com.amazon.avod.thirdpartyclient }
 
   screen_play_music:
-    alias: "Kitchen screen: play music on Amazon Music"
+    alias: "Kitchen: play music on the Echo Dot"
     description: >-
-      Plays music on the kitchen screen through Amazon Music. Amazon Music only starts playing from an
-      exact Amazon Music link, so first find the item's page on music.amazon.com with a web search
-      (for example: site:music.amazon.com Funeral Ashe). Use a tracks/ link for a song, albums/ for an
-      album, artists/ for an artist (plays their top songs) and playlists/ for a playlist or a mood
-      (Amazon's own playlists, e.g. "Dinner Jazz"). Pass that link in url. Only if you can't find a
-      link, leave url out and pass query: that just opens Amazon Music's search results without
-      playing, so tell them to tap what they want. You can't hear the screen: say "Starting <what>
-      on the screen." with a link, or "I've put <what> up in Amazon Music; tap to play." without one.
+      Plays music in the kitchen on the Echo Dot, through Alexa and Amazon Music. Pass what in plain words,
+      the way you'd ask Alexa: a song ("Funeral by Ashe"), an artist ("Harry Styles"), an album, a playlist,
+      a station or a mood ("dinner jazz", "something upbeat"). No link needed. Since 2026-12-13 music plays
+      on the Dot, not the kitchen screen: the screen's Amazon Music didn't start playlists, and music from
+      the Dot doesn't get heard as people talking. You can't hear it: say "Starting <what> on the Dot."
+      url is only kept for old links: words in what are better.
     icon: mdi:music
     mode: restart
     fields:
+      what:
+        description: "What to play, in plain words"
+        selector:
+          text:
       url:
-        description: "The music.amazon.com link: tracks/…, albums/…, artists/… or playlists/…"
+        description: "Old: a music.amazon.com link (use what instead)"
         selector:
           text:
       query:
-        description: "What they asked for, in their words (used only when there's no link)"
+        description: "Old: what they asked for (use what instead)"
         selector:
           text:
     sequence:
-      - if: "{{ state_attr('sensor.apolosign_calendar_media_session', 'playback_state_com.amazon.avod.thirdpartyclient') in ['Playing', 'Paused'] }}"
+      - variables:
+          ask: >-
+            {% set w = what | default('', true) or query | default('', true) %}
+            {% if not w and url | default('', true) %}{% set w = url.split('?')[0].rstrip('/').split('/')[-1] | replace('-', ' ') %}{% endif %}
+            {{ w | trim }}
+      - condition: template
+        value_template: "{{ ask | length > 0 }}"
+      # a show on the screen stops, so two things aren't playing at once
+      - if: "{{ is_state('input_text.pik_screen_app', 'video') or state_attr('sensor.apolosign_calendar_media_session', 'playback_state_com.amazon.avod.thirdpartyclient') in ['Playing', 'Paused'] }}"
         then:
           - action: notify.mobile_app_apolosign_calendar
             data: { message: command_media, data: { media_command: stop, media_package_name: com.amazon.avod.thirdpartyclient } }
-      - if: "{{ (url | default('')) is search('^https://music\\.amazon\\.[a-z.]+/(tracks|albums|artists|playlists|user-playlists|stations)/') }}"
-        then:
-          # tested on the screen 2026-12-05: ?do=play starts a track, an album or an artist's top songs;
-          # the music keeps playing in the background, and the dashboard comes back in front so "Hey Luna" hears
-          - action: script.turn_on
-            target: { entity_id: script.screen_send_after_pik }
-            data:
-              variables:
-                sends:
-                  - message: command_activity
-                    data:
-                      intent_action: android.intent.action.VIEW
-                      intent_uri: "{{ url.split('?')[0] }}?do=play"
-                      intent_package_name: com.amazon.mp3
-                  - message: command_launch_app
-                    data: { package_name: io.homeassistant.companion.android }
-                    wait: 3
-        else:
-          - action: script.turn_on
-            target: { entity_id: script.screen_send_after_pik }
-            data:
-              variables:
-                sends:
-                  - message: command_activity
-                    data:
-                      intent_action: android.intent.action.VIEW
-                      intent_uri: "https://music.amazon.com/search/{{ (query | default('')) | urlencode }}"
-                      intent_package_name: com.amazon.mp3
+      - action: input_text.set_value
+        target: { entity_id: input_text.pik_screen_app }
+        data: { value: dot }
+      # wait until Pik has said his answer (on the Dot itself when asked through Alexa), then ask Alexa to play
+      - wait_template: "{{ not is_state('assist_satellite.kitchen_screen', ['processing', 'responding']) }}"
+        timeout: { seconds: 40 }
+      - delay: { seconds: 6 }
+      - action: alexa_devices.send_text_command
+        data:
+          device_id: 92852106cb47253f24a0ce841d3d2b31   # Tyler's 2nd Echo Dot, in the kitchen
+          text_command: >-
+            {{ ('play ' ~ ask) if ask is not search('(?i)^(play|shuffle|put on)\\b') else ask }}{{ '' if ask is search('(?i)amazon music|spotify|pandora|apple music|radio') else ' on Amazon Music' }}
 
   screen_media_control:
     alias: "Kitchen screen: pause, resume or skip"
     description: >-
-      Pauses, resumes or skips what's playing on the kitchen screen (Amazon Music, or Prime Video
-      when app is video; a show Pik put on counts as video). Use it for "pause", "stop the music", "resume",
+      Pauses, resumes or skips what's playing in the kitchen: the music on the Echo Dot, or Prime Video on the
+      screen when app is video (a show Pik put on counts as video). Use it for "pause", "stop the music", "resume",
       "next song", "next episode", "go back". Prime Video can't skip episodes by command: for next or previous
       on a show it puts the show's episode list up instead, so say "Prime Video won't let me skip, so the
       episode list is up. Tap the one you want." 
@@ -190,6 +184,17 @@ script:
           select:
             options: [music, video]
     sequence:
+      # music Pik put on plays on the Echo Dot (since 2026-12-13): pause / resume / skip there through Alexa
+      - if: "{{ app | default('', true) != 'video' and is_state('input_text.pik_screen_app', 'dot') }}"
+        then:
+          - if: "{{ command != 'pause' }}"
+            then:
+              - delay: { seconds: 5 }
+          - action: alexa_devices.send_text_command
+            data:
+              device_id: 92852106cb47253f24a0ce841d3d2b31
+              text_command: "{{ {'play': 'resume', 'pause': 'pause', 'next': 'next song', 'previous': 'previous song'}[command] }}"
+          - stop: "Sent to the Echo Dot"
       - variables:
           # a show Pik put on is in front: commands go to Prime Video unless music was asked for by name
           pkg: >-
