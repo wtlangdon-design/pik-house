@@ -3182,6 +3182,20 @@ ${this._phShow ? html`<span class="phen">${en}</span><span class="phwhen">${when
   private _soDay = -1;
   private _soMode: "sofia" | "frase" = "sofia";
   private _soLog: boolean[] = [];
+  /** A daily goal of 10 answers (2026-12-13): "4/10" by the Frase tab, "Listo por hoy" once it's met, with
+   *  "Una más" to keep going. The day's count lives in localStorage on the screen, so reloads don't reset it. */
+  private static SO_GOAL = 10;
+  private _soMore = false;
+  private soDay(): { d: string; n: number; ok: number } {
+    const today = new Date(this.now).toDateString();
+    let v: { d: string; n: number; ok: number } = { d: today, n: 0, ok: 0 };
+    try { const x = JSON.parse(localStorage.getItem("pikSofiaDay:v1") || "null"); if (x && x.d === today) v = x; } catch (_) { /* none yet */ }
+    return v;
+  }
+  private soCount(ok: boolean): void {
+    const v = this.soDay(); v.n++; if (ok) v.ok++;
+    try { localStorage.setItem("pikSofiaDay:v1", JSON.stringify(v)); } catch (_) { /* storage can be unavailable */ }
+  }
   /** After an answer the tile moves on by itself once there's been time to hear it and read Sofía's line
    *  (a bar counts down); Escuchar/Despacio restart the wait, Otra goes at once. (2026-12-13) */
   private _soTimer = 0;
@@ -3259,7 +3273,7 @@ ${this._phShow ? html`<span class="phen">${en}</span><span class="phwhen">${when
     if (!data || this._soMode === "frase") return this.phraseTile();
     const d = new Date(this.now);
     const day = Math.floor((d.getTime() - d.getTimezoneOffset() * 60e3) / 864e5);
-    if (day !== this._soDay) { this._soDay = day; this._soOff = 0; this._soPick = -1; this._soLog = []; }
+    if (day !== this._soDay) { this._soDay = day; this._soOff = 0; this._soPick = -1; this._soLog = []; this._soMore = false; }
     const { item, key, mod, fromEarlier } = this.sofiaCard(data);
     const [, prompt, choices] = item;
     const seed = data.items.indexOf(item) + 1;
@@ -3270,7 +3284,7 @@ ${this._phShow ? html`<span class="phen">${en}</span><span class="phwhen">${when
     const pick = (ev: Event, i: number) => {
       stop(ev); this.touched = Date.now();
       if (this._soPick < 0) {
-        this._soPick = i; this._soLog.push(choices[i][1] === 1); this.soMark(key, choices[i][1] === 1);
+        this._soPick = i; this._soLog.push(choices[i][1] === 1); this.soMark(key, choices[i][1] === 1); this.soCount(choices[i][1] === 1);
         const fb = choices[i][2].map((x) => x[1]).join("");
         this.soSchedule(Math.max(6000, Math.min(12000, 3500 + fb.length * 55 + (choices[i][1] === 1 ? 0 : 1500))));
       }
@@ -3280,7 +3294,16 @@ ${this._phShow ? html`<span class="phen">${en}</span><span class="phwhen">${when
     const next = (ev: Event) => { stop(ev); this.touched = Date.now(); window.clearTimeout(this._soTimer); if (this._soPick < 0) this.soMark(key, false); this._soOff++; this._soPick = -1; this.requestUpdate(); };
     const again = (slow: boolean) => (ev: Event) => { stop(ev); this.touched = Date.now(); void this.phSpeak(choices[right][0], slow); if (this._soPick >= 0) this.soSchedule(Math.max(this._soWait, 6000)); };
     const where = `${mod.level} · ${mod.title}`;
-    const dots = this._soLog.length ? html`<span class="sodots" title=${"Today: " + this._soLog.filter(Boolean).length + " of " + this._soLog.length}>${this._soLog.slice(-8).map((ok) => html`<i class=${ok ? "ok" : ""}></i>`)}</span>` : nothing;
+    const tally = this.soDay(), GOAL = PikHomeCard.SO_GOAL;
+    const count = html`<span class=${"socount" + (tally.n >= GOAL ? " met" : "")}>${tally.n}/${GOAL}</span>`;
+    const tab = html`<button type="button" class="sotab" @click=${(ev: Event) => { stop(ev); this.touched = Date.now(); this._soMode = "frase"; this.requestUpdate(); }}>Frase</button>`;
+    // the goal met and no question open: done for the day, unless Tyler asks for more
+    if (tally.n >= GOAL && picked < 0 && !this._soMore) {
+      return html`<div class="ed edphrase edsofia sodone"><span class="edeb sohead"><span>Sofía · Repaso</span><span class="sohr">${count}${tab}</span></span>
+<b class="sodoneh">Listo por hoy.</b>
+<span class="sodones">${tally.ok} de ${tally.n} correctas</span>
+<span class="sofoot"><span class="solinks"><button type="button" class="solink" @click=${(ev: Event) => { stop(ev); this.touched = Date.now(); this._soMore = true; this.requestUpdate(); }}>Una más →</button></span></span></div>`;
+    }
     // answered: the question, the right answer (tap to hear it again), Sofía's line, the countdown; nothing else
     const body = picked < 0
       ? html`<span class="sochoices">${order.map((i) => html`<button type="button" class="sochoice" @click=${(ev: Event) => pick(ev, i)}>${choices[i][0]}</button>`)}</span>
@@ -3288,8 +3311,8 @@ ${this._phShow ? html`<span class="phen">${en}</span><span class="phwhen">${when
       : html`<span class="soans"><span class="soverdict">${picked === right ? "¡Eso!" : "Era:"}</span><button type="button" class=${"sochoice ok" + (this._phPlaying ? " on" : "")} aria-label=${"Hear it: " + choices[right][0]} @click=${again(false)}>${choices[right][0]}</button></span>
 <span class="sofb">${this.soSegs(choices[picked][2])}</span>
 <span class="sofoot">${keyed(this._soTick, html`<span class="sonext" style=${"animation-duration:" + this._soWait + "ms"}></span>`)}<span class="solinks"><button type="button" class="solink" @click=${again(true)}>Despacio</button><button type="button" class="solink" @click=${next}>Otra →</button></span></span>`;
-    return html`<div class="ed edphrase edsofia"><span class="edeb sohead"><span>Sofía · Repaso</span><button type="button" class="sotab" @click=${(ev: Event) => { stop(ev); this.touched = Date.now(); this._soMode = "frase"; this.requestUpdate(); }}>Frase</button></span>
-<span class="somod">${fromEarlier ? "From earlier · " : ""}${where}${dots}</span>
+    return html`<div class="ed edphrase edsofia"><span class="edeb sohead"><span>Sofía · Repaso</span><span class="sohr">${count}${tab}</span></span>
+<span class="somod">${fromEarlier ? "From earlier · " : ""}${where}</span>
 <span class="soprompt">${this.soSegs(prompt)}</span>
 ${body}</div>`;
   }

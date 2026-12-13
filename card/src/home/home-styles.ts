@@ -1949,4 +1949,11 @@ button[disabled]{cursor:not-allowed}
 .solinks{display:flex;justify-content:flex-end;gap:18px}
 .solink{all:unset;cursor:pointer;font-size:14px;font-weight:600;color:#FBEDE4;padding:4px 0}
 .edsofia .sofoot{gap:12px}
+.sohr{display:flex;align-items:center;gap:10px}
+.socount{font-size:12px;letter-spacing:.4px;font-weight:700;color:#FFF6EF;font-variant-numeric:tabular-nums}
+.socount.met{color:#1B1A1E;background:#FBEDE4;border-radius:999px;padding:2px 8px}
+.sodoneh{font-family:var(--serif);font-weight:400;font-size:34px;line-height:1.05;color:#FFF6EF;margin-top:auto}
+.sodones{font-size:15px;color:#F6CBB5}
+.edsofia .sohead>span:first-child,.sohr,.socount,.sotab{white-space:nowrap}
+.edsofia .sohead{flex-wrap:nowrap;min-width:0}
 `;
