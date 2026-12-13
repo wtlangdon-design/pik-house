@@ -1877,4 +1877,16 @@ button[disabled]{cursor:not-allowed}
 .edout .edair.vbad i{background:#A15DBF}.edout .edair.haz i{background:#8C2F39}
 .edout .edair.poor,.edout .edair.bad,.edout .edair.vbad,.edout .edair.haz{color:#C2410C}
 .edout.night .edair.poor,.edout.night .edair.bad,.edout.night .edair.vbad,.edout.night .edair.haz{color:#FFD9B0}
+
+/* Frase del día, interactive (2026-12-13): the phrase plays when tapped; meaning hidden until asked for */
+.ed.edphrase .phes{all:unset;cursor:pointer;font-family:var(--serif);font-weight:400;font-size:30px;line-height:1.08;color:#FFF6EF;display:inline-flex;align-items:baseline;gap:8px}
+.hym>.m-flex .ed.edphrase .phes{font-size:26px}
+.ed.edphrase .phes .phspk{width:20px;height:20px;flex:none;opacity:.75;transform:translateY(2px)}
+.ed.edphrase .phes.on .phspk{opacity:1;animation:phpulse 1s ease-in-out infinite}
+@keyframes phpulse{50%{transform:translateY(2px) scale(1.18)}}
+.phreveal{all:unset;cursor:pointer;margin-top:4px;font-size:14px;color:#FBEDE4;padding:6px 10px;border:1px dashed rgba(251,237,228,.5);border-radius:10px;align-self:flex-start}
+.phreveal b{font-weight:600;color:#FFF6EF}
+.phbtns{display:flex;gap:6px;margin-top:auto;padding-top:6px;flex-wrap:wrap}
+.phb{all:unset;cursor:pointer;font-size:12.5px;font-weight:600;color:#7A3A22;background:#FBEDE4;border-radius:999px;padding:6px 12px}
+.phb[aria-pressed]{background:#FFF6EF;box-shadow:0 0 0 2px #FFF6EF inset}
 `;
