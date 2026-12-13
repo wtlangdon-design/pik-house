@@ -1893,17 +1893,15 @@ button[disabled]{cursor:not-allowed}
 .sotab{all:unset;cursor:pointer;font-size:11px;letter-spacing:.6px;text-transform:uppercase;font-weight:600;color:#FBEDE4;border:1px solid rgba(251,237,228,.45);border-radius:999px;padding:2px 9px}
 .ed.edsofia{gap:7px}
 .somod{font-size:12px;color:#F1C2AC;margin-top:-3px}
-.soprompt{font-size:16.5px;line-height:1.3;color:#FFF6EF}
+.soprompt{font-size:19px;line-height:1.32;color:#FFF6EF}
 .soes{font-family:var(--serif);font-style:italic}
-.sochoices{display:flex;flex-direction:column;gap:6px;margin-top:2px}
-.sochoice{all:unset;cursor:pointer;font-family:var(--serif);font-style:italic;font-size:19px;line-height:1.2;color:#FFF6EF;background:rgba(255,246,239,.1);border:1px solid rgba(251,237,228,.35);border-radius:12px;padding:7px 12px}
+.sochoices{display:flex;flex-direction:column;gap:8px;margin-top:4px}
+.sochoice{all:unset;cursor:pointer;font-family:var(--serif);font-style:italic;font-size:22px;line-height:1.2;color:#FFF6EF;background:rgba(255,246,239,.1);border:1px solid rgba(251,237,228,.35);border-radius:14px;padding:10px 14px}
 .sochoice.ok{background:#FBEDE4;color:#5E2C18;border-color:#FBEDE4}
 .sochoice.no{border-style:dashed;color:#F6CBB5;background:transparent}
 .sochoice.dim{opacity:.45}
-.sofb{font-size:14.5px;line-height:1.3;color:#FBEDE4}
+.sofb{font-size:16px;line-height:1.35;color:#FBEDE4}
 .sofb.ok{color:#FFF6EF}
-.hym>.m-flex .soprompt{font-size:15px}
-.hym>.m-flex .sochoice{font-size:17px;padding:6px 11px}
 .tnmore{flex:1 1 0;min-height:0;display:flex;flex-flow:column wrap;align-content:flex-start;overflow:hidden;gap:14px;margin-top:6px}
 .tnmore>*{width:100%;flex:none}
 .tnstats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding-top:12px;border-top:1px solid rgba(242,238,232,.12)}
@@ -1923,4 +1921,11 @@ button[disabled]{cursor:not-allowed}
 .tnmove i{font-style:normal;color:#F2EEE8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tnmove b{font-weight:500;color:#E2B85C;white-space:nowrap;font-variant-numeric:tabular-nums}
 .tnmoremv{font-size:12.5px;color:#A79F95}
+.sofoot{margin-top:auto;display:flex;flex-direction:column;gap:10px}
+.sofoot .phbtns{margin-top:0;padding-top:0}
+.sotally{display:flex;align-items:center;gap:10px;font-size:12.5px;letter-spacing:.4px;color:#F1C2AC}
+.sodots{display:flex;gap:4px}
+.sodots i{width:9px;height:9px;border-radius:50%;border:1.5px solid rgba(251,237,228,.6)}
+.sodots i.ok{background:#FBEDE4;border-color:#FBEDE4}
+.tnul{white-space:nowrap;font-size:11px!important}
 `;

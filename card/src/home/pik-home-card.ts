@@ -3090,7 +3090,7 @@ ${this.tonalMore(p, next ? next.x!.prog as { title: string; workout_id?: string 
     const amt = (m: Mv) => (m.sets > 1 ? m.sets + " × " : "") + (m.amount || "");
     const lvl = (v: number) => (v >= 75 ? "hi" : v >= 45 ? "mid" : "lo");
     return html`<div class="tnmore">
-<div class="tnstats"><span><b>${p.week}</b><i>${p.week === 1 ? "workout" : "workouts"} · ${p.mins} min</i></span>${p.score != null ? html`<span><b>${p.score}</b><i>Strength${sa.upper ? html` · U ${sa.upper} L ${sa.lower} C ${sa.core}` : nothing}</i></span>` : nothing}${vol ? html`<span><b>${vol >= 1000 ? (vol / 1000).toFixed(1) + "k" : vol}</b><i>lb lifted this week</i></span>` : html`<span><b>${p.best || p.streak || 0}</b><i>best streak, weeks</i></span>`}</div>
+<div class="tnstats"><span><b>${p.week}</b><i>${p.week === 1 ? "workout" : "workouts"} · ${p.mins} min</i></span>${p.score != null ? html`<span><b>${p.score}</b><i>strength score</i>${sa.upper ? html`<i class="tnul">U ${sa.upper} · L ${sa.lower} · C ${sa.core}</i>` : nothing}</span>` : nothing}${vol ? html`<span><b>${vol >= 1000 ? (vol / 1000).toFixed(1) + "k" : vol}</b><i>lb lifted this week</i></span>` : html`<span><b>${p.best || p.streak || 0}</b><i>best streak, weeks</i></span>`}</div>
 ${muscles.length ? html`<div class="tnrd"><span class="tnsec">Muscle readiness${rd ? " · " + rd.state + "%" : ""}</span><div class="tnbars">${muscles.map(([m, v]) => html`<span class="tnbar"><i>${m}</i><em><u class=${lvl(v)} style=${"width:" + Math.max(4, Math.min(100, v)) + "%"}></u></em><b>${v}</b></span>`)}</div></div>` : nothing}
 ${moves.length ? html`<div class="tnup"><span class="tnsec">${when} · ${wo!.target}${wo!.minutes ? " · " + wo!.minutes + " min" : ""}</span>${moves.slice(0, 5).map((m) => html`<span class="tnmove"><i>${m.name}</i><b>${amt(m)}</b></span>`)}${moves.length > 5 ? html`<span class="tnmoremv">+ ${moves.length - 5} more · tap for the whole workout</span>` : nothing}</div>` : nothing}
 </div>`;
@@ -3164,6 +3164,7 @@ ${this._phShow ? html`<span class="phen">${en}</span><span class="phwhen">${when
   private _soPick = -1;
   private _soDay = -1;
   private _soMode: "sofia" | "frase" = "sofia";
+  private _soLog: boolean[] = [];
   private loadSofia(): void {
     const C = PikHomeCard;
     if (C._soLoading || Date.now() - C._soAt < (C._so ? 6 * 3600e3 : 10 * 60e3)) return;
@@ -3201,7 +3202,7 @@ ${this._phShow ? html`<span class="phen">${en}</span><span class="phwhen">${when
     if (!data || this._soMode === "frase") return this.phraseTile();
     const d = new Date(this.now);
     const day = Math.floor((d.getTime() - d.getTimezoneOffset() * 60e3) / 864e5);
-    if (day !== this._soDay) { this._soDay = day; this._soOff = 0; this._soPick = -1; }
+    if (day !== this._soDay) { this._soDay = day; this._soOff = 0; this._soPick = -1; this._soLog = []; }
     const { item, mod, fromEarlier } = this.sofiaCard(data, day);
     const [, prompt, choices] = item;
     const seed = data.items.indexOf(item) + 1;
@@ -3211,7 +3212,7 @@ ${this._phShow ? html`<span class="phen">${en}</span><span class="phwhen">${when
     const stop = (ev: Event) => ev.stopPropagation();
     const pick = (ev: Event, i: number) => {
       stop(ev); this.touched = Date.now();
-      if (this._soPick < 0) this._soPick = i;
+      if (this._soPick < 0) { this._soPick = i; this._soLog.push(choices[i][1] === 1); }
       this.requestUpdate(); void this.phSpeak(choices[i][0], false);
     };
     const next = (ev: Event) => { stop(ev); this.touched = Date.now(); this._soOff++; this._soPick = -1; this.requestUpdate(); };
@@ -3224,7 +3225,7 @@ ${this._phShow ? html`<span class="phen">${en}</span><span class="phwhen">${when
       return html`<button type="button" class=${"sochoice" + cls} @click=${(ev: Event) => pick(ev, i)}>${choices[i][0]}</button>`;
     })}</span>
 ${picked >= 0 ? html`<span class=${"sofb" + (picked === right ? " ok" : "")}>${this.soSegs(choices[picked][2])}</span>` : ""}
-<span class="phbtns">${picked >= 0 ? html`<button type="button" class="phb" ?aria-pressed=${this._phPlaying === "normal"} @click=${(ev: Event) => { stop(ev); this.touched = Date.now(); void this.phSpeak(choices[right][0], false); }}>Escuchar</button><button type="button" class="phb" ?aria-pressed=${this._phPlaying === "slow"} @click=${(ev: Event) => { stop(ev); this.touched = Date.now(); void this.phSpeak(choices[right][0], true); }}>Despacio</button>` : ""}<button type="button" class="phb" @click=${next}>${picked >= 0 ? "Otra →" : "Skip →"}</button></span></div>`;
+<span class="sofoot">${this._soLog.length ? html`<span class="sotally"><span class="sodots">${this._soLog.slice(-12).map((ok) => html`<i class=${ok ? "ok" : ""}></i>`)}</span>Hoy · ${this._soLog.filter(Boolean).length} de ${this._soLog.length}</span>` : nothing}<span class="phbtns">${picked >= 0 ? html`<button type="button" class="phb" ?aria-pressed=${this._phPlaying === "normal"} @click=${(ev: Event) => { stop(ev); this.touched = Date.now(); void this.phSpeak(choices[right][0], false); }}>Escuchar</button><button type="button" class="phb" ?aria-pressed=${this._phPlaying === "slow"} @click=${(ev: Event) => { stop(ev); this.touched = Date.now(); void this.phSpeak(choices[right][0], true); }}>Despacio</button>` : ""}<button type="button" class="phb" @click=${next}>${picked >= 0 ? "Otra →" : "Skip →"}</button></span></span></div>`;
   }
   /** The week at a glance: seven days, the flight and plans marked, Pik's week headline. Tap for the full week. */
   private weekMini(): TemplateResult {
