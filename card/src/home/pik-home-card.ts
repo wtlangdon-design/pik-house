@@ -3091,12 +3091,45 @@ ${nextLine ? html`<span class="tnlast">${nextLine}</span>` : nothing}
 ${open.length > shown.length ? html`<span class="grom">and ${open.length - shown.length} more</span>` : nothing}</div>`;
   }
   /** One useful Spanish phrase a day, the same on every screen. */
+  /** Frase del día, to practise with: tap the Spanish to hear it (Home Assistant Cloud's Mexican voice, played
+   *  on the screen), "Despacio" plays it slower, the meaning stays hidden until you've had a guess, and "Otra"
+   *  moves on to another phrase. (Made interactive 2026-12-13.) */
+  private _phOff = 0;
+  private _phShow = false;
+  private _phDay = -1;
+  private _phAudio = new Map<string, string>();
+  private _phPlaying = "";
+  private async phSpeak(text: string, slow: boolean): Promise<void> {
+    try {
+      this._phPlaying = slow ? "slow" : "normal"; this.requestUpdate();
+      let url = this._phAudio.get(text);
+      if (!url) {
+        const api = (this.H as unknown as { callApi?: <T>(m: string, p: string, b?: unknown) => Promise<T> }).callApi;
+        if (!api) throw new Error("no api");
+        const r = await api.call(this.H, "POST", "tts_get_url", { engine_id: "tts.home_assistant_cloud", message: text, language: "es-MX", options: { voice: "DaliaNeural" } }) as { path?: string; url?: string };
+        url = r.path || r.url || "";
+        if (url) this._phAudio.set(text, url);
+      }
+      if (!url) throw new Error("no audio");
+      const au = new Audio(url);
+      au.playbackRate = slow ? 0.72 : 1;
+      au.onended = au.onerror = () => { this._phPlaying = ""; this.requestUpdate(); };
+      await au.play();
+    } catch (_) { this._phPlaying = ""; this.requestUpdate(); }
+  }
   private phraseTile(): TemplateResult {
     const d = new Date(this.now);
     const day = Math.floor((d.getTime() - d.getTimezoneOffset() * 60e3) / 864e5);
-    const [es, say, en, when] = PHRASES[day % PHRASES.length];
-    return html`<div class="ed edphrase"><span class="edeb">Frase del día</span>
-<b class="phes">${es}</b><span class="phsay">${say}</span><span class="phen">${en}</span><span class="phwhen">${when}</span></div>`;
+    if (day !== this._phDay) { this._phDay = day; this._phOff = 0; this._phShow = false; }
+    const [es, say, en, when] = PHRASES[(day + this._phOff) % PHRASES.length];
+    const stop = (ev: Event) => ev.stopPropagation();
+    const spk = (ev: Event, slow: boolean) => { stop(ev); this.touched = Date.now(); void this.phSpeak(es, slow); };
+    return html`<div class="ed edphrase"><span class="edeb">${this._phOff ? "Otra frase" : "Frase del día"}</span>
+<button type="button" class=${"phes" + (this._phPlaying ? " on" : "")} aria-label=${"Hear it: " + es} @click=${(ev: Event) => spk(ev, false)}>${es}<svg class="phspk" viewBox="0 0 24 24" aria-hidden="true">${svg`<path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"></path><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"></path>`}</svg></button>
+<span class="phsay">${say}</span>
+${this._phShow ? html`<span class="phen">${en}</span><span class="phwhen">${when}</span>`
+      : html`<button type="button" class="phreveal" @click=${(ev: Event) => { stop(ev); this.touched = Date.now(); this._phShow = true; this.requestUpdate(); }}>¿Qué significa? <b>Tap to see</b></button>`}
+<span class="phbtns"><button type="button" class="phb" ?aria-pressed=${this._phPlaying === "normal"} @click=${(ev: Event) => spk(ev, false)}>Escuchar</button><button type="button" class="phb" ?aria-pressed=${this._phPlaying === "slow"} @click=${(ev: Event) => spk(ev, true)}>Despacio</button><button type="button" class="phb" @click=${(ev: Event) => { stop(ev); this.touched = Date.now(); this._phOff++; this._phShow = false; this.requestUpdate(); }}>Otra →</button></span></div>`;
   }
   /** The week at a glance: seven days, the flight and plans marked, Pik's week headline. Tap for the full week. */
   private weekMini(): TemplateResult {
