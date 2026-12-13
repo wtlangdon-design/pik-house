@@ -189,7 +189,10 @@ script:
             options: [music, video]
     sequence:
       # music Pik put on plays on the Echo Dot (since 2026-12-13): pause / resume / skip there through Alexa
-      - if: "{{ app | default('', true) != 'video' and is_state('input_text.pik_screen_app', 'dot') }}"
+      # (also music someone started with "Alexa, play…": Alexa Media Player shows the Dot playing, since 2026-12-13)
+      - if: >-
+          {{ app | default('', true) != 'video' and (is_state('input_text.pik_screen_app', 'dot')
+             or is_state('media_player.tyler_s_2nd_echo_dot_2', ['playing', 'paused'])) }}
         then:
           - if: "{{ command != 'pause' }}"
             then:
