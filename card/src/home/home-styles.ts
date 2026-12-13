@@ -1928,9 +1928,14 @@ button[disabled]{cursor:not-allowed}
 .sodots i{width:9px;height:9px;border-radius:50%;border:1.5px solid rgba(251,237,228,.6)}
 .sodots i.ok{background:#FBEDE4;border-color:#FBEDE4}
 .tnul{white-space:nowrap;font-size:11px!important}
-.hyf>.hypair{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:14px}
+.hyf>.hypair{flex:1 1 0;min-height:0;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:14px}
 .hypair>.slot{min-height:0;min-width:0;display:flex}
 .hypair>.slot>.ed{height:100%;width:100%}
 .hypair>.f-energy .edsvgw{max-height:none!important;min-height:90px!important;flex:1 1 auto}
 .hypair>.f-energy .edsparkw{flex:1 1 auto!important}
+.f-pair .soprompt{font-size:17px;line-height:1.3}
+.f-pair .sochoice{font-size:19px;padding:8px 12px}
+.f-pair .sochoices{gap:6px}
+.f-pair .sofb{font-size:14.5px}
+.f-pair .edsofia{gap:6px}
 `;
