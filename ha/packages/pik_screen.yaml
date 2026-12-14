@@ -326,6 +326,8 @@ automation:
             Calendar: {{ 'COULD NOT BE READ (say nothing about plans)' if not cal_ok else '' }}{% if cal_ok %}today: {{ ns.today | join('; ') if ns.today else 'nothing' }}. Tomorrow and later (next 30 hours): {{ ns.later | join('; ') if ns.later else 'nothing' }}.{% endif %}
             {% if ns.flight %}Flight: takes off {{ ns.flight.strftime('%A %-I:%M %p') }}; the household rule is to leave home exactly one hour before takeoff, so leave at {{ (ns.flight - timedelta(hours=1)).strftime('%-I:%M %p') }}.{% endif %}
             Weather here today: {{ states('weather.hallway_thermostat') if states('weather.hallway_thermostat') not in ['unknown', 'unavailable'] else 'no reading' }}, high {{ f[0].temperature | default('no reading') }}, low tonight {{ f[0].templow | default('no reading') }}. Alerts: {{ states('sensor.weather_alerts') }}.
+            {% set mo = now().month %}{% set dy = now().day %}{% set winter = mo in [12, 1, 2] or (mo == 11 and dy >= 15) or (mo == 3 and dy < 15) %}{% set lo = f[0].templow | default(none) %}
+            Cold worth mentioning tonight: {{ 'yes' if lo is number and lo <= (15 if winter else 32) else 'no' }} ({{ 'winter: freezing nights are normal here, so only a deep freeze of 15° or colder counts, and then it is about hoses and pipes, not plants' if winter else 'a freeze matters for outdoor pots and beds' }}). The plant groups on the screen are houseplants, indoors.
             Plants: these are indicator sensors, one per group; a low reading means "check the soil", NOT that the plants are dry. Below their watering line: {{ ps.low | join(', ') or 'none' }}. Within 3 points of it: {{ ps.near | join(', ') or 'none' }}. No reading: {{ ps.off | join(', ') or 'none' }}.
             Dinner tonight on the list: {{ din | join(', ') if din else 'nothing listed' }}. Deliveries on the way: {{ dlv | length }}.
             Power: Powerwall {{ (pw ~ '%') if pw | is_number else 'no reading' }}, solar now {{ (so ~ ' kW') if so | is_number else 'no reading' }}, grid {{ 'down' if gs == 'off' else 'up' if gs == 'on' else 'no reading' }}.
@@ -342,14 +344,16 @@ automation:
             groups and their readings, the weather and the next hours, the house's power, the lights, the music, and on
             travel days the leave time. So do NOT restate one of those items on its own. Say the one useful thing they
             might not have put together: a connection between two facts, what it means for their day, or a practical
-            nudge (for example a gap in the day, the evening getting busy, packing before a flight, a cold night for
-            the garden beds). If nothing deserves attention, say very little ("All quiet around here." is fine).
+            nudge (for example a gap in the day, the evening getting busy, packing before a flight). If nothing deserves
+            attention, say very little ("All quiet around here." is fine).
 
             Rules, all of them strict:
             - Use only the facts below. Don't invent plans, intentions, moods, guests, errands or activities.
             - "No reading" or "could not be read" means unknown. Never treat unknown as fine, and don't mention it unless
               it matters.
             - Plants: a low reading means the soil should be checked. Never say plants ARE dry, thirsty or dying.
+            - Cold: mention the cold only when "Cold worth mentioning tonight" is yes. Never tell them to cover, wrap or
+              bring in plants or garden beds in winter; the plants on the screen live indoors.
             - Never say, hint or imply whether anyone is home or away, or where anyone is. The screen doesn't show it
               and they don't need to be told. Use it only to choose what's useful: while both are out, don't ask them
               to do house tasks right now.
@@ -365,7 +369,7 @@ automation:
       # the last good line, and after 6 hours falls back to its own factual line
       - variables:
           said: "{{ (out | default({})).data | default('') | string | trim | replace('\"', '') }}"
-      - if: "{{ said != '' and said | length <= 100 and not (said | lower is search('(^|[^a-z])(are|is|look|looks) (dry|thirsty|parched|dying)')) and '!' not in said and not (said | lower is search(\"both (of you )?(are )?(away|out|home)|(you're|you are|charlie is|tyler is|charlie's|tyler's) (away|out|home|back)|home alone|while you're (out|away)|when you're (back|home)|welcome (home|back)\")) }}"
+      - if: "{{ said != '' and said | length <= 100 and not (said | lower is search('(^|[^a-z])(are|is|look|looks) (dry|thirsty|parched|dying)')) and '!' not in said and not ('Cold worth mentioning tonight: no' in lines and said | lower is search('(cover|wrap|protect|bring (them |it )?in(side)?)[^.]{0,40}(plant|garden|bed|pot|tender)|(plant|garden|bed|pot)[^.]{0,30}(cover|wrap|protect|bring (them |it )?in)')) and not (said | lower is search(\"both (of you )?(are )?(away|out|home)|(you're|you are|charlie is|tyler is|charlie's|tyler's) (away|out|home|back)|home alone|while you're (out|away)|when you're (back|home)|welcome (home|back)\")) }}"
         then:
           - action: input_text.set_value
             target: { entity_id: input_text.pik_headline }
