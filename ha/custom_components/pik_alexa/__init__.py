@@ -65,8 +65,20 @@ ALEXA_DEADLINE = 7.2  # Alexa gives up at 8 seconds; leave room for the trip
 BYE = re.compile(r"^(thanks|thank you|never ?mind|that's all|that's it|nothing|no thanks|goodbye|bye)\b", re.I)
 DEFAULT_ECHO = "tyler_s_2nd_echo_dot"
 GREETING = "Pik here. What do you need?"
+# a show or music on the kitchen screen / Echo Dot: plain commands go straight to it, without asking Claude
+# (2026-12-14: "pause this" over Judy Justice came through as "this" and Pik took it for TV audio)
+SCREEN_CMDS = [
+    ("pause", re.compile(r"^(pause|stop|hold( on| it)?|wait)( (it|this|that|the (show|movie|music|song|episode)|prime( video)?))?( please)?$", re.I)),
+    ("play", re.compile(r"^(play|resume|continue|unpause|keep (it )?going|go on|start (it )?again)( (it|this|the (show|movie|music|song|episode)))?( please)?$", re.I)),
+    ("next", re.compile(r"^(next( one| episode| song)?|skip( (it|this|ahead|this one))?|(play |go to )?the next (one|episode|song))( please)?$", re.I)),
+    ("previous", re.compile(r"^(previous|last|go back an?)( one| episode| song)( please)?$|^previous( please)?$", re.I)),
+    ("home", re.compile(r"^(((go|take me|bring me|bring it)( back)?|back) )?(to )?(the )?(home( screen)?|house|hub)( please)?$|^(close|exit|quit|leave|turn off|stop watching)( it| this| that| the (show|tv)| prime( video)?)?( please)?$|^turn (it|this|that|the (show|tv)) off( please)?$", re.I)),
+]
+HELD_MISS = "I only caught {heard}. Pause it, next episode, or back home?"
 FIXED = [GREETING, "Anything else?", "Okay.", "Pik's on it.", "Sorry, I didn't catch that. Try again?",
-         "Sorry, I didn't catch that.", "Sorry, something went wrong at the house."]
+         "Sorry, I didn't catch that.", "Sorry, something went wrong at the house.", "Paused.", "Back to it.",
+         "Back to the house.", "Next song.", "Previous song.",
+         "Prime Video won't let me skip, so the episode list is up. Tap the one you want."]
 
 
 async def async_setup(hass: HomeAssistant, config: dict) -> bool:
@@ -243,6 +255,30 @@ class PikAlexaView(HomeAssistantView):
             except Exception as err:  # noqa: BLE001
                 _LOGGER.info("Couldn't pre-make %r: %s", line, err)
 
+    # ---- the show on the kitchen screen while someone talks to Pik ----
+    def _app(self) -> str:
+        st = self.hass.states.get("input_text.pik_screen_app")
+        return st.state if st else ""
+
+    def _show_playing(self) -> bool:
+        ms = self.hass.states.get("sensor.apolosign_calendar_media_session")
+        return self._app() == "video" and bool(ms) and str(ms.state).lower() == "playing"
+
+    def _media(self, command: str) -> None:
+        app = "video" if self._app() == "video" else "music"
+        self.hass.async_create_task(self.hass.services.async_call(
+            "script", "screen_media_control", {"command": command, "app": app}, blocking=False))
+
+    def _home(self) -> None:
+        self.hass.async_create_task(self.hass.services.async_call(
+            "script", "screen_show_page", {"page": "home"}, blocking=False))
+
+    def _release(self, attrs: dict) -> None:
+        """The show was paused so Alexa could hear: start it again as the conversation ends."""
+        if attrs.get("held"):
+            attrs["held"] = False
+            self._media("play")
+
     async def post(self, request: web.Request) -> web.Response:
         t0 = time.monotonic()
         body = await request.read()
@@ -260,8 +296,13 @@ class PikAlexaView(HomeAssistantView):
         kind = req.get("type")
         if kind == "LaunchRequest":
             self._show("listening")
-            return await self._reply(GREETING, True, {**attrs, "chatting": True})
+            # a show playing on the screen drowns out the Echo: hold it while we talk, start it again after
+            held = self._show_playing()
+            if held:
+                self._media("pause")
+            return await self._reply(GREETING, True, {**attrs, "chatting": True, "held": held})
         if kind == "SessionEndedRequest":
+            self._release(attrs)
             return web.json_response({"version": "1.0", "response": {}})
         if kind != "IntentRequest":
             return await self._reply("Sorry, I didn't catch that.")
@@ -269,13 +310,44 @@ class PikAlexaView(HomeAssistantView):
         name = intent.get("name")
         if name in ("AMAZON.StopIntent", "AMAZON.CancelIntent", "AMAZON.NavigateHomeIntent"):
             self._show("idle")
+            # "stop" while the show is held for us means stop the show (it's what was asked of the screen)
+            if attrs.get("held") and name == "AMAZON.StopIntent":
+                return await self._reply("Paused.")
+            self._release(attrs)
             return await self._reply("Okay.")
+        if name == "AMAZON.PauseIntent":
+            attrs["held"] = False
+            self._media("pause")
+            self._show("idle")
+            return await self._reply("Paused.")
+        if name == "AMAZON.ResumeIntent":
+            attrs["held"] = False
+            self._media("play")
+            self._show("idle")
+            return await self._reply("Back to it.")
         if name == "AMAZON.HelpIntent":
             return await self._reply("Just say what you want, like: put Judy Justice on, or what's on the calendar this week.", True, attrs)
         text = (((intent.get("slots") or {}).get("query") or {}).get("value") or "").strip()
         if name not in ("AskPikIntent", "AskPikSearchIntent") or not text:
             return await self._reply("Sorry, I didn't catch that. Try again?", True, attrs)
         text = LEAD.sub("", text).strip() or text
+        # plain show / music commands go straight to the screen or the Dot
+        app = self._app()
+        if attrs.get("held") or app in ("video", "dot", "music"):
+            words = re.sub(r"[^\w' ]", "", text).strip()
+            for cmd, rx in SCREEN_CMDS:
+                if rx.match(words):
+                    self._show("answered", text, cmd)
+                    attrs["held"] = False
+                    if cmd == "home":
+                        self._home()
+                        return await self._reply("Back to the house.", False, attrs, t0)
+                    self._media(cmd)
+                    if cmd in ("next", "previous") and app == "video":
+                        return await self._reply(
+                            "Prime Video won't let me skip, so the episode list is up. Tap the one you want.", False, attrs, t0)
+                    said = {"pause": "Paused.", "play": "Back to it.", "next": "Next song.", "previous": "Previous song."}[cmd]
+                    return await self._reply(said, False, attrs, t0)
         return await self._ask(text, attrs, t0)
 
     async def _ask(self, text: str, attrs: dict, t0: float) -> web.Response:
@@ -298,6 +370,10 @@ class PikAlexaView(HomeAssistantView):
             return await self._reply("Sorry, something went wrong at the house.")
         said = plain((res or {}).get("speech", ""))
         if not said:
+            if attrs.get("held"):
+                # the show is paused, so this wasn't TV audio: a word or two got lost. Ask, keep listening
+                self._show("answered", text, "")
+                return await self._reply(HELD_MISS.format(heard=text), True, attrs, t0)
             # Pik heard music, TV or side talk ("."): stop listening quietly
             self._show("idle")
             return web.json_response({"version": "1.0", "sessionAttributes": attrs, "response": {"shouldEndSession": True}})
@@ -311,6 +387,13 @@ class PikAlexaView(HomeAssistantView):
             s.entity_id.endswith("_media_session") and str(s.state).lower() == "playing"
             for s in self.hass.states.async_all("sensor"))
         open_ = not bye and (said.rstrip().endswith("?") or (bool(attrs.get("chatting")) and not media))
+        # the show we held stays held while the talk goes on; it starts again when this answer closes the
+        # conversation, unless Pik's answer did something to the screen (put on another show, went home)
+        if attrs.get("held"):
+            if MEDIA.search(text) or re.search(r"\b(home|screen|tile|page|show me|open)\b", text, re.I):
+                attrs["held"] = False
+            elif not open_:
+                self._release(attrs)
         return await self._reply(said, open_, {**attrs, "conversation_id": (res or {}).get("conversation_id") or attrs.get("conversation_id", "")}, t0)
 
     async def _late(self, task: asyncio.Task) -> None:
