@@ -1956,4 +1956,6 @@ button[disabled]{cursor:not-allowed}
 .sodones{font-size:15px;color:#F6CBB5}
 .edsofia .sohead>span:first-child,.sohr,.socount,.sotab{white-space:nowrap}
 .edsofia .sohead{flex-wrap:nowrap;min-width:0}
+.mbtns{display:flex;align-items:center;gap:16px;margin-top:30px;flex-wrap:wrap}
+.pill.mbig{font-size:19px;padding:14px 30px;min-height:56px}
 `;

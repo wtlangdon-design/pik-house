@@ -908,6 +908,7 @@ export class PikHomeCard extends LitElement {
     this.wake();
     this.requestUpdate();
   }
+  private _momSince: Record<string, number> = {};
   private isHidden(key: string): boolean { return (this.snoozed[key] || 0) > this.now; }
   private open(topic: Topic, fn: () => void): void { this.log(topic, "open"); fn(); }
   /** The plants page from the old slideshow; the separate plants dashboard only if that page has nothing to show. */
@@ -1329,6 +1330,12 @@ ${pts.map((p, i) => html`<div class=${"trpt" + (i === 0 ? " first" : i === n - 1
     const sa = this.C.storm && this.S(this.C.storm.alert);
     if (sa && sa.state && !["none", "unknown", "unavailable", "", "No alerts"].includes(sa.state)) {
       const key = "storm-" + sa.state;
+      // it steps aside by itself after 90 seconds (2026-12-16): a watch can last days. A different alert comes up anew
+      const since = (this._momSince[key] ??= now);
+      if (!this.isHidden(key) && now - since > 90e3) {
+        this.snoozed[key] = Date.now() + 864e5 * 30;
+        try { localStorage.setItem("pik-home-snoozed", JSON.stringify(this.snoozed)); } catch (_) { /* private mode */ }
+      }
       if (!this.isHidden(key)) out.push({ key, kind: "storm", topic: "weather", body: () => this.stormMoment(sa.state, key) });
     }
     // A cooking step that's due
@@ -1419,6 +1426,20 @@ ${steps.map((st, i) => html`<div style="position: relative"><div style=${"width:
 </div></div>`;
   }
 
+  /** "Through Monday, 4 AM." from the alert's end time (the weather sensor gives it as a raw ISO timestamp, which
+   *  the alert showed as "Until 2026-12-21T12:00:00+00:00" on 12-16). Today / tomorrow by name. */
+  private untilText(ends: string): string {
+    if (!ends || ["unknown", "none", "unavailable"].includes(ends.toLowerCase())) return "";
+    const d = new Date(ends);
+    if (isNaN(d.getTime())) return "Until " + ends + ". ";
+    const now = new Date(this.now);
+    const day0 = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+    const diff = Math.round((day0(d) - day0(now)) / 864e5);
+    const time = d.toLocaleTimeString([], { hour: "numeric", minute: d.getMinutes() ? "2-digit" : undefined });
+    const day = diff === 0 ? "today" : diff === 1 ? "tomorrow" : diff < 7 ? d.toLocaleDateString([], { weekday: "long" }) : d.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" });
+    return diff === 0 ? `Until ${time} today. ` : `Through ${day}, ${time}. `;
+  }
+
   private stormMoment(name: string, key: string): TemplateResult {
     const st = this.C.storm!;
     const ends = st.ends ? this.S(st.ends)?.state : "";
@@ -1427,13 +1448,13 @@ ${steps.map((st, i) => html`<div style="position: relative"><div style=${"width:
     return html`<div class="mom storm"><div class="mpad">
 <div style="display: flex; align-items: center; gap: 26px">${this.pikFace(120, "p-alert")}<div><div class="kicker" style="color: #F0B25E">Weather alert · National Weather Service</div>
 <div class="h1" style="font-size: 64px">${name}.</div></div></div>
-<p style="margin: 0; font-size: 20px; opacity: .85">${ends && !["unknown", "none", ""].includes(ends) ? "Until " + ends + ". " : ""}${e ? "The Powerwall is at " + e.pct + "%." : ""}</p>
+<p style="margin: 0; font-size: 20px; opacity: .85">${this.untilText(ends || "")}${e ? "The Powerwall is at " + e.pct + "%." : ""}</p>
 <div class="g3"><div class="mcard"><div class="eb" style="color: #B9C2CC">Storm Watch</div><div class="big">${watch ? (watch.state === "on" ? "On" : "Off") : "—"}</div><div class="sub">${watch && watch.state === "on" ? "The Powerwall fills up and holds for an outage." : "Turn it on and the Powerwall fills up and holds."}</div></div>
 <div class="mcard"><div class="eb" style="color: #B9C2CC">Outside</div><div class="big">${this.outTemp()}</div><div class="sub">${this.wxWord()}</div></div>
 <div class="mcard"><div class="eb" style="color: #B9C2CC">If the power goes</div><div class="big">${e ? (e.hours ? "~" + e.hours + " hours" : e.pct + "%") : "—"}</div><div class="sub">The house switches to the Powerwall on its own.</div></div></div>
-<div class="mbar" style="margin-top: auto"><span class="grow"></span>
+<div class="mbtns">
 ${watch && watch.state !== "on" ? html`<button type="button" class="pill sun" @click=${() => { this.cmds.run("g:storm", { doing: "Turning on Storm Watch", ok: "Storm Watch is on", needs: [st.watch!], retry: true, timeout: 10000, call: () => this.H.callService("switch", "turn_on", {}, { entity_id: st.watch }), confirm: () => this.S(st.watch)?.state === "on" }); }}>Turn on Storm Watch</button>` : nothing}
-<button type="button" class="pill ghost" @click=${() => this.dismissMoment({ key, topic: "weather" })}>Got it</button></div>
+<button type="button" class="pill sun mbig" @click=${() => this.dismissMoment({ key, topic: "weather" })}>Got it</button><button type="button" class="pill ghost mbig" @click=${() => this.dismissMoment({ key, topic: "weather" })}>Home</button></div>
 </div></div>`;
   }
 
