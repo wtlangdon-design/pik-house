@@ -19,6 +19,7 @@ import base64
 import datetime as dt
 import html
 import json
+from pathlib import Path
 import logging
 import re
 import time
@@ -29,6 +30,7 @@ import hashlib
 import os
 
 import certifi
+import homeassistant.util.dt as dt_util
 import voluptuous as vol
 from aiohttp import ClientTimeout, web
 from cryptography import x509
@@ -255,6 +257,18 @@ class PikAlexaView(HomeAssistantView):
             except Exception as err:  # noqa: BLE001
                 _LOGGER.info("Couldn't pre-make %r: %s", line, err)
 
+    # ---- a trail of what Alexa actually sent (2026-12-15: two launches with nothing after them, and no way
+    #      to tell whether Alexa heard nothing, sent another intent, or ended the session) ----
+    def _log_request(self, req: dict) -> None:
+        intent = req.get("intent") or {}
+        slots = {k: (v or {}).get("value") for k, v in (intent.get("slots") or {}).items() if (v or {}).get("value")}
+        row = {"at": dt_util.now().strftime("%Y-%m-%d %H:%M:%S"), "type": req.get("type"), "intent": intent.get("name"),
+               "slots": slots, "reason": req.get("reason"), "error": (req.get("error") or {}).get("message")}
+        row = {k: v for k, v in row.items() if v}
+        self._trail = (getattr(self, "_trail", []) + [row])[-40:]
+        path = Path(self.hass.config.path("pik_alexa_requests.json"))
+        self.hass.async_add_executor_job(path.write_text, json.dumps(self._trail, indent=1))
+
     # ---- the show on the kitchen screen while someone talks to Pik ----
     def _app(self) -> str:
         st = self.hass.states.get("input_text.pik_screen_app")
@@ -294,6 +308,7 @@ class PikAlexaView(HomeAssistantView):
         req = data.get("request") or {}
         attrs = (data.get("session") or {}).get("attributes") or {}
         kind = req.get("type")
+        self._log_request(req)
         if kind == "LaunchRequest":
             self._show("listening")
             # a show playing on the screen drowns out the Echo: hold it while we talk, start it again after

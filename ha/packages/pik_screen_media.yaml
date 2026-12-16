@@ -297,6 +297,58 @@ script:
                       {% set d = repeat.item.data | string %}{{ 'video' if 'avod' in d else 'music' if 'mp3' in d or 'music' in d else '' }}
 
 automation:
+  # "Alexa, watch Judy Justice" in one step (2026-12-15): the hub hears every request an Echo gets, so it puts
+  # the show on the kitchen screen itself instead of relying on Pick House hearing a second sentence after "Pik
+  # here" (twice on 12-15 nothing after the greeting reached the hub). Also "Alexa, pause/resume the show" and
+  # "Alexa, next episode" while a show Pik put on is up. Skipped when Pick House is in the middle of the same
+  # request (it already handled it) or the script just ran.
+  - id: pik_alexa_heard_show
+    alias: "Kitchen screen: do what an Echo heard about the show"
+    mode: single
+    max_exceeded: silent
+    triggers:
+      - trigger: state
+        entity_id:
+          - event.tyler_s_2nd_echo_dot_voice_event
+          - event.tyler_s_echo_show_5_voice_event
+    variables:
+      cmd: >-
+        {{ (trigger.to_state.attributes.voice_command | default('', true) | string | lower
+            | regex_replace('^(alexa|echo|computer)[, ]+', '') | regex_replace("[^a-z' ]", '') | trim) }}
+      skill_busy: >-
+        {{ (now() - states.sensor.pik_alexa_talk.last_changed).total_seconds() < 20
+           and states('sensor.pik_alexa_talk').split('@')[0] in ['thinking', 'answered'] }}
+      what: >-
+        {% if (cmd is search('judy justice') or cmd is match('^(watch|put on) judy$')) and not cmd is search('^(stop|pause|turn off|close)') %}judy
+        {%- elif is_state('input_text.pik_screen_app', 'video') and cmd is match('^(pause|resume|unpause|play|keep going) (the )?(show|tv|episode|judy( justice)?)$') %}{{ 'pause' if cmd is match('^pause') else 'play' }}
+        {%- elif is_state('input_text.pik_screen_app', 'video') and cmd is match('^(next|skip( the)?|play the next) episode$') %}next
+        {%- elif is_state('input_text.pik_screen_app', 'video') and cmd is match('^(close|turn off|stop) (the )?(show|tv|prime( video)?|judy( justice)?)$') %}home
+        {%- endif %}
+    conditions:
+      - "{{ what != '' and not skill_busy }}"
+    actions:
+      - choose:
+          - conditions: "{{ what == 'judy' }}"
+            sequence:
+              - condition: template
+                value_template: >-
+                  {{ states.script.screen_watch_judy_justice.attributes.last_triggered is none
+                     or (now() - states.script.screen_watch_judy_justice.attributes.last_triggered).total_seconds() > 60 }}
+              - action: script.screen_watch_judy_justice
+                data:
+                  choose: "{{ cmd is search('episodes|choose|pick') }}"
+          - conditions: "{{ what in ['pause', 'play', 'next'] }}"
+            sequence:
+              - action: script.screen_media_control
+                data:
+                  command: "{{ what }}"
+                  app: video
+          - conditions: "{{ what == 'home' }}"
+            sequence:
+              - action: script.screen_show_page
+                data:
+                  page: home
+
   # Amazon Music on the kitchen Dot keeps going after a song Alexa was asked for, the way the app would: when the
   # Dot's queue runs out at the end of a track (not stopped partway), ask for songs like the last one.
   # Added 2026-12-13: "Alexa, play Funeral by Ashe" played the one song and went quiet.
