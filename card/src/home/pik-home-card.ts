@@ -908,6 +908,7 @@ export class PikHomeCard extends LitElement {
     this.wake();
     this.requestUpdate();
   }
+  private _momSince: Record<string, number> = {};
   private isHidden(key: string): boolean { return (this.snoozed[key] || 0) > this.now; }
   private open(topic: Topic, fn: () => void): void { this.log(topic, "open"); fn(); }
   /** The plants page from the old slideshow; the separate plants dashboard only if that page has nothing to show. */
@@ -1329,6 +1330,12 @@ ${pts.map((p, i) => html`<div class=${"trpt" + (i === 0 ? " first" : i === n - 1
     const sa = this.C.storm && this.S(this.C.storm.alert);
     if (sa && sa.state && !["none", "unknown", "unavailable", "", "No alerts"].includes(sa.state)) {
       const key = "storm-" + sa.state;
+      // it steps aside by itself after 90 seconds (2026-12-16): a watch can last days. A different alert comes up anew
+      const since = (this._momSince[key] ??= now);
+      if (!this.isHidden(key) && now - since > 90e3) {
+        this.snoozed[key] = Date.now() + 864e5 * 30;
+        try { localStorage.setItem("pik-home-snoozed", JSON.stringify(this.snoozed)); } catch (_) { /* private mode */ }
+      }
       if (!this.isHidden(key)) out.push({ key, kind: "storm", topic: "weather", body: () => this.stormMoment(sa.state, key) });
     }
     // A cooking step that's due
