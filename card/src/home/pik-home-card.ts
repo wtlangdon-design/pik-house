@@ -2879,10 +2879,13 @@ ${this.cmdNote("light:" + id, "insheet")}
     if (mode === "quiet" && feat.length === 1 && e) feat.push("energy");
     // nothing to do and nothing to browse (plants fine, no trip, before wine time): the feature column was left
     // empty. The week goes up top with energy (and the Spanish tile beside it) below. (2026-12-13)
-    if (mode === "quiet" && !feat.length) feat = [this.week() || this.calEvents.length ? "week" : this.tripAhead() ? "ahead" : "", e ? "energy" : ""].filter(Boolean);
+    // Any mode, not just quiet (2026-12-16: a busy calendar with nothing to act on left it empty again).
+    if (!feat.length) feat = [this.week() || this.calEvents.length ? "week" : this.tripAhead() ? "ahead" : "", e ? "energy" : ""].filter(Boolean);
+    // and if there's no week, trip or energy either, the plants take it rather than leave half the screen blank
+    if (!feat.length && this.groups().length) feat = ["plants"];
     const mid = [!feat.includes("plants") && this.groups().length ? "plants" : "", e && !feat.includes("energy") ? "energy" : ""].filter(Boolean);
     // a busy day: the week at a glance fills the middle column under energy
-    if (mode === "busy" && mid.length < 2 && this.calEvents.length) mid.push("week");
+    if (mode === "busy" && mid.length < 2 && this.calEvents.length && !feat.includes("week")) mid.push("week");
     const rest = edit.filter((x) => !feat.includes(x));
     const ahead = !feat.includes("trip") && this.tripAhead() ? ["ahead"] : [];
     // under a hero the extras sit as strips beneath it; otherwise they go to the foot of the middle column
