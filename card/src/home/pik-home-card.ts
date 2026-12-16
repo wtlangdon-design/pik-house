@@ -1445,9 +1445,9 @@ ${steps.map((st, i) => html`<div style="position: relative"><div style=${"width:
 <div class="g3"><div class="mcard"><div class="eb" style="color: #B9C2CC">Storm Watch</div><div class="big">${watch ? (watch.state === "on" ? "On" : "Off") : "—"}</div><div class="sub">${watch && watch.state === "on" ? "The Powerwall fills up and holds for an outage." : "Turn it on and the Powerwall fills up and holds."}</div></div>
 <div class="mcard"><div class="eb" style="color: #B9C2CC">Outside</div><div class="big">${this.outTemp()}</div><div class="sub">${this.wxWord()}</div></div>
 <div class="mcard"><div class="eb" style="color: #B9C2CC">If the power goes</div><div class="big">${e ? (e.hours ? "~" + e.hours + " hours" : e.pct + "%") : "—"}</div><div class="sub">The house switches to the Powerwall on its own.</div></div></div>
-<div class="mbar" style="margin-top: auto"><span class="grow"></span>
+<div class="mbtns">
 ${watch && watch.state !== "on" ? html`<button type="button" class="pill sun" @click=${() => { this.cmds.run("g:storm", { doing: "Turning on Storm Watch", ok: "Storm Watch is on", needs: [st.watch!], retry: true, timeout: 10000, call: () => this.H.callService("switch", "turn_on", {}, { entity_id: st.watch }), confirm: () => this.S(st.watch)?.state === "on" }); }}>Turn on Storm Watch</button>` : nothing}
-<button type="button" class="pill ghost" @click=${() => this.dismissMoment({ key, topic: "weather" })}>Got it</button></div>
+<button type="button" class="pill sun mbig" @click=${() => this.dismissMoment({ key, topic: "weather" })}>Got it</button><button type="button" class="pill ghost mbig" @click=${() => this.dismissMoment({ key, topic: "weather" })}>Home</button></div>
 </div></div>`;
   }
 
