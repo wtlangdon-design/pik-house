@@ -297,11 +297,12 @@ script:
                       {% set d = repeat.item.data | string %}{{ 'video' if 'avod' in d else 'music' if 'mp3' in d or 'music' in d else '' }}
 
 automation:
-  # "Alexa, watch Judy Justice" in one step (2026-12-15): the hub hears every request an Echo gets, so it puts
+  # "Alexa, watch <anything>" in one step (2026-12-15): the hub hears every request an Echo gets, so it puts
   # the show on the kitchen screen itself instead of relying on Pick House hearing a second sentence after "Pik
-  # here" (twice on 12-15 nothing after the greeting reached the hub). Also "Alexa, pause/resume the show" and
-  # "Alexa, next episode" while a show Pik put on is up. Skipped when Pick House is in the middle of the same
-  # request (it already handled it) or the script just ran.
+  # here" (twice on 12-15 nothing after the greeting reached the hub). Judy Justice goes straight to its script;
+  # any other title goes to Pik, who finds it on Prime Video and starts it, and the Echo says what happened.
+  # Also "pause/resume the show", "next episode" and "close the show" while a show is up. Skipped when Pick
+  # House is in the middle of the same request (it already handled it).
   - id: pik_alexa_heard_show
     alias: "Kitchen screen: do what an Echo heard about the show"
     mode: single
@@ -312,17 +313,28 @@ automation:
           - event.tyler_s_2nd_echo_dot_voice_event
           - event.tyler_s_echo_show_5_voice_event
     variables:
+      echo: "{{ trigger.entity_id | replace('event.', '') | replace('_voice_event', '') }}"
       cmd: >-
         {{ (trigger.to_state.attributes.voice_command | default('', true) | string | lower
-            | regex_replace('^(alexa|echo|computer)[, ]+', '') | regex_replace("[^a-z' ]", '') | trim) }}
+            | regex_replace('^(alexa|echo|computer)[, ]+', '') | regex_replace("[^a-z0-9' ]", '') | trim) }}
       skill_busy: >-
         {{ (now() - states.sensor.pik_alexa_talk.last_changed).total_seconds() < 20
            and states('sensor.pik_alexa_talk').split('@')[0] in ['thinking', 'answered'] }}
+      # "watch X", "I want to watch X", "let's watch X", "put / play / start X on the screen / TV / Prime"
+      # ("play X" alone stays music on the Dot)
+      title: >-
+        {%- set on = " on (the )?(kitchen )?(screen|tv|telly|prime( video)?)$" -%}
+        {%- if cmd is match("^(i want to |i wanna |let's |lets |can we |i'd like to )?watch .+") -%}
+          {{ cmd | regex_replace("^(i want to |i wanna |let's |lets |can we |i'd like to )?watch ", '') | regex_replace(on, '') | trim }}
+        {%- elif cmd is search(on) and cmd is match("^(put|play|start|open|show) .+") -%}
+          {{ cmd | regex_replace(on, '') | regex_replace("^(put|play|start|open|show) (on )?", '') | trim }}
+        {%- endif -%}
       what: >-
         {% if (cmd is search('judy justice') or cmd is match('^(watch|put on) judy$')) and not cmd is search('^(stop|pause|turn off|close)') %}judy
-        {%- elif is_state('input_text.pik_screen_app', 'video') and cmd is match('^(pause|resume|unpause|play|keep going) (the )?(show|tv|episode|judy( justice)?)$') %}{{ 'pause' if cmd is match('^pause') else 'play' }}
+        {%- elif is_state('input_text.pik_screen_app', 'video') and cmd is match('^(pause|resume|unpause|play|keep going) (the )?(show|tv|episode|movie)$') %}{{ 'pause' if cmd is match('^pause') else 'play' }}
         {%- elif is_state('input_text.pik_screen_app', 'video') and cmd is match('^(next|skip( the)?|play the next) episode$') %}next
-        {%- elif is_state('input_text.pik_screen_app', 'video') and cmd is match('^(close|turn off|stop) (the )?(show|tv|prime( video)?|judy( justice)?)$') %}home
+        {%- elif is_state('input_text.pik_screen_app', 'video') and cmd is match('^(close|turn off|stop) (the )?(show|tv|movie|prime( video)?)$') %}home
+        {%- elif title not in ['', 'it', 'this', 'that', 'tv', 'the tv', 'something', 'a show', 'a movie', 'the show', 'the news'] %}title
         {%- endif %}
     conditions:
       - "{{ what != '' and not skill_busy }}"
@@ -330,10 +342,6 @@ automation:
       - choose:
           - conditions: "{{ what == 'judy' }}"
             sequence:
-              - condition: template
-                value_template: >-
-                  {{ states.script.screen_watch_judy_justice.attributes.last_triggered is none
-                     or (now() - states.script.screen_watch_judy_justice.attributes.last_triggered).total_seconds() > 60 }}
               - action: script.screen_watch_judy_justice
                 data:
                   choose: "{{ cmd is search('episodes|choose|pick') }}"
@@ -348,6 +356,26 @@ automation:
               - action: script.screen_show_page
                 data:
                   page: home
+          - conditions: "{{ what == 'title' }}"
+            sequence:
+              - action: conversation.process
+                response_variable: r
+                continue_on_error: true
+                data:
+                  agent_id: conversation.claude_conversation
+                  text: >-
+                    [Said out loud to an Echo in the kitchen, so Alexa may have misheard a word: "{{ cmd }}". Put
+                    "{{ title }}" on the kitchen screen: find that show or movie's Prime Video ID and start it with
+                    screen_watch_prime_video (or screen_watch_judy_justice for Judy Justice). If it isn't on Prime
+                    Video, or you can't find it, say so. Answer in one short spoken sentence, no formatting.]
+              - variables:
+                  said: "{{ ((r | default({})).response | default({})).speech.plain.speech | default('', true) | trim }}"
+              - if: "{{ said not in ['', '.'] and states('notify.' ~ echo ~ '_speak') != 'unavailable' }}"
+                then:
+                  - action: notify.send_message
+                    target: { entity_id: "notify.{{ echo }}_speak" }
+                    data:
+                      message: "{{ said[:300] }}"
 
   # Amazon Music on the kitchen Dot keeps going after a song Alexa was asked for, the way the app would: when the
   # Dot's queue runs out at the end of a track (not stopped partway), ask for songs like the last one.
