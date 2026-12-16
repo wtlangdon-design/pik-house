@@ -1681,7 +1681,9 @@ button[disabled]{cursor:not-allowed}
 .home.hy .halo.xl .pikbtn svg{width:224px;height:224px}
 /* finish pass: one light-card style, no dash labels, calmer left column */
 .home.hy .bubble,.home.hy .panel.now{background:#FFFFFF!important;border:0!important}
-.home.hy .nrow{background:#F6EFE4}
+.home.hy .nrow{background:#F6EFE4;border-radius:10px;border-top-color:transparent;padding:8px 10px;margin-top:6px}
+.home.hy .nrow.next .nmain{padding-left:0}
+.home.hy .nrow.ticked{padding:6px 10px}
 .edeb::before,.home.hy .bubble .who span::before,.home.hy .panel.now .phead .eb::before{display:none!important;content:none!important}
 .home.hy.roomy .halo{margin:auto 0 18px!important}
 .home.hy .leftfoot{margin-top:12px!important}
