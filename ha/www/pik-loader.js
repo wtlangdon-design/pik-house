@@ -5,7 +5,7 @@
 // Back to the new home:        ?pik_home=new, or ?pik_home=reset
 // If the new build fails to load it retries, falls back to the classic build, and reloads a few minutes later.
 const STABLE = "/local/pik-house-card-2dbdf6b.js";   // classic: 388e42a with home/away removed (branch stable-no-presence)
-const RC = "/local/pik-rc-53f8047.js";   // new home (pilot), home/away removed
+const RC = "/local/pik-rc-ea00ff0.js";   // new home (pilot), home/away removed
 
 let choice = null;
 try {

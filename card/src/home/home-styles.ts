@@ -1904,12 +1904,12 @@ button[disabled]{cursor:not-allowed}
 .sochoice.dim{opacity:.45}
 .sofb{font-size:16px;line-height:1.35;color:#FBEDE4}
 .sofb.ok{color:#FFF6EF}
-.tnmore{flex:1 1 0;min-height:0;display:flex;flex-flow:column wrap;align-content:flex-start;overflow:hidden;gap:14px;margin-top:6px}
+.tnmore{flex:1 1 0;min-height:0;display:flex;flex-flow:column wrap;align-content:flex-start;overflow:hidden;gap:12px;margin-top:4px;container-type:size}
 .tnmore>*{width:100%;flex:none}
-.tnstats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding-top:12px;border-top:1px solid rgba(242,238,232,.12)}
+.tnstats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding-top:9px;border-top:1px solid rgba(242,238,232,.12)}
 .tnstats span{display:flex;flex-direction:column;gap:2px;min-width:0}
-.tnstats b{font-family:var(--serif);font-weight:400;font-size:26px;line-height:1.05;color:#FFFFFF;font-variant-numeric:tabular-nums}
-.tnstats i{font-style:normal;font-size:12px;color:#A79F95;line-height:1.3}
+.tnstats b{font-family:var(--serif);font-weight:400;font-size:24px;line-height:1.05;color:#FFFFFF;font-variant-numeric:tabular-nums}
+.tnstats i{font-style:normal;font-size:12px;color:#A79F95;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tnsec{display:block;font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;font-weight:700;color:#C9B48A;margin-bottom:8px}
 .tnbars{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 18px}
 .tnbar{display:grid;grid-template-columns:82px minmax(0,1fr) 26px;align-items:center;gap:8px;font-size:13px}
@@ -1961,4 +1961,9 @@ button[disabled]{cursor:not-allowed}
 .mbtns{display:flex;align-items:center;gap:16px;margin-top:30px;flex-wrap:wrap}
 .pill.mbig{font-size:19px;padding:14px 30px;min-height:56px}
 .tnmore>.tnlead{display:block;height:0;width:100%;margin:0;flex:none}
+.tnrdline{font-size:13.5px;color:#D9D2C8;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tnrdline b{font-weight:700;color:#C9B48A;letter-spacing:.04em}
+.tnrdline span{color:#6F6960}
+.tnmore>.tnrd{display:none}
+@container (min-height: 290px){.tnmore>.tnrd{display:block}.tnmore>.tnrdline{display:none}}
 `;
