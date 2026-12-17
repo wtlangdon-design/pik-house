@@ -25,12 +25,87 @@ template:
 # player at volume 0, and Home Assistant speaks each answer on the Echo (Alexa's voice, no chime) while
 # input_boolean.pik_voice_on_echo is on. Turn it off and raise media_player.kitchen_screen_media_player's
 # volume to have the screen speak again.
+input_text:
+  # recent false wakes of the kitchen screen's mic (epoch seconds, comma-separated)
+  pik_mic_misses:
+    name: Pik mic false wakes
+    max: 255
+    initial: ""
+
 input_boolean:
+  # the mic was turned off by the house (too many false wakes), not by a person
+  pik_mic_auto_muted:
+    name: Pik mic muted by the house
+    icon: mdi:microphone-off
   pik_voice_on_echo:
     name: "Pik speaks through the kitchen Echo"
     icon: mdi:speaker-message
 
 automation:
+  # Too many false wakes (2026-12-17: 34 in a day, most from a work call in the room): a wake that hears
+  # nothing, or listens 12+ seconds (steady conversation, not a request), counts as a miss. Three misses in
+  # 10 minutes turn the mic off for 30 minutes; it comes back on by itself (or a tap on "Mic" turns it on).
+  - id: pik_mic_false_wakes
+    alias: "Pik: mic off for a while after false wakes"
+    mode: queued
+    triggers:
+      - trigger: state
+        entity_id: assist_satellite.kitchen_screen
+        from: listening
+        to: [processing, idle]
+    variables:
+      heard_for: "{{ (now() - trigger.from_state.last_changed).total_seconds() }}"
+      miss: "{{ trigger.to_state.state == 'idle' or heard_for >= 12 }}"
+      recent: >-
+        {% set t = now().timestamp() | int %}
+        {% set ns = namespace(l=[]) %}
+        {% for x in (states('input_text.pik_mic_misses') or '').split(',') if x | int(0) > t - 600 %}{% set ns.l = ns.l + [x | int] %}{% endfor %}
+        {{ (ns.l + ([t] if miss else [])) | join(',') }}
+    conditions:
+      - "{{ miss }}"
+    actions:
+      - action: input_text.set_value
+        target: { entity_id: input_text.pik_mic_misses }
+        data: { value: "{{ recent }}" }
+      - if: "{{ recent.split(',') | select | list | count >= 3 and is_state('switch.kitchen_screen_mute', 'off') }}"
+        then:
+          - action: switch.turn_on
+            target: { entity_id: switch.kitchen_screen_mute }
+          - action: input_boolean.turn_on
+            target: { entity_id: input_boolean.pik_mic_auto_muted }
+          - action: input_text.set_value
+            target: { entity_id: input_text.pik_mic_misses }
+            data: { value: "" }
+
+  - id: pik_mic_back_on
+    alias: "Pik: mic back on 30 minutes after the house turned it off"
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: switch.kitchen_screen_mute
+        to: "on"
+        for: { minutes: 30 }
+    conditions:
+      - condition: state
+        entity_id: input_boolean.pik_mic_auto_muted
+        state: "on"
+    actions:
+      - action: switch.turn_off
+        target: { entity_id: switch.kitchen_screen_mute }
+      - action: input_boolean.turn_off
+        target: { entity_id: input_boolean.pik_mic_auto_muted }
+
+  # someone turned the mic back on by hand: the house's mute is over
+  - id: pik_mic_on_by_hand
+    alias: "Pik: forget the house's mute when the mic is turned on"
+    triggers:
+      - trigger: state
+        entity_id: switch.kitchen_screen_mute
+        to: "off"
+    actions:
+      - action: input_boolean.turn_off
+        target: { entity_id: input_boolean.pik_mic_auto_muted }
+
   - id: pik_voice_on_echo
     alias: "Pik: answers spoken by the kitchen Echo Show 5"
     mode: queued
