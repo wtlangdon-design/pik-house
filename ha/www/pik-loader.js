@@ -3,7 +3,7 @@
 //   - ... unless that browser chose the classic build (pik-home-layout = "classic").
 // Choose classic on a screen:  open the dashboard once with ?pik_home=classic (or "Use the classic home here" in Pik's notes)
 // Back to the new home:        ?pik_home=new, or ?pik_home=reset
-// If the new build fails to load it retries, falls back to the classic build, and reloads a few minutes later.
+// If the new build fails to load it retries, falls back to the classic build, and reloads once the new one can load.
 const STABLE = "/local/pik-house-card-2dbdf6b.js";   // classic: 388e42a with home/away removed (branch stable-no-presence)
 const RC = "/local/pik-rc-ea00ff0.js";   // new home (pilot), home/away removed
 
@@ -18,21 +18,46 @@ try {
 } catch (e) { /* private mode or blocked storage: stable */ }
 
 // Since 2026-12-16 the new home is the dashboard: every screen runs it unless that screen chose "classic".
-// Before, a screen whose opt-in was lost, or whose one try at loading the new build hit a network blip (a
-// restart, the WebView waking), quietly fell back to the months-old stable build and stayed there: the
-// kitchen screen showed long-fixed bugs (an empty feature column, an alert's raw timestamp). Now it retries,
-// and if it still has to fall back it reloads itself after a few minutes to get back on the new build.
+// The kitchen screen still dropped to the old build (12-16 and 12-17 mornings) with no way to see why, so:
+//   - it retries the new build, and on a fallback keeps checking every minute and reloads once the new
+//     build's file can be fetched again (at most once every 5 minutes);
+//   - it tells the hub what it loaded and why (input_text.pik_screen_build), so a fallback can be traced.
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+async function report(text) {
+  for (let i = 0; i < 60; i++) {
+    const hass = document.querySelector("home-assistant")?.hass;
+    if (hass && hass.callService) {
+      try { await hass.callService("input_text", "set_value", { entity_id: "input_text.pik_screen_build", value: String(text).slice(0, 250) }); } catch (e) { /* not on this hub */ }
+      return;
+    }
+    await wait(2000);
+  }
+}
+const stamp = () => new Date().toLocaleString([], { month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" });
+const sha = (u) => (u.match(/-([0-9a-f]{7})\.js/) || [])[1] || u;
+let lastErr = "";
 async function loadNew() {
   for (const ms of [0, 2000, 6000, 15000]) {
     if (ms) await wait(ms);
-    try { await import(RC + (ms ? "?try=" + ms : "")); return true; } catch (e) { console.error("Pik House: the new build didn't load", e); }
+    try { await import(RC + (ms ? "?try=" + ms : "")); return true; } catch (e) { lastErr = String(e && e.message || e); console.error("Pik House: the new build didn't load", e); }
   }
   return false;
 }
 if (choice === "classic") {
   await import(STABLE);
-} else if (!(await loadNew())) {
+  report("classic (chosen on this screen) " + sha(STABLE) + " · " + stamp());
+} else if (await loadNew()) {
+  report("new " + sha(RC) + " · " + stamp());
+} else {
   await import(STABLE);
-  setTimeout(() => location.reload(), 5 * 60 * 1000);
+  report("FELL BACK to classic " + sha(STABLE) + " · " + stamp() + " · " + lastErr);
+  let last = 0;
+  try { last = Number(sessionStorage.getItem("pik-rc-reload") || 0); } catch (e) { /* none */ }
+  setInterval(async () => {
+    if (Date.now() - last < 5 * 60 * 1000) return;
+    try {
+      const r = await fetch(RC, { cache: "reload" });
+      if (r.ok) { try { sessionStorage.setItem("pik-rc-reload", String(Date.now())); } catch (e) { /* none */ } location.reload(); }
+    } catch (e) { /* still unreachable: try again next minute */ }
+  }, 60 * 1000);
 }
