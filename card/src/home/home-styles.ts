@@ -1960,4 +1960,5 @@ button[disabled]{cursor:not-allowed}
 .edsofia .sohead{flex-wrap:nowrap;min-width:0}
 .mbtns{display:flex;align-items:center;gap:16px;margin-top:30px;flex-wrap:wrap}
 .pill.mbig{font-size:19px;padding:14px 30px;min-height:56px}
+.tnmore>.tnlead{display:block;height:0;width:100%;margin:0;flex:none}
 `;
