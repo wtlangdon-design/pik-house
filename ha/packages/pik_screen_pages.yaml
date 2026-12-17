@@ -3,6 +3,11 @@
 # it goes back to the home screen on its own after two minutes untouched.
 
 input_text:
+  # which dashboard build the kitchen screen loaded, and why (written by www/pik-loader.js)
+  pik_screen_build:
+    name: Kitchen screen build
+    icon: mdi:monitor-arrow-down
+    max: 255
   pik_screen_page:
     name: Kitchen screen page
     max: 60
