@@ -377,6 +377,29 @@ automation:
                     data:
                       message: "{{ said[:300] }}"
 
+  # Prime Video left paused goes back to the house (2026-12-16): after 10 minutes paused, or 10 minutes after
+  # a paused or playing show ended its session (Prime drops a long-paused session to "None"), the screen
+  # returns to the dashboard. screen_show_page pauses the video, brings the Home Assistant app forward and
+  # clears the app marker. A show that's playing again before the 10 minutes is left alone.
+  - id: pik_screen_paused_home
+    alias: "Kitchen screen: back to the house after a show sits paused"
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: sensor.apolosign_calendar_media_session
+        to: "Paused"
+        for: { minutes: 10 }
+      - trigger: state
+        entity_id: sensor.apolosign_calendar_media_session
+        from: ["Paused", "Playing"]
+        to: ["None", "Stopped"]
+        for: { minutes: 10 }
+    # no check on input_text.pik_screen_app: Prime opened by hand on the screen never sets it
+    actions:
+      - action: script.screen_show_page
+        data:
+          page: home
+
   # Amazon Music on the kitchen Dot keeps going after a song Alexa was asked for, the way the app would: when the
   # Dot's queue runs out at the end of a track (not stopped partway), ask for songs like the last one.
   # Added 2026-12-13: "Alexa, play Funeral by Ashe" played the one song and went quiet.
