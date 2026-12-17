@@ -3101,7 +3101,9 @@ ${b.moves.map((m) => html`<div class="tnmv"><div class="tnmn">${m.name}${m.acc ?
     const pos = (t: string) => tonalPos(t, per);
     const head = done ? "Done today." : today && today.prog ? (pos(today.prog.title) || today.prog.title) : today ? "Rest day" : p.week ? p.week + (p.week === 1 ? " workout" : " workouts") + " this week" : "A fresh week";
     const sub = done ? (p.last ? tonalName(String((p.last as { name?: string }).name || "")) : "") : today && today.prog ? [prog, today.prog.target, today.prog.minutes ? today.prog.minutes + " min" : ""].filter(Boolean).join(" · ") : today && today.recover ? "Or a light one: " + today.recover.title + (today.recover.minutes ? " · " + today.recover.minutes + " min" : "") : "";
-    const nextLine = next ? (next.d.getTime() - d0.getTime() === 864e5 ? "Tomorrow" : next.d.toLocaleDateString([], { weekday: "long" })) + ": " + (pos(next.x!.prog!.title) || next.x!.prog!.title) + (next.x!.prog!.target ? " · " + next.x!.prog!.target : "") : "";
+    // Tonal carries an unfinished workout forward, so "tomorrow" can be today's again: no line then (2026-12-16)
+    const sameAsToday = !!(next && today && today.prog && !done && next.x!.prog!.title === today.prog.title);
+    const nextLine = next && !sameAsToday ? (next.d.getTime() - d0.getTime() === 864e5 ? "Tomorrow" : next.d.toLocaleDateString([], { weekday: "long" })) + ": " + (pos(next.x!.prog!.title) || next.x!.prog!.title) + (next.x!.prog!.target ? " · " + next.x!.prog!.target : "") : "";
     return html`<div class=${"ed edtonal" + (done ? " done" : "")} role="button" tabindex="0" aria-label=${"Tonal: " + head} @click=${() => this.open("cooking", () => { this.sheet = "tonal"; this.requestUpdate(); })}>
 <span class="edeb">${today && !done ? "Today on Tonal" : "Tonal"}${ps.length > 1 ? " · " + p.name : ""}${p.streak ? html` <b class="tnstreak">${p.streak}-week streak</b>` : nothing}</span>
 <b class="tnhead">${head}</b>${sub ? html`<span class="tnsub">${sub}</span>` : nothing}
@@ -3124,7 +3126,7 @@ ${this.tonalMore(p, next ? next.x!.prog as { title: string; workout_id?: string 
     const moves = wo ? wo.blocks.flatMap((b) => b.moves) : [];
     const amt = (m: Mv) => (m.sets > 1 ? m.sets + " × " : "") + (m.amount || "");
     const lvl = (v: number) => (v >= 75 ? "hi" : v >= 45 ? "mid" : "lo");
-    return html`<div class="tnmore">
+    return html`<div class="tnmore"><i class="tnlead" aria-hidden="true"></i>
 <div class="tnstats"><span><b>${p.week}</b><i>${p.week === 1 ? "workout" : "workouts"} · ${p.mins} min</i></span>${p.score != null ? html`<span><b>${p.score}</b><i>strength score</i>${sa.upper ? html`<i class="tnul">U ${sa.upper} · L ${sa.lower} · C ${sa.core}</i>` : nothing}</span>` : nothing}${vol ? html`<span><b>${vol >= 1000 ? (vol / 1000).toFixed(1) + "k" : vol}</b><i>lb lifted this week</i></span>` : html`<span><b>${p.best || p.streak || 0}</b><i>best streak, weeks</i></span>`}</div>
 ${muscles.length ? html`<div class="tnrd"><span class="tnsec">Muscle readiness${rd ? " · " + rd.state + "%" : ""}</span><div class="tnbars">${muscles.map(([m, v]) => html`<span class="tnbar"><i>${m}</i><em><u class=${lvl(v)} style=${"width:" + Math.max(4, Math.min(100, v)) + "%"}></u></em><b>${v}</b></span>`)}</div></div>` : nothing}
 ${moves.length ? html`<div class="tnup"><span class="tnsec">${when} · ${wo!.target}${wo!.minutes ? " · " + wo!.minutes + " min" : ""}</span>${moves.slice(0, 5).map((m) => html`<span class="tnmove"><i>${m.name}</i><b>${amt(m)}</b></span>`)}${moves.length > 5 ? html`<span class="tnmoremv">+ ${moves.length - 5} more · tap for the whole workout</span>` : nothing}</div>` : nothing}
