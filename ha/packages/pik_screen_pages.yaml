@@ -52,7 +52,11 @@ script:
     sequence:
       # Prime Video or Amazon Music covers the hub: pause the show (music keeps playing), bring the hub back,
       # and give the page a few seconds to load before asking it to open the page
-      - if: "{{ states('input_text.pik_screen_app') in ['video', 'music'] }}"
+      # only when a show or music is really in front: the marker can be days stale (a show left by a tap), and
+      # acting on it reloaded the screen and raced the page being opened (2026-12-17)
+      - if: >-
+          {{ states('input_text.pik_screen_app') in ['video', 'music']
+             and states('sensor.apolosign_calendar_media_session') in ['Playing', 'Paused', 'Buffering'] }}
         then:
           - if: "{{ is_state('input_text.pik_screen_app', 'video') }}"
             then:
@@ -68,6 +72,10 @@ script:
             target: { entity_id: input_text.pik_screen_app }
             data: { value: "" }
           - delay: { seconds: 6 }
+        else:
+          - action: input_text.set_value
+            target: { entity_id: input_text.pik_screen_app }
+            data: { value: "" }
       - action: input_text.set_value
         target: { entity_id: input_text.pik_screen_page }
         data:

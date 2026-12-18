@@ -433,7 +433,8 @@ class PikAlexaView(HomeAssistantView):
         if not plain(res.get("speech", "")):
             self._show("idle")
             return
-        self._show("answered", res.get("heard", ""), res.get("speech", ""))
+        # the first-turn note to Pik is for Pik, not for the screen's caption
+        self._show("answered", re.sub(r"^\[This is the first thing[^\]]*\]\s*", "", res.get("heard", "")), res.get("speech", ""))
         echo = res.get("echo") or DEFAULT_ECHO
         await self.hass.services.async_call(
             "notify", "send_message", {"entity_id": f"notify.{echo}_speak", "message": plain(res.get("speech", ""))[:900]})

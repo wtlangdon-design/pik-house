@@ -164,6 +164,7 @@ export class PikHomeCard extends LitElement {
   private storyCur = "";
   /** A story someone opened on purpose (tile tap): it stays up until they close it, and works on the phone too. */
   private pinned = "";
+  private _pinAt = 0;
   private storyAt = Date.now();
   private sheet: "" | "energy" | "notes" | "lights" | "tonal" = "";
   private lightsRoom = "";
@@ -644,9 +645,10 @@ export class PikHomeCard extends LitElement {
     if (!st || st === this._pageSeen) return;
     const first = this._pageSeen === undefined;
     this._pageSeen = st;
-    if (first || this.narrow || !this.V) return;
+    if (this.narrow || !this.V) return;
     const [pg, ms] = st.split("@");
-    if (!isFinite(Number(ms)) || Math.abs(Date.now() - Number(ms)) > 120e3) return;
+    // a page asked for while the screen was reloading is still opened (within 20 seconds of the ask)
+    if (!isFinite(Number(ms)) || Math.abs(Date.now() - Number(ms)) > (first ? 20e3 : 120e3)) return;
     this.showPage(pg);
   }
   private showPage(pg: string): void {
@@ -718,7 +720,9 @@ export class PikHomeCard extends LitElement {
     clearTimeout(this._t3); clearTimeout(this._alexaT); this._t3 = undefined;
     const rest = () => { this.talk = null; this._t3 = undefined; this.requestUpdate(); };
     if (phase === "idle") { rest(); return; }
-    this.wake();
+    // Pik's words show on the home screen, but a page Pik just opened stays up (2026-12-17: the plant tile
+    // opened a second before Pik's answer arrived, and waking for the answer closed it again)
+    if (this.pinned && Date.now() - this._pinAt < 30000) { this.touched = Date.now(); this.requestUpdate(); } else this.wake();
     if (phase === "listening") { this.q = ""; this.a = ""; this.capIdx = 0; this.talk = "listen"; this._alexaT = window.setTimeout(rest, 12000); }
     else if (phase === "thinking") { this.q = heard; this.a = ""; this.capIdx = 0; this.talk = "think"; this._alexaT = window.setTimeout(rest, 60000); }
     else if (phase === "answered") {
@@ -1544,7 +1548,7 @@ ${list.length > 1 ? html`<button type="button" class="skip" @click=${(ev: Event)
 
   private openStory(id: string): void {
     if (!this.stories(true).some((x) => x.id === id)) return;
-    this.pinned = id; this.touched = Date.now();
+    this.pinned = id; this.touched = Date.now(); this._pinAt = Date.now();
     if (!this.narrow) this.layer = "ambient";
     this.requestUpdate();
   }
