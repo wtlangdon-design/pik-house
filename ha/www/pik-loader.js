@@ -33,7 +33,9 @@ async function report(text) {
     await wait(2000);
   }
 }
-const stamp = () => new Date().toLocaleString([], { month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" });
+const stamp = () => new Date().toLocaleString([], { month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" })
+  + " · " + (/Android/.test(navigator.userAgent) ? "Android" : /CrOS/.test(navigator.userAgent) ? "Chromebook" : "browser")
+  + " " + window.innerWidth + "x" + window.innerHeight;
 const sha = (u) => (u.match(/-([0-9a-f]{7})\.js/) || [])[1] || u;
 let lastErr = "";
 async function loadNew() {
