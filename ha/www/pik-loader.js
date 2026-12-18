@@ -39,7 +39,9 @@ const stamp = () => new Date().toLocaleString([], { month: "numeric", day: "nume
 const sha = (u) => (u.match(/-([0-9a-f]{7})\.js/) || [])[1] || u;
 let lastErr = "";
 async function loadNew() {
-  for (const ms of [0, 2000, 6000, 15000]) {
+  // patient enough to outlast a hub restart (~1-2 min): falling back during one is what put the old build on
+  // the kitchen screen on 12-17 at 8:30 PM
+  for (const ms of [0, 2000, 6000, 15000, 30000, 45000, 60000, 60000]) {
     if (ms) await wait(ms);
     try { await import(RC + (ms ? "?try=" + ms : "")); return true; } catch (e) { lastErr = String(e && e.message || e); console.error("Pik House: the new build didn't load", e); }
   }
