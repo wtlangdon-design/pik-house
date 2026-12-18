@@ -77,6 +77,7 @@ SCREEN_CMDS = [
     ("home", re.compile(r"^(((go|take me|bring me|bring it)( back)?|back) )?(to )?(the )?(home( screen)?|house|hub)( please)?$|^(close|exit|quit|leave|turn off|stop watching)( it| this| that| the (show|tv)| prime( video)?)?( please)?$|^turn (it|this|that|the (show|tv)) off( please)?$", re.I)),
 ]
 HELD_MISS = "I only caught {heard}. Pause it, next episode, or back home?"
+FIRST_MISS = "I only caught {heard}. What do you need?"
 MISSED = "Sorry, I didn't hear anything. What do you need?"
 FIXED = [GREETING, MISSED, "Okay.", "Pik's on it.", "Sorry, I didn't catch that. Try again?",
          "Sorry, I didn't catch that.", "Sorry, something went wrong at the house.", "Paused.", "Back to it.",
@@ -374,9 +375,16 @@ class PikAlexaView(HomeAssistantView):
     async def _ask(self, text: str, attrs: dict, t0: float) -> web.Response:
         hass = self.hass
         self._show("thinking", text)
+        # the first thing said after "Pik here" is always meant for Pik, even when Alexa cut off its start
+        # (2026-12-17: "...in the plant tile" reached Pik, who took it for overheard talk and went quiet)
+        first = not attrs.get("turns")
+        attrs["turns"] = int(attrs.get("turns") or 0) + 1
+        ask = (f"[This is the first thing Tyler said after opening Pick House, so it is meant for you. Alexa may "
+               f"have cut off the start: act on your best reading of it (\"in the plant tile\" means open the "
+               f"plant tile), or ask what he meant. Don't answer \".\" to it.] {text}") if first else text
         call = hass.services.async_call(
             "script", "pik_alexa_ask",
-            {"text": text, "conversation_id": attrs.get("conversation_id", "")},
+            {"text": ask, "conversation_id": attrs.get("conversation_id", "")},
             blocking=True, return_response=True)
         task = hass.async_create_background_task(call, "pik_alexa_ask")
         try:
@@ -391,10 +399,10 @@ class PikAlexaView(HomeAssistantView):
             return await self._reply("Sorry, something went wrong at the house.")
         said = plain((res or {}).get("speech", ""))
         if not said:
-            if attrs.get("held"):
+            if attrs.get("held") or first:
                 # the show is paused, so this wasn't TV audio: a word or two got lost. Ask, keep listening
                 self._show("answered", text, "")
-                return await self._reply(HELD_MISS.format(heard=text), True, attrs, t0)
+                return await self._reply((HELD_MISS if attrs.get("held") else FIRST_MISS).format(heard=text), True, attrs, t0)
             # Pik heard music, TV or side talk ("."): stop listening quietly
             self._show("idle")
             return web.json_response({"version": "1.0", "sessionAttributes": attrs, "response": {"shouldEndSession": True}})
