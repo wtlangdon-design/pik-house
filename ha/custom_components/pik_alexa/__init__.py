@@ -77,7 +77,8 @@ SCREEN_CMDS = [
     ("home", re.compile(r"^(((go|take me|bring me|bring it)( back)?|back) )?(to )?(the )?(home( screen)?|house|hub)( please)?$|^(close|exit|quit|leave|turn off|stop watching)( it| this| that| the (show|tv)| prime( video)?)?( please)?$|^turn (it|this|that|the (show|tv)) off( please)?$", re.I)),
 ]
 HELD_MISS = "I only caught {heard}. Pause it, next episode, or back home?"
-FIXED = [GREETING, "Anything else?", "Okay.", "Pik's on it.", "Sorry, I didn't catch that. Try again?",
+MISSED = "Sorry, I didn't hear anything. What do you need?"
+FIXED = [GREETING, MISSED, "Okay.", "Pik's on it.", "Sorry, I didn't catch that. Try again?",
          "Sorry, I didn't catch that.", "Sorry, something went wrong at the house.", "Paused.", "Back to it.",
          "Back to the house.", "Next song.", "Previous song.",
          "Prime Video won't let me skip, so the episode list is up. Tap the one you want."]
@@ -235,11 +236,16 @@ class PikAlexaView(HomeAssistantView):
         t = html.escape(plain(text), quote=True)
         return {"type": "SSML", "ssml": f'<speak><voice name="{self.voice}">{t}</voice></speak>' if self.voice else f"<speak>{t}</speak>"}
 
-    async def _reply(self, text: str, open_: bool = False, attrs: dict | None = None, t0: float | None = None) -> web.Response:
+    async def _reply(self, text: str, open_: bool = False, attrs: dict | None = None, t0: float | None = None,
+                     again_text: str | None = None) -> web.Response:
+        """open_ keeps the Echo listening for a follow-up. It used to nag "Anything else?" after every answer
+        (2026-12-17: Tyler heard that after his commands, and after the greeting when Alexa had dropped what he
+        said). Now an open session listens quietly and ends on its own; only the greeting re-asks, and it says
+        plainly that it didn't catch anything."""
         deadline = (t0 or time.monotonic()) + ALEXA_DEADLINE
         speech = self._speech(text, deadline)
-        if open_:
-            out, again = await asyncio.gather(speech, self._speech("Anything else?", deadline))
+        if open_ and again_text:
+            out, again = await asyncio.gather(speech, self._speech(again_text, deadline))
         else:
             out, again = await speech, None
         resp: dict = {"outputSpeech": out, "shouldEndSession": not open_}
@@ -315,7 +321,7 @@ class PikAlexaView(HomeAssistantView):
             held = self._show_playing()
             if held:
                 self._media("pause")
-            return await self._reply(GREETING, True, {**attrs, "chatting": True, "held": held})
+            return await self._reply(GREETING, True, {**attrs, "chatting": True, "held": held}, again_text=MISSED)
         if kind == "SessionEndedRequest":
             self._release(attrs)
             return web.json_response({"version": "1.0", "response": {}})
